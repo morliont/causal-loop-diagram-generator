@@ -90,32 +90,45 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
   const view = useMemo(() => buildView(diagram), [diagram]);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  const active = hovered ?? pinned;
-  const activeLoop = view.loops.find((l) => l.key === active);
+  const pinnedKey = view.loops.some((l) => l.key === pinned) ? pinned : null;
+  const active = hovered ?? pinnedKey;
+  const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
 
-  const nodes: VariableNode[] = view.variables.map((v) => ({
-    id: v.id,
-    type: "variable",
-    position: { x: v.rect.x, y: v.rect.y },
-    width: v.rect.width,
-    height: v.rect.height,
-    draggable: false,
-    selectable: false,
-    data: { lines: v.lines, dimmed: !!activeLoop && !activeLoop.variables.includes(v.id) },
-  }));
+  const nodes = useMemo<VariableNode[]>(() => {
+    const activeLoop = view.loops.find((l) => l.key === active);
+    return view.variables.map((v) => ({
+      id: v.id,
+      type: "variable",
+      position: { x: v.rect.x, y: v.rect.y },
+      width: v.rect.width,
+      height: v.rect.height,
+      draggable: false,
+      selectable: false,
+      data: { lines: v.lines, dimmed: !!activeLoop && !activeLoop.variables.includes(v.id) },
+    }));
+  }, [view, active]);
 
-  const edges: ArcEdge[] = view.links.map((l) => ({
-    id: l.id,
-    type: "arc",
-    source: l.from,
-    target: l.to,
-    selectable: false,
-    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: "var(--cld-link)" },
-    data: {
-      link: l,
-      state: !active ? "normal" : l.loopKeys.includes(active) ? "active" : "dimmed",
-    },
-  }));
+  const edges = useMemo<ArcEdge[]>(
+    () =>
+      view.links.map((l) => ({
+        id: l.id,
+        type: "arc",
+        source: l.from,
+        target: l.to,
+        selectable: false,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 16,
+          height: 16,
+          color: "var(--cld-link)",
+        },
+        data: {
+          link: l,
+          state: !active ? "normal" : l.loopKeys.includes(active) ? "active" : "dimmed",
+        },
+      })),
+    [view, active],
+  );
 
   return (
     <ReactFlow
@@ -125,6 +138,8 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
       edgeTypes={edgeTypes}
       nodesDraggable={false}
       nodesConnectable={false}
+      nodesFocusable={false}
+      edgesFocusable={false}
       elementsSelectable={false}
       fitView
       fitViewOptions={{ padding: 0.15 }}
@@ -143,10 +158,13 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
             style={{ transform: `translate(-50%, -50%) translate(${m.at.x}px, ${m.at.y}px)` }}
             onMouseEnter={() => setHovered(m.key)}
             onMouseLeave={() => setHovered(null)}
+            onFocus={() => setHovered(m.key)}
+            onBlur={() => setHovered(null)}
             onClick={() => setPinned((p) => (p === m.key ? null : m.key))}
-            title={m.name ?? m.label}
+            aria-pressed={m.key === pinnedKey}
+            aria-label={`${m.label}${m.name ? ` ${m.name}` : ""}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
           >
-            {m.label} {m.clockwise ? "⟳" : "⟲"}
+            {m.label} <span aria-hidden>{m.clockwise ? "⟳" : "⟲"}</span>
           </button>
         ))}
       </ViewportPortal>
@@ -154,9 +172,9 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
         <LoopLegend
           loops={view.loops}
           complete={view.complete}
-          names={new Map(view.variables.map((v) => [v.id, v.name]))}
+          names={names}
           active={active}
-          pinned={pinned}
+          pinned={pinnedKey}
           onHover={setHovered}
           onTogglePin={(key) => setPinned((p) => (p === key ? null : key))}
         />

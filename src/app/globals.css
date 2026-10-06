@@ -72,6 +72,7 @@ body {
   --xy-controls-button-color: var(--foreground);
   --xy-controls-button-color-hover: var(--foreground);
   --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: color-mix(in srgb, var(--surface) 80%, transparent);
 }
 
 .cld-variable {
@@ -98,11 +99,11 @@ body {
   pointer-events: none;
 }
 
-.cld-link path {
+.cld-link .react-flow__edge-path {
   stroke: var(--cld-link);
   stroke-width: 1.6;
 }
-.cld-link[data-state="active"] path {
+.cld-link[data-state="active"] .react-flow__edge-path {
   stroke-width: 2.6;
 }
 .cld-link[data-state="dimmed"] {
@@ -162,6 +163,7 @@ body {
   gap: 8px;
   padding: 10px 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 .cld-legend-toggle > span[aria-hidden] {
   margin-left: auto;
@@ -180,6 +182,7 @@ body {
   padding: 8px 6px;
   border-radius: 8px;
   text-align: left;
+  cursor: pointer;
 }
 .cld-legend li button:hover,
 .cld-legend li button[data-active] {
