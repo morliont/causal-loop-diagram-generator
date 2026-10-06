@@ -12,13 +12,13 @@
 
 ## Roadmap
 
-| Plan | Delivers |
-|---|---|
-| 1. Foundation and domain core | Done (merged) |
-| **2a. First visible canvas** (this plan) | Parsing fix, layout engine, read-only sample canvas with loop legend |
-| 2b. Editing and saving | Store with undo, editing interactions, placement of new variables, IndexedDB, drawer, export/import, Vercel deployment |
-| 3. AI conversation | Access, rate limits, chat route, chat panel, change lines, evals |
-| 4. Hardening and launch | Security headers, Sentry, privacy, E2E, accessibility |
+| Plan                                     | Delivers                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation and domain core            | Done (merged)                                                                                                          |
+| **2a. First visible canvas** (this plan) | Parsing fix, layout engine, read-only sample canvas with loop legend                                                   |
+| 2b. Editing and saving                   | Store with undo, editing interactions, placement of new variables, IndexedDB, drawer, export/import, Vercel deployment |
+| 3. AI conversation                       | Access, rate limits, chat route, chat panel, change lines, evals                                                       |
+| 4. Hardening and launch                  | Security headers, Sentry, privacy, E2E, accessibility                                                                  |
 
 ## Global Constraints
 
@@ -63,10 +63,12 @@ src/
 Closes the two findings parked at the end of Plan 1: `parseDiagram` threw on ids with 309+ digits, and counters at `Number.MAX_SAFE_INTEGER` parsed but broke the next edit.
 
 **Files:**
+
 - Modify: `src/model/caps.ts`, `src/model/ids.ts`, `src/model/schema.ts`, `src/model/migrations.ts`, `src/commands/apply.ts`, `src/analysis/numbering.ts`
 - Test: `src/model/limits.test.ts` (new)
 
 **Interfaces:**
+
 - Produces: `CAPS.maxCounter = 1_000_000_000`; id patterns limited to 10 digits; `idNumber` throws only for unsafe integers; `parseDiagram` never throws (defensive catch); `applyBatch` rejects new variables/links with `"variable id limit reached"` / `"link id limit reached"` once a counter reaches the cap; `numberLoops` leaves a loop unnumbered (label `""`) rather than exceed the cap.
 
 - [ ] **Step 1: Write the failing test**
@@ -221,7 +223,7 @@ index cce206f..e4b8a03 100644
  /** A variable reference in a command: a variable id or a temp id. */
 -export const VARIABLE_REF = /^[vt][1-9]\d*$/;
 +export const VARIABLE_REF = /^[vt][1-9]\d{0,9}$/;
- 
+
  /** The numeric part of an id such as "v12" or "l3". */
  export function idNumber(id: string): number {
    const n = Number(id.slice(1));
@@ -229,7 +231,7 @@ index cce206f..e4b8a03 100644
 +  if (!Number.isSafeInteger(n) || n < 1) throw new Error(`Not a numbered id: ${id}`);
    return n;
  }
- 
+
 diff --git a/src/model/migrations.ts b/src/model/migrations.ts
 index f524885..013d004 100644
 --- a/src/model/migrations.ts
@@ -255,7 +257,7 @@ index 7133914..b5df9e0 100644
 @@ -33,11 +33,13 @@ export const loopEntrySchema = z.object({
    name: z.string().min(1).max(CAPS.loopNameLength).optional(),
  });
- 
+
 +const counter = z.number().int().positive().max(CAPS.maxCounter);
 +
  export const countersSchema = z.object({
@@ -268,7 +270,7 @@ index 7133914..b5df9e0 100644
 +  nextR: counter,
 +  nextB: counter,
  });
- 
+
  const diagramShape = z.object({
 ```
 
@@ -292,11 +294,13 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 2: Canvas dependencies and grid box sizing
 
 **Files:**
+
 - Modify: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
 - Create: `src/layout/grid.ts`
 - Test: `src/layout/grid.test.ts`
 
 **Interfaces:**
+
 - Produces: `GRID = 24`; `BOX_TEXT`; `interface BoxSize { cols; rows; lines: string[] }`; `interface Rect { x; y; width; height }`; `interface Point { x; y }`; `wrapName(name, maxChars?) → string[]`; `boxSize(name) → BoxSize`; `boxRect(position, size) → Rect`; `rectCenter(rect) → Point`; `rectsOverlap(a, b, margin = 0) → boolean`.
 
 - [ ] **Step 1: Install the canvas dependencies**
@@ -501,10 +505,12 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 3: Arc geometry for links
 
 **Files:**
+
 - Create: `src/layout/arc.ts`
 - Test: `src/layout/arc.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Rect`, `Point`, `rectCenter` (Task 2).
 - Produces: `DEFAULT_BEND = 0.2`; `interface ArcGeometry { path: string; start: Point; end: Point; signAt: Point; mid: Point; midAngle: number }`; `arcGeometry(from: Rect, to: Rect, bend?: number) → ArcGeometry | null`.
 
@@ -711,10 +717,12 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 4: Tidy up and the sample diagram
 
 **Files:**
+
 - Create: `src/layout/tidy.ts`, `src/sample/supportOverload.ts`
 - Test: `src/layout/tidy.test.ts`
 
 **Interfaces:**
+
 - Consumes: `findLoops`, `LoopAnalysis` (analysis); `applyBatch` (commands); `createEmptyDiagram`, `Diagram`, `Position`, `compareIds` (model); grid helpers (Task 2).
 - Produces: `OVERLAP_MARGIN = GRID`; `seedPositions(d, analysis) → Map<string, Point>`; `refine(d, seed, sizes) → Map<string, Point>`; `snapToGrid(centers, sizes) → Record<string, Position>`; `tidyPositions(d, analysis) → Record<string, Position>`; `tidyDiagram(d, analysis) → Diagram` (new positions, all bends removed); `SAMPLE_COMMANDS`; `buildSampleDiagram() → Diagram`.
 
@@ -1152,10 +1160,12 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 5: Loop markers
 
 **Files:**
+
 - Create: `src/layout/markers.ts`
 - Test: `src/layout/markers.test.ts`
 
 **Interfaces:**
+
 - Consumes: `LabelledLoop` (analysis/numbering); `getOwn` (model/records); grid helpers.
 - Produces: `ALWAYS_SHOW_MARKERS = 8`; `interface LoopMarker { key; label; type: "R" | "B"; name?; at: Point; clockwise: boolean }`; `loopMarkers(d, loops) → LoopMarker[]`; `visibleMarkers(markers, activeKey) → LoopMarker[]`.
 
@@ -1340,10 +1350,12 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 6: Canvas view model
 
 **Files:**
+
 - Create: `src/canvas/view.ts`
 - Test: `src/canvas/view.test.ts`
 
 **Interfaces:**
+
 - Consumes: `findLoops`, `labelLoops`, `LabelledLoop`; `arcGeometry`, `ArcGeometry`; `boxRect`, `boxSize`, `Rect`; `loopMarkers`, `LoopMarker`; `compareIds`; `Diagram`, `Polarity`; `buildSampleDiagram` (tests).
 - Produces: `VariableView { id; name; lines; rect }`, `LinkView { id; from; to; polarity; delay; geometry: ArcGeometry | null; loopKeys: string[] }`, `DiagramView { variables; links; loops; markers; complete }`; `buildView(d) → DiagramView`.
 
@@ -1475,10 +1487,12 @@ Co-Authored-By: <your harness's attribution line>"
 ### Task 7: Read-only canvas on the home page
 
 **Files:**
+
 - Create: `src/components/canvas/DiagramCanvas.tsx`, `src/components/canvas/LoopLegend.tsx`
 - Modify: `src/app/page.tsx` (replace), `src/app/layout.tsx` (metadata), `src/app/globals.css` (replace)
 
 **Interfaces:**
+
 - Consumes: `buildView`, `LinkView` (Task 6); `GRID` (Task 2); `visibleMarkers` (Task 5); `buildSampleDiagram` (Task 4); `LabelledLoop`.
 - Produces: `DiagramCanvas({ diagram })` client component; `LoopLegend` client component; home page showing the sample.
 
@@ -1777,14 +1791,14 @@ index b9376cc..06a040d 100644
 +++ b/src/app/layout.tsx
 @@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
  });
- 
+
  export const metadata: Metadata = {
 -  title: "Create Next App",
 -  description: "Generated by create next app",
 +  title: "Causal Loop Diagram Generator",
 +  description: "Turn what you observe into causal loop diagrams.",
  };
- 
+
  export default function RootLayout({ children }: LayoutProps<"/">) {
 ```
 
@@ -2020,8 +2034,9 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build
 Expected: all pass; the build lists route `/` as static (`○`).
 
 Then start `pnpm dev`, open http://localhost:3000 and check (report what you see, and any browser-console errors):
+
 - the "Support overload" header; 9 rounded boxes; curved arrows with arrowheads, + / − signs and ∥ on the three delayed links;
-- markers B1, R1, B2 on the canvas and a "Loops 3" legend listing *Customers walk away*, *Burnout spiral*, *Hiring relief*;
+- markers B1, R1, B2 on the canvas and a "Loops 3" legend listing _Customers walk away_, _Burnout spiral_, _Hiring relief_;
 - hovering a legend entry highlights that loop's arrows and fades the rest; clicking keeps it highlighted, clicking again releases it;
 - no hydration warning in the browser console.
 
