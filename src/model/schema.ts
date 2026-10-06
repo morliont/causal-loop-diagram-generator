@@ -31,11 +31,11 @@ export const loopEntrySchema = z.object({
     B: z.number().int().positive().optional(),
   }),
   name: z.string().min(1).max(CAPS.loopNameLength).optional(),
-  /** The loop's story, for the type it was written for; shown only while the loop has it. */
+  /** The loop's story per type; only the story for the loop's current type is shown. */
   description: z
     .object({
-      type: z.enum(["R", "B"]),
-      text: z.string().min(1).max(CAPS.descriptionLength),
+      R: z.string().min(1).max(CAPS.descriptionLength).optional(),
+      B: z.string().min(1).max(CAPS.descriptionLength).optional(),
     })
     .optional(),
 });

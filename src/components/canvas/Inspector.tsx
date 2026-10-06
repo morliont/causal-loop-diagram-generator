@@ -172,8 +172,8 @@ function LoopFields({
       <p className="cld-inspector-title">
         <span className="cld-loop-label" data-type={loop.type}>
           {loop.label}
-        </span>{" "}
-        {loop.name ?? kind}
+        </span>
+        {loop.name && ` ${loop.name}`}
       </p>
       <div className="cld-reading">
         <p className="cld-walk">
@@ -181,10 +181,8 @@ function LoopFields({
             <span key={i}>
               {i > 0 && <span aria-hidden> → </span>}
               <span className="cld-walk-step">
-                {step.name}{" "}
-                <span aria-label={step.up ? "rises" : "falls"} data-up={step.up}>
-                  {step.up ? "↑" : "↓"}
-                </span>
+                {step.name} <span aria-hidden>{step.up ? "↑" : "↓"}</span>
+                <span className="sr-only">{step.up ? "rises" : "falls"}</span>
               </span>
             </span>
           ))}

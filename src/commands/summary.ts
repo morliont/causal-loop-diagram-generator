@@ -16,6 +16,8 @@ export interface LoopDiff {
   retyped: { before: LabelledLoop; after: LabelledLoop }[];
   /** Current loops whose name differs from the original diagram's entry. */
   named: { key: string; label: string; name: string }[];
+  /** Current loops whose story (for their current type) was set, changed or cleared ("" ). */
+  described: { key: string; label: string; description: string }[];
 }
 
 export interface ChangeSummary {
@@ -60,6 +62,11 @@ export function diffLoops(
     named: after.flatMap((l) =>
       l.name !== undefined && l.name !== getOwn(originalEntries, l.key)?.name
         ? [{ key: l.key, label: l.label, name: l.name }]
+        : [],
+    ),
+    described: after.flatMap((l) =>
+      (l.description ?? "") !== (getOwn(originalEntries, l.key)?.description?.[l.type] ?? "")
+        ? [{ key: l.key, label: l.label, description: l.description ?? "" }]
         : [],
     ),
   };
