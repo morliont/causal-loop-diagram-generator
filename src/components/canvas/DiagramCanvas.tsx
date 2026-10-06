@@ -17,7 +17,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
@@ -90,9 +90,12 @@ const edgeTypes = { arc: ArcLink };
 export function DiagramCanvas({
   diagram,
   onCommands,
+  onDraggingChange,
 }: {
   diagram: Diagram;
   onCommands: (commands: Command[]) => void;
+  /** Told when a drag starts and ends, so undo can wait until the box is dropped. */
+  onDraggingChange?: (dragging: boolean) => void;
 }) {
   // Loops depend on structure only: drags, moves and their undo re-draw geometry
   // without re-finding loops. The key stands in for `diagram` on purpose.
@@ -100,6 +103,8 @@ export function DiagramCanvas({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const analysis = useMemo(() => analyseView(diagram), [structure]);
   const [drag, setDrag] = useState<{ id: string; position: Cell } | null>(null);
+  const dragging = drag !== null;
+  useEffect(() => onDraggingChange?.(dragging), [dragging, onDraggingChange]);
   const shown = useMemo(
     () => (drag ? withPosition(diagram, drag.id, drag.position) : diagram),
     [diagram, drag],

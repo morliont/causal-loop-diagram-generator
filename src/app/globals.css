@@ -241,13 +241,14 @@ body {
   color: var(--foreground);
   font-size: 13px;
 }
-.cld-toolbar button:hover:not(:disabled) {
+.cld-toolbar button:hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
 }
 .cld-toolbar button:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 1px;
 }
-.cld-toolbar button:disabled {
+.cld-toolbar button[aria-disabled="true"] {
   opacity: 0.4;
+  cursor: default;
 }

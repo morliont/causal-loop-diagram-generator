@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Command } from "@/commands/schema";
 import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { editorReducer } from "@/store/editor";
 import { canRedo, canUndo, startHistory } from "@/store/history";
+import { historyShortcut } from "@/store/shortcuts";
 
 const noSubscribe = () => () => {};
 /** Apple keyboards show ⌘; the server renders Ctrl and the browser corrects it after hydration. */
@@ -30,22 +31,26 @@ export function Workspace() {
     startHistory(buildSampleDiagram()),
   );
   const diagram = history.present;
+  // Undo waits while a box is being dragged: the drop would otherwise land on the
+  // undone diagram and wipe out the redo step that was just created.
+  const [dragging, setDragging] = useState(false);
+  const undoable = canUndo(history) && !dragging;
+  const redoable = canRedo(history) && !dragging;
 
   const onCommands = useCallback((commands: Command[]) => {
     dispatch({ type: "apply", commands, now: new Date().toISOString() });
   }, []);
 
-  // Spec §7: Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "z") return;
-      if (isTextField(e.target)) return;
+      const action = historyShortcut(e);
+      if (!action || e.defaultPrevented || isTextField(e.target)) return;
       e.preventDefault();
-      dispatch({ type: e.shiftKey ? "redo" : "undo" });
+      if (!dragging) dispatch({ type: action });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [dragging]);
 
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
@@ -54,19 +59,20 @@ export function Workspace() {
       <header className="cld-header">
         <h1>{diagram.title}</h1>
         <p>Sample diagram · changes are not saved yet</p>
-        <div className="cld-toolbar" role="toolbar" aria-label="Diagram">
+        {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
+        <div className="cld-toolbar" role="group" aria-label="History">
           <button
             type="button"
-            onClick={() => dispatch({ type: "undo" })}
-            disabled={!canUndo(history)}
+            onClick={() => undoable && dispatch({ type: "undo" })}
+            aria-disabled={!undoable}
             title={`Undo (${mod}Z)`}
           >
             Undo
           </button>
           <button
             type="button"
-            onClick={() => dispatch({ type: "redo" })}
-            disabled={!canRedo(history)}
+            onClick={() => redoable && dispatch({ type: "redo" })}
+            aria-disabled={!redoable}
             title={`Redo (${mod}${isMac ? "⇧Z" : "Shift+Z"})`}
           >
             Redo
@@ -74,7 +80,7 @@ export function Workspace() {
         </div>
       </header>
       <div className="min-h-0 flex-1">
-        <DiagramCanvas diagram={diagram} onCommands={onCommands} />
+        <DiagramCanvas diagram={diagram} onCommands={onCommands} onDraggingChange={setDragging} />
       </div>
     </main>
   );
