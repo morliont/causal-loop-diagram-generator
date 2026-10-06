@@ -6,12 +6,15 @@ import { findLoops } from "./loops";
 import { labelLoops, numberLoops } from "./numbering";
 
 const population = () =>
-  makeDiagram(["Population", "Births", "Deaths"], [
-    ["Population", "Births", "+"],
-    ["Births", "Population", "+"],
-    ["Population", "Deaths", "+"],
-    ["Deaths", "Population", "-"],
-  ]);
+  makeDiagram(
+    ["Population", "Births", "Deaths"],
+    [
+      ["Population", "Births", "+"],
+      ["Births", "Population", "+"],
+      ["Population", "Deaths", "+"],
+      ["Deaths", "Population", "-"],
+    ],
+  );
 
 const renumber = (d: Diagram) => numberLoops(d, findLoops(d));
 const labels = (d: Diagram) => labelLoops(d, findLoops(d)).map((l) => `${l.key}=${l.label}`);
@@ -70,14 +73,17 @@ describe("numberLoops properties", () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 1, max: 6 }), { maxLength: 30 }), (flips) => {
         let d = renumber(
-          makeDiagram(["A", "B", "C"], [
-            ["A", "B", "+"],
-            ["B", "A", "+"],
-            ["B", "C", "+"],
-            ["C", "B", "-"],
-            ["A", "C", "+"],
-            ["C", "A", "+"],
-          ]),
+          makeDiagram(
+            ["A", "B", "C"],
+            [
+              ["A", "B", "+"],
+              ["B", "A", "+"],
+              ["B", "C", "+"],
+              ["C", "B", "-"],
+              ["A", "C", "+"],
+              ["C", "A", "+"],
+            ],
+          ),
         );
         for (const n of flips) {
           const id = `l${n}`;

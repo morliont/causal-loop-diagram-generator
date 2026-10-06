@@ -27,7 +27,11 @@ describe("applyBatch — variables", () => {
       { op: "addVariable", tempId: "t2", name: "Support tickets", description: "Open tickets" },
     ]);
     expect(changed).toBe(true);
-    expect(diagram.variables.v1).toEqual({ id: "v1", name: "Wait time", position: { col: 0, row: 0 } });
+    expect(diagram.variables.v1).toEqual({
+      id: "v1",
+      name: "Wait time",
+      position: { col: 0, row: 0 },
+    });
     expect(diagram.variables.v2?.description).toBe("Open tickets");
     expect(diagram.counters.nextVariable).toBe(3);
     expect(diagram.updatedAt).toBe(T1);
@@ -153,7 +157,10 @@ describe("applyBatch — links", () => {
     expect(d.links.l1).toMatchObject({ polarity: "-", delay: true, explanation: "x" });
     d = run(d, [{ op: "updateLink", link: "l1", explanation: "" }]).diagram;
     expect(d.links.l1?.explanation).toBeUndefined();
-    const result = run(d, [{ op: "removeLink", link: "l1" }, { op: "removeLink", link: "l1" }]);
+    const result = run(d, [
+      { op: "removeLink", link: "l1" },
+      { op: "removeLink", link: "l1" },
+    ]);
     expect(result.diagram.links.l1).toBeUndefined();
     expect(result.rejected).toEqual([{ index: 1, reason: "unknown link l1" }]);
   });
