@@ -186,10 +186,10 @@ function LoopFields({
                 {step.name} <WalkDirection up={step.up} />
               </li>
             ))}
+            <li className="cld-walk-return">
+              Back to {walk.returns.name}: <WalkDirection up={walk.returns.up} />
+            </li>
           </ol>
-          <p className="cld-walk-return">
-            Back to {walk.returns.name}: <WalkDirection up={walk.returns.up} />
-          </p>
         </details>
       </div>
       <TextField
