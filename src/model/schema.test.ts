@@ -14,10 +14,13 @@ describe("diagram schema", () => {
   });
 
   it("accepts a valid populated diagram", () => {
-    const d = makeDiagram(["Births", "Population"], [
-      ["Births", "Population", "+"],
-      ["Population", "Births", "+"],
-    ]);
+    const d = makeDiagram(
+      ["Births", "Population"],
+      [
+        ["Births", "Population", "+"],
+        ["Population", "Births", "+"],
+      ],
+    );
     expect(diagramSchema.safeParse(d).success).toBe(true);
   });
 

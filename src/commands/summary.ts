@@ -28,11 +28,15 @@ export function diffRecords(
   after: Record<string, unknown>,
 ): RecordDiff {
   return {
-    added: Object.keys(after).filter((k) => !(k in before)).sort(compareIds),
+    added: Object.keys(after)
+      .filter((k) => !(k in before))
+      .sort(compareIds),
     updated: Object.keys(after)
       .filter((k) => k in before && !stableEqual(before[k], after[k]))
       .sort(compareIds),
-    removed: Object.keys(before).filter((k) => !(k in after)).sort(compareIds),
+    removed: Object.keys(before)
+      .filter((k) => !(k in after))
+      .sort(compareIds),
   };
 }
 

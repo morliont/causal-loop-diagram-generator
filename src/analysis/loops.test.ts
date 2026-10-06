@@ -6,12 +6,15 @@ import { canonicalKey } from "./canonical";
 import { findLoops, loopType } from "./loops";
 
 const population = () =>
-  makeDiagram(["Population", "Births", "Deaths"], [
-    ["Population", "Births", "+"],
-    ["Births", "Population", "+"],
-    ["Population", "Deaths", "+"],
-    ["Deaths", "Population", "-"],
-  ]);
+  makeDiagram(
+    ["Population", "Births", "Deaths"],
+    [
+      ["Population", "Births", "+"],
+      ["Births", "Population", "+"],
+      ["Population", "Deaths", "+"],
+      ["Deaths", "Population", "-"],
+    ],
+  );
 
 /** Complete directed graph on n variables (every ordered pair linked). */
 function complete(n: number): Diagram {

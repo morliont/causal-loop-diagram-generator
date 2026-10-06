@@ -12,12 +12,12 @@
 
 ## Roadmap (this plan is 1 of 4)
 
-| Plan | Delivers |
-|---|---|
-| **1. Foundation and domain core** (this plan) | Project setup, CI, data model, loop detection and numbering, edit commands |
-| 2. Manual editor | Layout and Tidy up, store (IndexedDB, undo, tab ownership), canvas UI, loop legend, drawer, export/import, Vercel deployment |
-| 3. AI conversation | Access code, rate limits and token budget, chat route, wire schema, prompt, streaming, chat panel, change lines, evals |
-| 4. Hardening and launch | Security headers and CSP, Sentry, privacy text, full E2E suite, preview protection, accessibility pass |
+| Plan                                          | Delivers                                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **1. Foundation and domain core** (this plan) | Project setup, CI, data model, loop detection and numbering, edit commands                                                   |
+| 2. Manual editor                              | Layout and Tidy up, store (IndexedDB, undo, tab ownership), canvas UI, loop legend, drawer, export/import, Vercel deployment |
+| 3. AI conversation                            | Access code, rate limits and token budget, chat route, wire schema, prompt, streaming, chat panel, change lines, evals       |
+| 4. Hardening and launch                       | Security headers and CSP, Sentry, privacy text, full E2E suite, preview protection, accessibility pass                       |
 
 ## Global Constraints
 
@@ -68,11 +68,13 @@ vitest.config.ts
 ### Task 1: Project scaffold, tooling and CI
 
 **Files:**
+
 - Create (via scaffold): Next.js 16 app files at the repo root (`package.json`, `src/app/*`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, …)
 - Modify: `.gitignore`, `tsconfig.json`, `eslint.config.mjs`, `package.json`, `pnpm-workspace.yaml`
 - Create: `vitest.config.ts`, `.prettierrc.json`, `.prettierignore`, `.nvmrc`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `src/sanity.test.ts`
 
 **Interfaces:**
+
 - Produces: scripts `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`; alias `@/` → `src/`.
 
 - [ ] **Step 1: Scaffold into a temporary folder** (the repo root is not empty, so `create-next-app` cannot run there directly)
@@ -288,10 +290,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Model primitives — caps, ids, names, result, stable equality
 
 **Files:**
+
 - Create: `src/model/caps.ts`, `src/model/ids.ts`, `src/model/names.ts`, `src/model/result.ts`, `src/model/stable.ts`
 - Test: `src/model/ids.test.ts`, `src/model/names.test.ts`, `src/model/stable.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `CAPS` (readonly object, keys listed in Step 3)
   - `VAR_ID`, `LINK_ID`, `TEMP_ID`, `LOOP_LABEL: RegExp`; `idNumber(id: string): number`; `compareIds(a: string, b: string): number`
@@ -500,10 +504,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Diagram schema, invariants and empty diagram
 
 **Files:**
+
 - Create: `src/model/schema.ts`, `src/model/invariants.ts`, `src/model/diagram.ts`, `src/test/fixtures.ts`
 - Test: `src/model/schema.test.ts`
 
 **Interfaces:**
+
 - Consumes: `CAPS`, `VAR_ID`, `LINK_ID`, `idNumber`, `nameKey` (Task 2).
 - Produces:
   - Schemas: `polaritySchema`, `positionSchema`, `variableSchema`, `linkSchema`, `loopEntrySchema`, `countersSchema`, `diagramSchema`, `chatEntrySchema`
@@ -573,10 +579,13 @@ describe("diagram schema", () => {
   });
 
   it("accepts a valid populated diagram", () => {
-    const d = makeDiagram(["Births", "Population"], [
-      ["Births", "Population", "+"],
-      ["Population", "Births", "+"],
-    ]);
+    const d = makeDiagram(
+      ["Births", "Population"],
+      [
+        ["Births", "Population", "+"],
+        ["Population", "Births", "+"],
+      ],
+    );
     expect(diagramSchema.safeParse(d).success).toBe(true);
   });
 
@@ -828,10 +837,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: Migrations and diagram parsing
 
 **Files:**
+
 - Create: `src/model/migrations.ts`
 - Test: `src/model/migrations.test.ts`
 
 **Interfaces:**
+
 - Consumes: `diagramSchema`, `Diagram` (Task 3); `Result`, `ok`, `err`, `formatIssues` (Task 2).
 - Produces: `CURRENT_SCHEMA_VERSION = 1`; `parseDiagram(raw: unknown): Result<Diagram>` — runs migrations up to the current version, then full validation. Used later by storage loading and JSON import.
 
@@ -949,10 +960,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Loop enumeration and canonical keys
 
 **Files:**
+
 - Create: `src/analysis/canonical.ts`, `src/analysis/loops.ts`
 - Test: `src/analysis/loops.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Diagram`, `Link`, `Polarity` (Task 3); `CAPS`, `compareIds`, `idNumber` (Task 2); `makeDiagram` (Task 3).
 - Produces:
   - `canonicalKey(variables: readonly string[]): string` — rotation starting at the lowest numeric id, joined with `>`
@@ -976,12 +989,15 @@ import { canonicalKey } from "./canonical";
 import { findLoops, loopType } from "./loops";
 
 const population = () =>
-  makeDiagram(["Population", "Births", "Deaths"], [
-    ["Population", "Births", "+"],
-    ["Births", "Population", "+"],
-    ["Population", "Deaths", "+"],
-    ["Deaths", "Population", "-"],
-  ]);
+  makeDiagram(
+    ["Population", "Births", "Deaths"],
+    [
+      ["Population", "Births", "+"],
+      ["Births", "Population", "+"],
+      ["Population", "Deaths", "+"],
+      ["Deaths", "Population", "-"],
+    ],
+  );
 
 /** Complete directed graph on n variables (every ordered pair linked). */
 function complete(n: number): Diagram {
@@ -1262,10 +1278,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 6: Stable loop numbering and labels
 
 **Files:**
+
 - Create: `src/analysis/numbering.ts`
 - Test: `src/analysis/numbering.test.ts`
 
 **Interfaces:**
+
 - Consumes: `findLoops`, `Loop`, `LoopAnalysis` (Task 5); `Diagram` (Task 3); `CAPS` (Task 2).
 - Produces:
   - `interface LabelledLoop extends Loop { label: string; name?: string }`
@@ -1285,12 +1303,15 @@ import { findLoops } from "./loops";
 import { labelLoops, numberLoops } from "./numbering";
 
 const population = () =>
-  makeDiagram(["Population", "Births", "Deaths"], [
-    ["Population", "Births", "+"],
-    ["Births", "Population", "+"],
-    ["Population", "Deaths", "+"],
-    ["Deaths", "Population", "-"],
-  ]);
+  makeDiagram(
+    ["Population", "Births", "Deaths"],
+    [
+      ["Population", "Births", "+"],
+      ["Births", "Population", "+"],
+      ["Population", "Deaths", "+"],
+      ["Deaths", "Population", "-"],
+    ],
+  );
 
 const renumber = (d: Diagram) => numberLoops(d, findLoops(d));
 const labels = (d: Diagram) => labelLoops(d, findLoops(d)).map((l) => `${l.key}=${l.label}`);
@@ -1349,14 +1370,17 @@ describe("numberLoops properties", () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 1, max: 6 }), { maxLength: 30 }), (flips) => {
         let d = renumber(
-          makeDiagram(["A", "B", "C"], [
-            ["A", "B", "+"],
-            ["B", "A", "+"],
-            ["B", "C", "+"],
-            ["C", "B", "-"],
-            ["A", "C", "+"],
-            ["C", "A", "+"],
-          ]),
+          makeDiagram(
+            ["A", "B", "C"],
+            [
+              ["A", "B", "+"],
+              ["B", "A", "+"],
+              ["B", "C", "+"],
+              ["C", "B", "-"],
+              ["A", "C", "+"],
+              ["C", "A", "+"],
+            ],
+          ),
         );
         for (const n of flips) {
           const id = `l${n}`;
@@ -1468,10 +1492,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 7: Command schema, change summary and applyBatch for variables, links, context and title
 
 **Files:**
+
 - Create: `src/commands/schema.ts`, `src/commands/summary.ts`, `src/commands/apply.ts`
 - Test: `src/commands/apply.test.ts`
 
 **Interfaces:**
+
 - Consumes: everything from Tasks 2–6.
 - Produces:
   - `commandSchema` (zod discriminated union on `op`); `type Command`
@@ -1521,7 +1547,11 @@ describe("applyBatch — variables", () => {
       { op: "addVariable", tempId: "t2", name: "Support tickets", description: "Open tickets" },
     ]);
     expect(changed).toBe(true);
-    expect(diagram.variables.v1).toEqual({ id: "v1", name: "Wait time", position: { col: 0, row: 0 } });
+    expect(diagram.variables.v1).toEqual({
+      id: "v1",
+      name: "Wait time",
+      position: { col: 0, row: 0 },
+    });
     expect(diagram.variables.v2?.description).toBe("Open tickets");
     expect(diagram.counters.nextVariable).toBe(3);
     expect(diagram.updatedAt).toBe(T1);
@@ -1647,7 +1677,10 @@ describe("applyBatch — links", () => {
     expect(d.links.l1).toMatchObject({ polarity: "-", delay: true, explanation: "x" });
     d = run(d, [{ op: "updateLink", link: "l1", explanation: "" }]).diagram;
     expect(d.links.l1?.explanation).toBeUndefined();
-    const result = run(d, [{ op: "removeLink", link: "l1" }, { op: "removeLink", link: "l1" }]);
+    const result = run(d, [
+      { op: "removeLink", link: "l1" },
+      { op: "removeLink", link: "l1" },
+    ]);
     expect(result.diagram.links.l1).toBeUndefined();
     expect(result.rejected).toEqual([{ index: 1, reason: "unknown link l1" }]);
   });
@@ -1843,11 +1876,15 @@ export function diffRecords(
   after: Record<string, unknown>,
 ): RecordDiff {
   return {
-    added: Object.keys(after).filter((k) => !(k in before)).sort(compareIds),
+    added: Object.keys(after)
+      .filter((k) => !(k in before))
+      .sort(compareIds),
     updated: Object.keys(after)
       .filter((k) => k in before && !stableEqual(before[k], after[k]))
       .sort(compareIds),
-    removed: Object.keys(before).filter((k) => !(k in after)).sort(compareIds),
+    removed: Object.keys(before)
+      .filter((k) => !(k in after))
+      .sort(compareIds),
   };
 }
 
@@ -2153,7 +2190,10 @@ function applyDeferredLoopNames(
   rejected: Rejection[],
 ): void {
   for (const item of deferred) {
-    rejected.push({ index: item.index, reason: "naming a loop by its variables is not supported yet" });
+    rejected.push({
+      index: item.index,
+      reason: "naming a loop by its variables is not supported yet",
+    });
   }
 }
 ```
@@ -2178,10 +2218,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 8: Loop-aware commands — naming by variables, created/broken/retyped summaries
 
 **Files:**
+
 - Modify: `src/commands/apply.ts` (replace `applyDeferredLoopNames`)
 - Test: `src/commands/loops.test.ts`
 
 **Interfaces:**
+
 - Consumes: `applyBatch` and its internals (Task 7), `canonicalKey` (Task 5).
 - Produces: `nameLoop { loop: VarId[] | TempId[] }` support; loop entries in `ChangeSummary.loops` verified end to end.
 
@@ -2347,9 +2389,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 9: Property tests for the command engine
 
 **Files:**
+
 - Test: `src/commands/apply.property.test.ts`
 
 **Interfaces:**
+
 - Consumes: `applyBatch` (Tasks 7–8), `checkInvariants`, `diagramSchema` (Task 3), `findLoops`, `labelLoops` (Tasks 5–6).
 - Produces: confidence that no sequence of commands can produce an invalid diagram.
 
