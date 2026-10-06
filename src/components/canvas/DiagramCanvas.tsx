@@ -40,10 +40,11 @@ import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
 import { LoopLegend } from "./LoopLegend";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
+import type { WalkStep } from "@/canvas/inspect";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
-  { name: string; lines: string[]; dimmed: boolean; selected: boolean },
+  { name: string; lines: string[]; dimmed: boolean; selected: boolean; walkFocus: boolean },
   "variable"
 >;
 type ArcEdge = Edge<
@@ -51,6 +52,7 @@ type ArcEdge = Edge<
     link: LinkView;
     state: "normal" | "active" | "dimmed";
     selected: boolean;
+    walkFocus: boolean;
   },
   "arc"
 >;
@@ -69,6 +71,7 @@ function VariableBox({ id, data }: NodeProps<VariableNode>) {
       className="cld-variable"
       data-dimmed={data.dimmed || undefined}
       data-selected={data.selected || undefined}
+      data-walk-focus={data.walkFocus || undefined}
       onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
       onPointerLeave={hover.leave}
     >
@@ -93,7 +96,7 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
   const hover = useContext(HoverContext);
   const geometry = data?.link.geometry;
   if (!data || !geometry) return null;
-  const { link, state, selected } = data;
+  const { link, state, selected, walkFocus } = data;
   const tick = (offset: number) => {
     const ux = Math.cos(geometry.midAngle);
     const uy = Math.sin(geometry.midAngle);
@@ -102,7 +105,12 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
     return { x1: cx - uy * 7, y1: cy + ux * 7, x2: cx + uy * 7, y2: cy - ux * 7 };
   };
   return (
-    <g className="cld-link" data-state={state} data-selected={selected || undefined}>
+    <g
+      className="cld-link"
+      data-state={state}
+      data-selected={selected || undefined}
+      data-walk-focus={walkFocus || undefined}
+    >
       <BaseEdge path={geometry.path} markerEnd={markerEnd} />
       {/* A larger, invisible target for clicking the sign. */}
       <circle
@@ -245,6 +253,10 @@ export function DiagramCanvas({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeInspector]);
   const [hovered, setHovered] = useState<string | null>(null);
+  // The loop-walk step hovered or focused in the inspector; only while its loop is selected.
+  const [walkFocus, setWalkFocus] = useState<WalkStep | null>(null);
+  const focusLoop = view.loops.find((l) => l.key === selectedLoop);
+  const focusStep = walkFocus && focusLoop?.variables.includes(walkFocus.id) ? walkFocus : null;
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
   const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
@@ -324,9 +336,10 @@ export function DiagramCanvas({
         lines: v.lines,
         dimmed: !!activeLoop && !activeLoop.variables.includes(v.id),
         selected: selected?.kind === "variable" && selected.id === v.id,
+        walkFocus: focusStep?.id === v.id,
       },
     }));
-  }, [view, active, selected]);
+  }, [view, active, selected, focusStep]);
 
   const edges = useMemo<ArcEdge[]>(
     () =>
@@ -346,9 +359,10 @@ export function DiagramCanvas({
           link: l,
           state: !active ? "normal" : l.loopKeys.includes(active) ? "active" : "dimmed",
           selected: selected?.kind === "link" && selected.id === l.id,
+          walkFocus: focusStep?.via === l.id,
         },
       })),
-    [view, active, selected],
+    [view, active, selected, focusStep],
   );
 
   return (
@@ -459,6 +473,7 @@ export function DiagramCanvas({
                 loops={view.loops}
                 onCommands={onCommands}
                 onClose={closeInspector}
+                onWalkFocus={setWalkFocus}
               />
             ) : (
               <LoopLegend

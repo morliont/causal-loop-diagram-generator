@@ -471,3 +471,25 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Loop walk step hovered or focused in the inspector (spec §7). */
+.cld-variable[data-walk-focus] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.cld-link[data-walk-focus] .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.cld-walk li {
+  border-radius: 4px;
+  cursor: default;
+}
+.cld-walk li:hover,
+.cld-walk li:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.cld-walk li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

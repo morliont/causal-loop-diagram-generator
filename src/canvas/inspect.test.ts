@@ -128,8 +128,12 @@ describe("loopWalk", () => {
       "v7 Agent turnover ↑",
       "v8 Support capacity ↓",
     ]);
-    expect(walk.returns).toEqual({ id: "v3", name: "Wait time", up: true, delayed: false });
+    expect(walk.returns).toMatchObject({ id: "v3", name: "Wait time", up: true, delayed: false });
     expect(walk.steps.map((s) => s.delayed)).toEqual([false, false, true, false]);
+    // Each step knows the link that leads into it (the start has none).
+    const loop = byName("Burnout spiral");
+    expect(walk.steps.map((s) => s.via)).toEqual([undefined, ...loop.links.slice(0, 3)]);
+    expect(walk.returns.via).toBe(loop.links[3]);
     expect(walk.verdict).toBe("If Wait time rises, it rises even further.");
     expect(walk.detail).toBe(
       "This loop reinforces itself. One link is delayed, so the effect takes a while to come round.",
@@ -140,7 +144,7 @@ describe("loopWalk", () => {
     const walk = loopWalk(d, byName("Customers walk away"));
     expect(walk.steps).toHaveLength(5);
     expect(walk.steps.at(0)).toEqual({ id: "v1", name: "Customers", up: true, delayed: false });
-    expect(walk.returns).toEqual({ id: "v1", name: "Customers", up: false, delayed: false });
+    expect(walk.returns).toMatchObject({ id: "v1", name: "Customers", up: false, delayed: false });
     expect(walk.steps.at(3)).toMatchObject({ name: "Customer satisfaction", delayed: true });
     expect(walk.verdict).toBe("If Customers rises, it eventually falls again.");
     expect(walk.detail).toMatch(/^This loop balances itself\./);
