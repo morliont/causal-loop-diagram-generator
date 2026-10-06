@@ -155,7 +155,7 @@ ChatEntry {                       // stored separately per diagram; max 500 entr
 
 ### Loop analysis cap
 
-Enumeration is deterministic: variables in numeric ID order, outgoing links in numeric ID order (Johnson's algorithm). It stops after **200 loops or 100,000 search steps**, whichever comes first; it never uses a time limit. When stopped early the diagram is marked "partially analysed"; only enumerated loops are numbered and shown.
+Enumeration is deterministic: an ordered depth-first search that finds each loop exactly once, starting from its lowest-numbered variable, visiting variables and outgoing links in numeric ID order. It stops after **200 loops or 100,000 search steps**, whichever comes first; it never uses a time limit. When stopped early the diagram is marked "partially analysed"; only enumerated loops are numbered and shown.
 
 ## 5. Edit commands
 
@@ -191,7 +191,7 @@ Enumeration is deterministic: variables in numeric ID order, outgoing links in n
 
 ### Undo/redo
 
-- Snapshot-based (immutable diagram copies with structural sharing), max 100 steps, chat excluded.
+- Snapshot-based (immutable diagram copies), max 100 steps, chat excluded.
 - One AI batch, one manual command, or one completed drag = one step.
 - Undoing an AI step marks its chat entries (`changeSetId`) as `undone`; redo clears the mark.
 - History is per tab, in memory only, and cleared when switching diagrams or reloading. Accepted for v1.
