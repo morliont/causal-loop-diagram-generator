@@ -178,16 +178,17 @@ function LoopFields({
       <div className="cld-reading">
         <p className="cld-verdict">{walk.verdict}</p>
         <p>{walk.detail}</p>
-        <details className="cld-walk">
+        <details className="cld-walk" open>
           <summary>Walk through the loop</summary>
           <ol>
             {walk.steps.map((step) => (
               <li key={step.id}>
-                {step.name} <WalkDirection up={step.up} />
+                {step.name} <WalkDirection up={step.up} delayed={step.delayed} />
               </li>
             ))}
             <li className="cld-walk-return">
-              Back to {walk.returns.name}: <WalkDirection up={walk.returns.up} />
+              Back to {walk.returns.name}:{" "}
+              <WalkDirection up={walk.returns.up} delayed={walk.returns.delayed} />
             </li>
           </ol>
         </details>
@@ -215,10 +216,11 @@ function LoopFields({
 }
 
 /** "rises ↑" or "falls ↓"; the arrow is decoration, the word carries the meaning. */
-function WalkDirection({ up }: { up: boolean }) {
+function WalkDirection({ up, delayed }: { up: boolean; delayed: boolean }) {
   return (
     <span className="cld-walk-direction">
       {up ? "rises" : "falls"} <span aria-hidden>{up ? "↑" : "↓"}</span>
+      {delayed && ", after a delay"}
     </span>
   );
 }

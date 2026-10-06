@@ -77,6 +77,8 @@ export interface WalkStep {
   id: string;
   name: string;
   up: boolean;
+  /** The link leading into this step is delayed. */
+  delayed: boolean;
 }
 
 export interface LoopWalk {
@@ -95,20 +97,21 @@ export interface LoopWalk {
  * flipping direction at every − link. Generated, never typed, so always correct.
  */
 export function loopWalk(d: Diagram, loop: LabelledLoop): LoopWalk {
-  const step = (index: number, up: boolean): WalkStep => {
+  const step = (index: number, up: boolean, delayed: boolean): WalkStep => {
     const id = loop.variables[index % loop.variables.length]!;
-    return { id, name: getOwn(d.variables, id)?.name ?? id, up };
+    return { id, name: getOwn(d.variables, id)?.name ?? id, up, delayed };
   };
-  const steps = [step(0, true)];
+  const steps = [step(0, true, false)];
   let up = true;
   let delays = 0;
   loop.links.forEach((linkId, i) => {
     const link = getOwn(d.links, linkId);
     if (link?.polarity === "-") up = !up;
     if (link?.delay) delays += 1;
-    if (i + 1 < loop.variables.length) steps.push(step(i + 1, up));
+    if (i + 1 < loop.variables.length) steps.push(step(i + 1, up, !!link?.delay));
   });
-  const returns = step(0, up);
+  const lastLink = getOwn(d.links, loop.links.at(-1) ?? "");
+  const returns = step(0, up, !!lastLink?.delay);
   const start = returns.name;
   const parts = [loop.type === "R" ? "This loop reinforces itself." : "This loop balances itself."];
   if (delays === 1) parts.push("One link is delayed, so the effect takes a while to come round.");
