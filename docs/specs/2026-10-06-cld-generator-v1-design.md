@@ -11,7 +11,7 @@ People who are not fluent in causal loop diagrams (CLDs) can still describe what
 ### In scope (v1)
 
 - Chat-driven creation and incremental modification of a diagram (AI edits build on the existing diagram, including manual edits).
-- Manual editing: variables (name, description), links (+/−), delays, link explanations, loop names.
+- Manual editing: variables (name, description), links (+/−), delays, link explanations, loop names and stories.
 - Automatic loop detection, R/B classification, stable loop numbering.
 - Grid-based canvas with Loopy-style arc links, loop-aware placement and an n8n-style "Tidy up".
 - Several diagrams per browser, PNG/SVG export, JSON export/import.
@@ -115,6 +115,8 @@ Diagram {
   loops: Record<LoopKey, {
     numbers: { R?: number; B?: number }   // number assigned per type, kept for life
     name?: string                         // ≤ 80 chars
+    description?: { type: "R" | "B"; text: string }  // ≤ 500 chars; the loop's story, shown
+                                          // only while the loop has this type (like numbers)
   }>
 }
 
@@ -159,27 +161,28 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 
 ## 5. Edit commands
 
-| Command                                                | AI                                       | User                      |
-| ------------------------------------------------------ | ---------------------------------------- | ------------------------- |
-| `addVariable { tempId?, name, description? }`          | ✓ (tempId required)                      | ✓                         |
-| `updateVariable { variable, name?, description? }`     | ✓                                        | ✓                         |
-| `removeVariable { variable }` (also removes its links) | ✓                                        | ✓                         |
-| `addLink { from, to, polarity, delay?, explanation? }` | ✓                                        | ✓                         |
-| `updateLink { link, polarity?, delay?, explanation? }` | ✓                                        | ✓                         |
-| `removeLink { link }`                                  | ✓                                        | ✓                         |
-| `nameLoop { loop: label \| VarId[], name }`            | ✓                                        | ✓                         |
-| `setContext { text }`                                  | ✓                                        | ✓                         |
-| `setTitle { title }`                                   | ✓ (only while `titleSetByUser` is false) | ✓ (sets `titleSetByUser`) |
-| `moveVariable { variable, position }`                  | —                                        | ✓                         |
-| `setLinkBend { link, bend }`                           | —                                        | ✓                         |
+| Command                                                      | AI                                       | User                      |
+| ------------------------------------------------------------ | ---------------------------------------- | ------------------------- |
+| `addVariable { tempId?, name, description? }`                | ✓ (tempId required)                      | ✓                         |
+| `updateVariable { variable, name?, description? }`           | ✓                                        | ✓                         |
+| `removeVariable { variable }` (also removes its links)       | ✓                                        | ✓                         |
+| `addLink { from, to, polarity, delay?, explanation? }`       | ✓                                        | ✓                         |
+| `updateLink { link, polarity?, delay?, explanation? }`       | ✓                                        | ✓                         |
+| `removeLink { link }`                                        | ✓                                        | ✓                         |
+| `updateLoop { loop: label \| VarId[], name?, description? }` | ✓                                        | ✓                         |
+| `setContext { text }`                                        | ✓                                        | ✓                         |
+| `setTitle { title }`                                         | ✓ (only while `titleSetByUser` is false) | ✓ (sets `titleSetByUser`) |
+| `moveVariable { variable, position }`                        | —                                        | ✓                         |
+| `setLinkBend { link, bend }`                                 | —                                        | ✓                         |
 
 ### Validation rules
 
 - Commands are validated **in order**, each against the state produced by the commands before it.
 - **tempId:** must match `^t[1-9]\d*$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
 - **Names:** a name that duplicates an existing name after normalisation is rejected. The error tells the AI which existing variable to use (e.g. "name exists as v4").
-- **Loop labels** in `nameLoop` (e.g. `"R1"`) resolve against the loops as they were **before the batch**. Unknown labels and labels of orphaned loops are rejected.
-- **Variable lists** in `nameLoop` are canonicalised and checked after the rest of the batch: every consecutive pair (and last → first) must be linked. This also works for loops beyond the analysis cap; their entry is created on naming.
+- **`updateLoop`** needs a name or a description; an empty text clears it. The description is stored with the loop's type at that moment.
+- **Loop labels** in `updateLoop` (e.g. `"R1"`) resolve against the loops as they were **before the batch**. Unknown labels and labels of orphaned loops are rejected.
+- **Variable lists** in `updateLoop` are canonicalised and checked after the rest of the batch: every consecutive pair (and last → first) must be linked. This also works for loops beyond the analysis cap; their entry is created on naming.
 - **Removing a variable** removes its links; loops through it become orphaned (names kept, §4) and are reported as broken.
 - A command **depends on** a rejected command if it references a tempId created by it. Links created in the same batch cannot be referenced by later commands in that batch. Dependent commands are rejected too.
 
@@ -233,7 +236,7 @@ MESSAGE: <user message>
   - Trust the diagram over the history.
   - Do not state whether loops are reinforcing or balancing, and do not name loop labels for new loops (the app's change line does this).
   - Set the title on the first draft.
-  - Give every new variable a one-sentence `description` (what it measures, e.g. "How happy customers are with the service") and every new link a one-sentence `explanation` of **why** the cause affects the effect (the mechanism, e.g. "Unhappy customers look for alternatives and cancel"). Never describe the direction in words: the app states it from the sign (§7), so a wrong "negative effect" phrasing cannot contradict the diagram.
+  - Give every new variable a one-sentence `description` (what it measures, e.g. "How happy customers are with the service"), every new link a one-sentence `explanation` of **why** the cause affects the effect (the mechanism, e.g. "Unhappy customers look for alternatives and cancel"), and every loop it names a one-sentence `description`: the loop's story (e.g. "When waits grow, agents burn out and leave, so waits grow even more"). Never describe the direction in words: the app states it from the sign (§7), so a wrong "negative effect" phrasing cannot contradict the diagram. When a loop changes type, its old story is hidden (§7); write a new one for loops whose type the batch changes.
 - 2–3 worked examples (description → edit commands).
 - The system prompt plus examples must exceed the model's minimum cacheable length so prompt caching applies; check this at implementation time.
 
@@ -321,13 +324,15 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 - **Variables:** double-click empty canvas → new variable in inline-edit mode (empty or Escape cancels; duplicate name shows an inline error). Double-click a label to rename.
 - **Links:** hovering a variable shows a connector dot; dragging the dot to another variable creates a link (default +). Dragging the box body moves the variable. Self-links and duplicate links are refused with an inline message.
-- **Selection:** clicking a box, a link or its sign selects it (one element at a time); clicking empty canvas or pressing Escape clears the selection.
+- **Selection:** clicking a box, a link or its sign, or a loop (marker or legend entry) selects it; a selected loop stays highlighted (one element at a time); clicking empty canvas or pressing Escape clears the selection.
 - **Inspector** (on selection): a panel at the canvas's top-right; while it is open it replaces the loop legend, which returns when the selection is cleared.
   - Variable: name and description.
   - Link: "<cause> → <effect>", polarity (+/−), delay toggle, explanation, and the **sign reading** below.
+  - Loop: label, type, the **loop walk** below, name and story. Clicking the selected loop's marker or legend entry again closes the inspector.
   - Text fields commit on Enter (Shift+Enter adds a line break in the description and explanation) or when the field loses focus; Escape restores the previous text. An invalid edit stays in the field with its message; if the selection changes before it is fixed, it is discarded. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
   - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects; a double-click never toggles).
 - **Sign reading:** generated from the link, never typed, so it is always correct: + "Same direction: when <cause> rises, <effect> rises; when it falls, <effect> falls." − "Opposite direction: when <cause> rises, <effect> falls; when it falls, <effect> rises." With a delay: "… — after a delay." It is shown in the inspector and in the link's hover card, above the explanation, so the free text only has to give the reason.
+- **Loop walk:** generated like the sign reading: a rise in the loop's first variable followed around the loop, flipping at every − link ("Wait time ↑ → Agent stress ↑ → Agent turnover ↑ → Support capacity ↓ → Wait time ↑"), then "A rise in <first> comes back as a further rise: this loop reinforces itself." or "… comes back as a fall: this loop pushes back against the change.", plus a sentence about delayed links if any. Arrows are not coloured (a rise is not "good"). A story written for the other type is hidden, not deleted: flipping back shows it again.
 - **Hover cards:** hovering a box shows its full name and description; hovering a link's sign shows "<cause> → <effect>", the sign reading and the explanation. Read-only, after a short delay, never on touch (the inspector is the reliable path for touch and keyboard).
 - **Explanation hint:** a box with a description and a link with an explanation carry a small dot (box corner, ring around the sign), so readers know there is more to read.
 - **Link geometry:** circular arcs attached to the box boundary; `bend` relative to chord length (default 0.2), all links curving the same way by default so A→B / B→A separate. Polarity sign near the arrowhead (always a symbol, never colour alone); delay mark ∥ at the midpoint. The bend handle appears only when the link is selected, on top of the delay mark.

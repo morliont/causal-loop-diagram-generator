@@ -128,14 +128,19 @@ export function DiagramCanvas({
   );
   const view = useMemo(() => buildView(shown, analysis), [shown, analysis]);
   const [selection, setSelection] = useState<Selection>(null);
-  // An undo can remove the selected element; then nothing is selected.
-  const selected =
-    selection &&
-    (selection.kind === "variable"
-      ? getOwn(diagram.variables, selection.id)
-      : getOwn(diagram.links, selection.id))
-      ? selection
-      : null;
+  // An undo can remove the selected element (or break the selected loop); then
+  // nothing is selected.
+  const exists = (s: NonNullable<Selection>) =>
+    s.kind === "variable"
+      ? !!getOwn(diagram.variables, s.id)
+      : s.kind === "link"
+        ? !!getOwn(diagram.links, s.id)
+        : view.loops.some((l) => l.key === s.id);
+  const selected = selection && exists(selection) ? selection : null;
+  const selectedLoop = selected?.kind === "loop" ? selected.id : null;
+  /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
+  const toggleLoop = (key: string) =>
+    setSelection((s) => (s?.kind === "loop" && s.id === key ? null : { kind: "loop", id: key }));
   // Closing the inspector hands focus back to the canvas instead of dropping it on <body>.
   const canvasRef = useRef<HTMLDivElement>(null);
   const closeInspector = useCallback(() => {
@@ -150,10 +155,8 @@ export function DiagramCanvas({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeInspector]);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<string | null>(null);
-  const pinnedKey = view.loops.some((l) => l.key === pinned) ? pinned : null;
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
-  const active = hoveredKey ?? pinnedKey;
+  const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
 
   const nodes = useMemo<VariableNode[]>(() => {
@@ -277,8 +280,8 @@ export function DiagramCanvas({
                 onMouseLeave={() => setHovered(null)}
                 onFocus={() => setHovered(m.key)}
                 onBlur={() => setHovered(null)}
-                onClick={() => setPinned((p) => (p === m.key ? null : m.key))}
-                aria-pressed={m.key === pinnedKey}
+                onClick={() => toggleLoop(m.key)}
+                aria-pressed={m.key === selectedLoop}
                 title={m.name ?? text}
                 aria-label={`${[text, m.name].filter(Boolean).join(" ")}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
               >
@@ -292,6 +295,7 @@ export function DiagramCanvas({
             <Inspector
               diagram={diagram}
               selection={selected}
+              loops={view.loops}
               onCommands={onCommands}
               onClose={closeInspector}
             />
@@ -301,9 +305,9 @@ export function DiagramCanvas({
               complete={view.complete}
               names={names}
               active={active}
-              pinned={pinnedKey}
+              pinned={selectedLoop}
               onHover={setHovered}
-              onTogglePin={(key) => setPinned((p) => (p === key ? null : key))}
+              onTogglePin={toggleLoop}
             />
           )}
         </Panel>
