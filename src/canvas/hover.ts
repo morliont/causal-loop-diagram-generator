@@ -27,7 +27,8 @@ export function hoverCard(
     case "variable": {
       const variable = getOwn(d.variables, target.id);
       if (!variable) return null;
-      const cut = boxSize(variable.name).lines.join(" ") !== variable.name;
+      // Cut means the box ends in "…"; a long word split over lines is not cut.
+      const cut = boxSize(variable.name).lines.at(-1)?.endsWith("…") ?? false;
       if (!variable.description && !cut) return null;
       return {
         title: variable.name,
@@ -65,16 +66,19 @@ const GAP = 8;
 
 /**
  * Where to put a card for an element (both in the canvas's pixel coordinates): x is
- * the card's centre, y its top edge (below) or bottom edge (`above`).
+ * the card's centre, y its top edge (below) or bottom edge (`above`); `maxHeight`
+ * keeps it inside the canvas (longer text is cut off; the inspector shows all of it).
  */
 export function placeCard(
   target: Rect,
   container: { width: number; height: number },
-): { x: number; y: number; above: boolean } {
+): { x: number; y: number; above: boolean; maxHeight: number } {
   const half = CARD_WIDTH / 2;
   const centre = target.x + target.width / 2;
   const x = Math.min(Math.max(centre, half + GAP), container.width - half - GAP);
   const below = target.y + target.height + GAP;
   const above = below + CARD_ROOM > container.height && target.y - GAP > container.height - below;
-  return above ? { x, y: target.y - GAP, above } : { x, y: below, above };
+  return above
+    ? { x, y: target.y - GAP, above, maxHeight: target.y - 2 * GAP }
+    : { x, y: below, above, maxHeight: container.height - below - GAP };
 }

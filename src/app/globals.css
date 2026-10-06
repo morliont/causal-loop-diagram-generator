@@ -425,7 +425,9 @@ body {
 /* Hover cards (spec §7) */
 .cld-hovercard {
   position: absolute;
-  z-index: 10;
+  /* Above the diagram (React Flow renderer: 4), below panels (5). */
+  z-index: 4;
+  overflow: hidden;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;

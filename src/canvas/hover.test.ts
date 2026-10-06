@@ -57,10 +57,32 @@ describe("hoverCard", () => {
     });
   });
 
+  it("does not treat a long word split over lines as a cut name", () => {
+    const word = "Antidisestablishmentarianisms"; // longer than one line, but fits in three
+    const renamed = applyBatch(
+      d,
+      [{ op: "updateVariable", variable: "v5", name: word, description: "" }],
+      { source: "user", now: d.updatedAt },
+    ).diagram;
+    expect(hoverCard(renamed, loops, { kind: "variable", id: "v5" })).toBeNull();
+  });
+
   it("returns null for elements that no longer exist", () => {
     expect(hoverCard(d, loops, { kind: "variable", id: "v99" })).toBeNull();
     expect(hoverCard(d, loops, { kind: "link", id: "l99" })).toBeNull();
     expect(hoverCard(d, loops, { kind: "loop", id: "v1>v99" })).toBeNull();
+  });
+});
+
+describe("placeCard limits", () => {
+  it("never runs past the top or bottom edge", () => {
+    const container = { width: 1000, height: 300 };
+    const low = placeCard({ x: 400, y: 200, width: 200, height: 50 }, container);
+    expect(low.above).toBe(true);
+    expect(low.y - low.maxHeight).toBeGreaterThanOrEqual(8);
+    const high = placeCard({ x: 400, y: 20, width: 200, height: 50 }, container);
+    expect(high.above).toBe(false);
+    expect(high.y + high.maxHeight).toBeLessThanOrEqual(292);
   });
 });
 
@@ -72,6 +94,7 @@ describe("placeCard", () => {
       x: 500,
       y: 158,
       above: false,
+      maxHeight: 534,
     });
   });
 
@@ -80,6 +103,7 @@ describe("placeCard", () => {
       x: 500,
       y: 592,
       above: true,
+      maxHeight: 584,
     });
   });
 
