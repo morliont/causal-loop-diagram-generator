@@ -24,14 +24,28 @@ import type { Command } from "@/commands/schema";
 import { GRID } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
+import { getOwn } from "@/model/records";
+import { isTextField } from "@/store/shortcuts";
+import { Inspector, type Selection } from "./Inspector";
 import { LoopLegend } from "./LoopLegend";
 
-type VariableNode = Node<{ name: string; lines: string[]; dimmed: boolean }, "variable">;
-type ArcEdge = Edge<{ link: LinkView; state: "normal" | "active" | "dimmed" }, "arc">;
+type VariableNode = Node<
+  { name: string; lines: string[]; dimmed: boolean; selected: boolean },
+  "variable"
+>;
+type ArcEdge = Edge<
+  { link: LinkView; state: "normal" | "active" | "dimmed"; selected: boolean },
+  "arc"
+>;
 
 function VariableBox({ data }: NodeProps<VariableNode>) {
   return (
-    <div className="cld-variable" data-dimmed={data.dimmed || undefined} title={data.name}>
+    <div
+      className="cld-variable"
+      data-dimmed={data.dimmed || undefined}
+      data-selected={data.selected || undefined}
+      title={data.name}
+    >
       <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
       {data.lines.map((line, i) => (
         <span key={i}>{line}</span>
@@ -49,7 +63,7 @@ function VariableBox({ data }: NodeProps<VariableNode>) {
 function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
   const geometry = data?.link.geometry;
   if (!data || !geometry) return null;
-  const { link, state } = data;
+  const { link, state, selected } = data;
   const tick = (offset: number) => {
     const ux = Math.cos(geometry.midAngle);
     const uy = Math.sin(geometry.midAngle);
@@ -58,8 +72,10 @@ function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
     return { x1: cx - uy * 7, y1: cy + ux * 7, x2: cx + uy * 7, y2: cy - ux * 7 };
   };
   return (
-    <g className="cld-link" data-state={state}>
+    <g className="cld-link" data-state={state} data-selected={selected || undefined}>
       <BaseEdge path={geometry.path} markerEnd={markerEnd} />
+      {/* A larger, invisible target for clicking the sign. */}
+      <circle className="cld-sign-hit" cx={geometry.signAt.x} cy={geometry.signAt.y} r={11} />
       <text
         x={geometry.signAt.x}
         y={geometry.signAt.y}
@@ -86,6 +102,7 @@ const edgeTypes = { arc: ArcLink };
 /**
  * Canvas: variables, arc links with signs and delays, loop markers and legend.
  * Boxes can be dragged; a finished drag is reported as a moveVariable command.
+ * Clicking a box or link selects it and opens the inspector in place of the legend.
  */
 export function DiagramCanvas({
   diagram,
@@ -110,6 +127,22 @@ export function DiagramCanvas({
     [diagram, drag],
   );
   const view = useMemo(() => buildView(shown, analysis), [shown, analysis]);
+  const [selection, setSelection] = useState<Selection>(null);
+  // An undo can remove the selected element; then nothing is selected.
+  const selected =
+    selection &&
+    (selection.kind === "variable"
+      ? getOwn(diagram.variables, selection.id)
+      : getOwn(diagram.links, selection.id))
+      ? selection
+      : null;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !isTextField(e.target)) setSelection(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedKey = view.loops.some((l) => l.key === pinned) ? pinned : null;
@@ -130,9 +163,10 @@ export function DiagramCanvas({
         name: v.name,
         lines: v.lines,
         dimmed: !!activeLoop && !activeLoop.variables.includes(v.id),
+        selected: selected?.kind === "variable" && selected.id === v.id,
       },
     }));
-  }, [view, active]);
+  }, [view, active, selected]);
 
   const edges = useMemo<ArcEdge[]>(
     () =>
@@ -151,9 +185,10 @@ export function DiagramCanvas({
         data: {
           link: l,
           state: !active ? "normal" : l.loopKeys.includes(active) ? "active" : "dimmed",
+          selected: selected?.kind === "link" && selected.id === l.id,
         },
       })),
-    [view, active],
+    [view, active, selected],
   );
 
   return (
@@ -190,6 +225,16 @@ export function DiagramCanvas({
         const command = moveCommand(diagram, node.id, node.position);
         if (command) onCommands([command]);
       }}
+      onNodeClick={(_, node) => setSelection({ kind: "variable", id: node.id })}
+      onEdgeClick={(event, edge) => {
+        const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
+        const link = getOwn(diagram.links, edge.id);
+        if (onSign && link && selected?.kind === "link" && selected.id === edge.id) {
+          const polarity = link.polarity === "+" ? "-" : "+";
+          onCommands([{ op: "updateLink", link: edge.id, polarity }]);
+        } else setSelection({ kind: "link", id: edge.id });
+      }}
+      onPaneClick={() => setSelection(null)}
       nodesConnectable={false}
       nodesFocusable={false}
       edgesFocusable={false}
@@ -226,15 +271,24 @@ export function DiagramCanvas({
         })}
       </ViewportPortal>
       <Panel position="top-right">
-        <LoopLegend
-          loops={view.loops}
-          complete={view.complete}
-          names={names}
-          active={active}
-          pinned={pinnedKey}
-          onHover={setHovered}
-          onTogglePin={(key) => setPinned((p) => (p === key ? null : key))}
-        />
+        {selected ? (
+          <Inspector
+            diagram={diagram}
+            selection={selected}
+            onCommands={onCommands}
+            onClose={() => setSelection(null)}
+          />
+        ) : (
+          <LoopLegend
+            loops={view.loops}
+            complete={view.complete}
+            names={names}
+            active={active}
+            pinned={pinnedKey}
+            onHover={setHovered}
+            onTogglePin={(key) => setPinned((p) => (p === key ? null : key))}
+          />
+        )}
       </Panel>
     </ReactFlow>
   );

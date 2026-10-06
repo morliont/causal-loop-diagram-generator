@@ -11,7 +11,7 @@ People who are not fluent in causal loop diagrams (CLDs) can still describe what
 ### In scope (v1)
 
 - Chat-driven creation and incremental modification of a diagram (AI edits build on the existing diagram, including manual edits).
-- Manual editing: variables, links (+/−), delays, link explanations, loop names.
+- Manual editing: variables (name, description), links (+/−), delays, link explanations, loop names.
 - Automatic loop detection, R/B classification, stable loop numbering.
 - Grid-based canvas with Loopy-style arc links, loop-aware placement and an n8n-style "Tidy up".
 - Several diagrams per browser, PNG/SVG export, JSON export/import.
@@ -233,6 +233,7 @@ MESSAGE: <user message>
   - Trust the diagram over the history.
   - Do not state whether loops are reinforcing or balancing, and do not name loop labels for new loops (the app's change line does this).
   - Set the title on the first draft.
+  - Give every new variable a one-sentence `description` (what it measures, e.g. "How happy customers are with the service") and every new link a one-sentence `explanation` of **why** the cause affects the effect (the mechanism, e.g. "Unhappy customers look for alternatives and cancel"). Never describe the direction in words: the app states it from the sign (§7), so a wrong "negative effect" phrasing cannot contradict the diagram.
 - 2–3 worked examples (description → edit commands).
 - The system prompt plus examples must exceed the model's minimum cacheable length so prompt caching applies; check this at implementation time.
 
@@ -320,7 +321,15 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 - **Variables:** double-click empty canvas → new variable in inline-edit mode (empty or Escape cancels; duplicate name shows an inline error). Double-click a label to rename.
 - **Links:** hovering a variable shows a connector dot; dragging the dot to another variable creates a link (default +). Dragging the box body moves the variable. Self-links and duplicate links are refused with an inline message.
-- **Link inspector** (on selection): polarity, delay toggle, explanation. Clicking the polarity sign also toggles +/−.
+- **Selection:** clicking a box or a link's sign selects it (one element at a time); clicking empty canvas or pressing Escape clears the selection.
+- **Inspector** (on selection): a panel at the canvas's top-right; while it is open it replaces the loop legend, which returns when the selection is cleared.
+  - Variable: name and description.
+  - Link: "<cause> → <effect>", polarity (+/−), delay toggle, explanation, and the **sign reading** below.
+  - Text fields commit on Enter (name) or when the field loses focus; Escape restores the previous text. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
+  - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects).
+- **Sign reading:** generated from the link, never typed, so it is always correct: + "Same direction: when <cause> rises, <effect> rises; when it falls, <effect> falls." − "Opposite direction: when <cause> rises, <effect> falls; when it falls, <effect> rises." With a delay: "… — after a delay." It is shown in the inspector and in the link's hover card, above the explanation, so the free text only has to give the reason.
+- **Hover cards:** hovering a box shows its full name and description; hovering a link's sign shows "<cause> → <effect>", the sign reading and the explanation. Read-only, after a short delay, never on touch (the inspector is the reliable path for touch and keyboard).
+- **Explanation hint:** a box with a description and a link with an explanation carry a small dot (box corner, ring around the sign), so readers know there is more to read.
 - **Link geometry:** circular arcs attached to the box boundary; `bend` relative to chord length (default 0.2), all links curving the same way by default so A→B / B→A separate. Polarity sign near the arrowhead (always a symbol, never colour alone); delay mark ∥ at the midpoint. The bend handle appears only when the link is selected, on top of the delay mark.
 - **Loops:** marker "R1 ⟳" at the centroid of the loop's variables. With **8 or fewer loops** all markers are shown; with more, only named loops and the loop being hovered or selected show a marker (the legend always lists all); the ⟳ direction is computed from the geometry (signed polygon area); overlapping markers are offset. Hovering or clicking a loop (marker or legend entry) highlights its links and dims the rest. "Partially analysed" is shown in the legend when the cap was hit.
 - **AI changes:** added/changed elements glow for 3 seconds; removed elements fade out; the view pans to changes that are off screen.

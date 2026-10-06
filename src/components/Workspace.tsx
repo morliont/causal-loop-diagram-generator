@@ -6,7 +6,7 @@ import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { editorReducer } from "@/store/editor";
 import { canRedo, canUndo, startHistory } from "@/store/history";
-import { historyShortcut } from "@/store/shortcuts";
+import { historyShortcut, isTextField } from "@/store/shortcuts";
 
 const noSubscribe = () => () => {};
 /** Apple keyboards show ⌘; the server renders Ctrl and the browser corrects it after hydration. */
@@ -16,14 +16,6 @@ const useIsMac = () =>
     () => /Mac|iPhone|iPad/.test(navigator.platform),
     () => false,
   );
-
-/** True while the user is typing, where Cmd/Ctrl+Z must undo text instead. */
-function isTextField(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
 
 /** Holds the diagram being edited and its undo history. Nothing is saved yet. */
 export function Workspace() {
