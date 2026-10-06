@@ -128,7 +128,8 @@ describe("loopWalk", () => {
       "v7 Agent turnover ↑",
       "v8 Support capacity ↓",
     ]);
-    expect(walk.returns).toEqual({ id: "v3", name: "Wait time", up: true });
+    expect(walk.returns).toEqual({ id: "v3", name: "Wait time", up: true, delayed: false });
+    expect(walk.steps.map((s) => s.delayed)).toEqual([false, false, true, false]);
     expect(walk.verdict).toBe("If Wait time rises, it rises even further.");
     expect(walk.detail).toBe(
       "This loop reinforces itself. One link is delayed, so the effect takes a while to come round.",
@@ -138,8 +139,9 @@ describe("loopWalk", () => {
   it("walks a balancing loop: the start falls again", () => {
     const walk = loopWalk(d, byName("Customers walk away"));
     expect(walk.steps).toHaveLength(5);
-    expect(walk.steps.at(0)).toEqual({ id: "v1", name: "Customers", up: true });
-    expect(walk.returns).toEqual({ id: "v1", name: "Customers", up: false });
+    expect(walk.steps.at(0)).toEqual({ id: "v1", name: "Customers", up: true, delayed: false });
+    expect(walk.returns).toEqual({ id: "v1", name: "Customers", up: false, delayed: false });
+    expect(walk.steps.at(3)).toMatchObject({ name: "Customer satisfaction", delayed: true });
     expect(walk.verdict).toBe("If Customers rises, it eventually falls again.");
     expect(walk.detail).toMatch(/^This loop balances itself\./);
   });

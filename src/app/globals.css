@@ -139,8 +139,6 @@ body {
 
 .cld-marker {
   position: absolute;
-  /* Above the loop walk badges (z-index 1). */
-  z-index: 2;
   pointer-events: all;
   padding: 2px 8px;
   border-radius: 999px;
@@ -469,26 +467,6 @@ body {
   color: var(--muted);
 }
 
-/* Loop walk badges on the canvas (spec §7). Neutral colours: a rise is not "good". */
-.cld-walk-badge {
-  position: absolute;
-  z-index: 1;
-  opacity: 0.92;
-  padding: 1px 7px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.cld-walk-badge[data-kind="return"] {
-  background: var(--accent);
-  color: var(--surface);
-}
 .cld-walk summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

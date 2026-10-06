@@ -39,9 +39,7 @@ import { isTextField } from "@/store/shortcuts";
 import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
 import { LoopLegend } from "./LoopLegend";
-import { walkBadges } from "@/canvas/badges";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
-import { loopWalk } from "@/canvas/inspect";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
@@ -137,8 +135,8 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
 
 /** Canvas width the inspector covers: panel width, React Flow's panel margin and a gap. */
 const INSPECTOR_ROOM = 300 + 15 + 15;
-/** Room around revealed boxes for the walk badges on their corners (flow pixels). */
-const BADGE_ROOM = 32;
+/** Room kept around revealed boxes (flow pixels). */
+const REVEAL_ROOM = 24;
 /** Zoom limits of the canvas; reveal never zooms past them. */
 const MIN_ZOOM = 0.2;
 
@@ -210,13 +208,13 @@ export function DiagramCanvas({
     const mid = next.kind === "link" && view.links.find((l) => l.id === next.id)?.geometry?.mid;
     if (mid) rects.push({ x: mid.x, y: mid.y, width: 0, height: 0 });
     if (!flow.current || !canvas || rects.length === 0) return;
-    const x = Math.min(...rects.map((r) => r.x)) - BADGE_ROOM;
-    const y = Math.min(...rects.map((r) => r.y)) - BADGE_ROOM;
+    const x = Math.min(...rects.map((r) => r.x)) - REVEAL_ROOM;
+    const y = Math.min(...rects.map((r) => r.y)) - REVEAL_ROOM;
     const bounds = {
       x,
       y,
-      width: Math.max(...rects.map((r) => r.x + r.width)) + BADGE_ROOM - x,
-      height: Math.max(...rects.map((r) => r.y + r.height)) + BADGE_ROOM - y,
+      width: Math.max(...rects.map((r) => r.x + r.width)) + REVEAL_ROOM - x,
+      height: Math.max(...rects.map((r) => r.y + r.height)) + REVEAL_ROOM - y,
     };
     const target = revealViewport(
       bounds,
@@ -250,10 +248,6 @@ export function DiagramCanvas({
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
   const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
-  const badges = useMemo(() => {
-    const loop = view.loops.find((l) => l.key === selectedLoop);
-    return loop ? walkBadges(loopWalk(diagram, loop), view.variables) : [];
-  }, [diagram, view, selectedLoop]);
 
   // Hover cards (spec §7): mouse only, after a short pause; switching between targets
   // while a card is open is instant. Never for the selected element or during a drag.
@@ -432,18 +426,6 @@ export function DiagramCanvas({
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
           <Controls showInteractive={false} />
           <ViewportPortal>
-            {/* The selected loop's walk on the boxes; the inspector lists it in words. */}
-            {badges.map((b) => (
-              <span
-                key={`${b.kind}-${b.id}`}
-                className="cld-walk-badge"
-                data-kind={b.kind}
-                aria-hidden
-                style={{ transform: `translate(-50%, -50%) translate(${b.at.x}px, ${b.at.y}px)` }}
-              >
-                {b.text}
-              </span>
-            ))}
             {visibleMarkers(view.markers, active).map((m) => {
               const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
               return (
