@@ -73,4 +73,22 @@ describe("loops through commands", () => {
       { index: 1, reason: "depends on rejected command (t1)" },
     ]);
   });
+
+  it("reports loop renames in the change summary", () => {
+    const start = run(empty(), firstDraft).diagram;
+    const renamed = run(start, [{ op: "nameLoop", loop: "R1", name: "Referral engine" }]);
+    expect(renamed.changed).toBe(true);
+    expect(renamed.summary.loops.named).toEqual([
+      { key: "v1>v2", label: "R1", name: "Referral engine" },
+    ]);
+    const same = run(renamed.diagram, [{ op: "nameLoop", loop: "R1", name: "Referral engine" }]);
+    expect(same.changed).toBe(false);
+    expect(same.summary.loops.named).toEqual([]);
+  });
+
+  it("reports a loop created and named in one batch as named", () => {
+    expect(run(empty(), firstDraft).summary.loops.named).toEqual([
+      { key: "v1>v2", label: "R1", name: "Word of mouth spiral" },
+    ]);
+  });
 });

@@ -1,5 +1,6 @@
 import type { LabelledLoop } from "@/analysis/numbering";
 import { compareIds } from "@/model/ids";
+import { getOwn } from "@/model/records";
 import type { Diagram } from "@/model/schema";
 import { stableEqual } from "@/model/stable";
 
@@ -13,6 +14,8 @@ export interface LoopDiff {
   created: LabelledLoop[];
   broken: LabelledLoop[];
   retyped: { before: LabelledLoop; after: LabelledLoop }[];
+  /** Current loops whose name differs from the original diagram's entry. */
+  named: { key: string; label: string; name: string }[];
 }
 
 export interface ChangeSummary {
@@ -29,13 +32,13 @@ export function diffRecords(
 ): RecordDiff {
   return {
     added: Object.keys(after)
-      .filter((k) => !(k in before))
+      .filter((k) => !Object.hasOwn(before, k))
       .sort(compareIds),
     updated: Object.keys(after)
-      .filter((k) => k in before && !stableEqual(before[k], after[k]))
+      .filter((k) => Object.hasOwn(before, k) && !stableEqual(before[k], after[k]))
       .sort(compareIds),
     removed: Object.keys(before)
-      .filter((k) => !(k in after))
+      .filter((k) => !Object.hasOwn(after, k))
       .sort(compareIds),
   };
 }
@@ -43,6 +46,7 @@ export function diffRecords(
 export function diffLoops(
   before: readonly LabelledLoop[],
   after: readonly LabelledLoop[],
+  originalEntries: Diagram["loops"],
 ): LoopDiff {
   const beforeByKey = new Map(before.map((l) => [l.key, l]));
   const afterByKey = new Map(after.map((l) => [l.key, l]));
@@ -53,6 +57,11 @@ export function diffLoops(
       const previous = beforeByKey.get(l.key);
       return previous && previous.type !== l.type ? [{ before: previous, after: l }] : [];
     }),
+    named: after.flatMap((l) =>
+      l.name !== undefined && l.name !== getOwn(originalEntries, l.key)?.name
+        ? [{ key: l.key, label: l.label, name: l.name }]
+        : [],
+    ),
   };
 }
 
@@ -65,7 +74,7 @@ export function summarize(
   return {
     variables: diffRecords(original.variables, final.variables),
     links: diffRecords(original.links, final.links),
-    loops: diffLoops(before, after),
+    loops: diffLoops(before, after, original.loops),
     contextChanged: original.context !== final.context,
     titleChanged: original.title !== final.title,
   };
