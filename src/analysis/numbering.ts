@@ -7,6 +7,8 @@ export interface LabelledLoop extends Loop {
   /** e.g. "R2"; empty only if numberLoops has not been run. */
   label: string;
   name?: string;
+  /** The loop's story, present only if it was written for the loop's current type. */
+  description?: string;
 }
 
 /**
@@ -57,6 +59,7 @@ export function labelLoops(d: Diagram, analysis: LoopAnalysis): LabelledLoop[] {
       ...loop,
       label: number === undefined ? "" : `${loop.type}${number}`,
       ...(entry?.name ? { name: entry.name } : {}),
+      ...(entry?.description?.type === loop.type ? { description: entry.description.text } : {}),
     };
   });
 }

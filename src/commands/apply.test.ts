@@ -260,8 +260,8 @@ describe("applyBatch — batch semantics", () => {
   it("names an existing loop by its label and rejects unknown labels", () => {
     const start = run(abc(), [{ op: "addLink", from: "v2", to: "v1", polarity: "+" }]).diagram;
     const { diagram, rejected } = run(start, [
-      { op: "nameLoop", loop: "R1", name: "Momentum" },
-      { op: "nameLoop", loop: "B7", name: "Nope" },
+      { op: "updateLoop", loop: "R1", name: "Momentum" },
+      { op: "updateLoop", loop: "B7", name: "Nope" },
     ]);
     expect(diagram.loops["v1>v2"]?.name).toBe("Momentum");
     expect(rejected).toEqual([{ index: 1, reason: "unknown loop B7" }]);
@@ -288,7 +288,7 @@ describe("applyBatch — untrusted references", () => {
       { op: "addLink", from: ref, to: "v1", polarity: "+" },
       { op: "updateLink", link: ref, polarity: "-" },
       { op: "removeLink", link: ref },
-      { op: "nameLoop", loop: [ref, "v1"], name: "Loop" },
+      { op: "updateLoop", loop: [ref, "v1"], name: "Loop" },
       { op: "moveVariable", variable: ref, position: { col: 1, row: 1 } },
       { op: "setLinkBend", link: ref, bend: 0.5 },
     ];
@@ -309,8 +309,8 @@ describe("applyBatch — untrusted references", () => {
       { op: "addVariable", tempId: "t1", name: expanding },
       { op: "updateVariable", variable: "v1", name: expanding },
       { op: "setTitle", title: expanding.slice(0, CAPS.titleLength) },
-      { op: "nameLoop", loop: "R1", name: expanding.slice(0, CAPS.loopNameLength) },
-      { op: "nameLoop", loop: ["v1", "v2"], name: expanding.slice(0, CAPS.loopNameLength) },
+      { op: "updateLoop", loop: "R1", name: expanding.slice(0, CAPS.loopNameLength) },
+      { op: "updateLoop", loop: ["v1", "v2"], name: expanding.slice(0, CAPS.loopNameLength) },
     ]);
     expect(result.rejected).toEqual([
       { index: 0, reason: `name is too long (max ${CAPS.nameLength})` },

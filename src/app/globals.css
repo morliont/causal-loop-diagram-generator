@@ -405,3 +405,17 @@ body {
   height: 100%;
   outline: none;
 }
+
+.cld-walk {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.cld-walk-step {
+  white-space: nowrap;
+}
+.cld-loop-label[data-type="R"] {
+  color: var(--cld-reinforcing);
+}
+.cld-loop-label[data-type="B"] {
+  color: var(--cld-balancing);
+}

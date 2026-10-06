@@ -51,7 +51,7 @@ const commandArb = fc.oneof(
   fc.record({ op: fc.constant("updateLink"), link: linkRef, polarity: fc.constantFrom("+", "-") }),
   fc.record({ op: fc.constant("removeLink"), link: linkRef }),
   fc.record({
-    op: fc.constant("nameLoop"),
+    op: fc.constant("updateLoop"),
     loop: fc.oneof(
       fc.constantFrom("R1", "R2", "B1"),
       fc.array(varRef, { minLength: 2, maxLength: 4 }),

@@ -1,3 +1,4 @@
+import type { LabelledLoop } from "@/analysis/numbering";
 import type { Command } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
 import { nameKey, normalizeName } from "@/model/names";
@@ -69,5 +70,54 @@ export function explanationEdit(d: Diagram, id: string, raw: string): Edit {
     op: "updateLink",
     link: id,
     explanation,
+  }));
+}
+
+export interface LoopWalk {
+  /** Each variable with its direction, ending back at the first one. */
+  steps: { name: string; up: boolean }[];
+  summary: string;
+}
+
+/**
+ * Spec §7 loop walk: follows a rise in the loop's first variable around the loop,
+ * flipping direction at every − link. Generated, never typed, so always correct.
+ */
+export function loopWalk(d: Diagram, loop: LabelledLoop): LoopWalk {
+  const name = (id: string) => getOwn(d.variables, id)?.name ?? id;
+  const steps = [{ name: name(loop.variables[0]!), up: true }];
+  let up = true;
+  let delays = 0;
+  loop.links.forEach((linkId, i) => {
+    const link = getOwn(d.links, linkId);
+    if (link?.polarity === "-") up = !up;
+    if (link?.delay) delays += 1;
+    steps.push({ name: name(loop.variables[(i + 1) % loop.variables.length]!), up });
+  });
+  const start = steps[0]!.name;
+  const parts = [
+    loop.type === "R"
+      ? `A rise in ${start} comes back as a further rise: this loop reinforces itself.`
+      : `A rise in ${start} comes back as a fall: this loop pushes back against the change.`,
+  ];
+  if (delays === 1) parts.push("One link is delayed, so it takes a while to come round.");
+  if (delays > 1) parts.push(`${delays} links are delayed, so it takes a while to come round.`);
+  return { steps, summary: parts.join(" ") };
+}
+
+/** Loop edits address the loop by its variables, which stay valid when labels change. */
+export function loopNameEdit(loop: LabelledLoop, raw: string): Edit {
+  const name = normalizeName(raw);
+  if (name.length > CAPS.loopNameLength)
+    return { error: `Names can be at most ${CAPS.loopNameLength} characters.` };
+  if (name === (loop.name ?? "")) return { command: null };
+  return { command: { op: "updateLoop", loop: loop.variables, name } };
+}
+
+export function loopDescriptionEdit(loop: LabelledLoop, raw: string): Edit {
+  return textEdit(raw, loop.description, CAPS.descriptionLength, (description) => ({
+    op: "updateLoop",
+    loop: loop.variables,
+    description,
   }));
 }

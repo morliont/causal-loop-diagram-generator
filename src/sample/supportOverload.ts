@@ -144,9 +144,27 @@ export const SAMPLE_COMMANDS = [
     polarity: "+",
     explanation: "New agents add hands to work on tickets.",
   },
-  { op: "nameLoop", loop: ["t1", "t2", "t3", "t4", "t5"], name: "Customers walk away" },
-  { op: "nameLoop", loop: ["t3", "t6", "t7", "t8"], name: "Burnout spiral" },
-  { op: "nameLoop", loop: ["t3", "t9", "t8"], name: "Hiring relief" },
+  {
+    op: "updateLoop",
+    loop: ["t1", "t2", "t3", "t4", "t5"],
+    name: "Customers walk away",
+    description:
+      "More customers mean longer waits, and long waits drive customers away, which holds the customer base back.",
+  },
+  {
+    op: "updateLoop",
+    loop: ["t3", "t6", "t7", "t8"],
+    name: "Burnout spiral",
+    description:
+      "Long waits stress agents until some quit; fewer experienced agents make the waits even longer.",
+  },
+  {
+    op: "updateLoop",
+    loop: ["t3", "t9", "t8"],
+    name: "Hiring relief",
+    description:
+      "Long waits make the team hire, and the extra capacity brings waits back down, months later.",
+  },
 ];
 
 /** The sample diagram shown on the home page until editing arrives (Plan 2b). */

@@ -42,9 +42,11 @@ export const commandSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("removeLink"), link: linkRef }),
   z.object({
-    op: z.literal("nameLoop"),
+    op: z.literal("updateLoop"),
     loop: z.union([z.string().regex(LOOP_LABEL), z.array(variableRef).min(2).max(CAPS.variables)]),
-    name: z.string().min(1).max(CAPS.loopNameLength),
+    /** An empty text clears the name or description. At least one must be given. */
+    name: z.string().max(CAPS.loopNameLength).optional(),
+    description: description.optional(),
   }),
   z.object({ op: z.literal("setContext"), text: z.string().max(CAPS.contextLength) }),
   z.object({ op: z.literal("setTitle"), title: z.string().min(1).max(CAPS.titleLength) }),

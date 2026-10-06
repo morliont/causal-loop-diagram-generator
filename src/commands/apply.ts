@@ -1,4 +1,4 @@
-import { findLoops, type LoopAnalysis } from "@/analysis/loops";
+import { findLoops, loopType, type LoopAnalysis, type LoopType } from "@/analysis/loops";
 import { labelLoops, numberLoops } from "@/analysis/numbering";
 import { CAPS } from "@/model/caps";
 import { TEMP_ID } from "@/model/ids";
@@ -6,7 +6,7 @@ import { nameKey, normalizeName } from "@/model/names";
 import { canonicalKey } from "@/model/loopKey";
 import { getOwn } from "@/model/records";
 import { formatIssues } from "@/model/result";
-import type { Diagram } from "@/model/schema";
+import type { Diagram, LoopEntry, Polarity } from "@/model/schema";
 import { stableEqual } from "@/model/stable";
 import { commandSchema, type Command } from "./schema";
 import { summarize, type ChangeSummary } from "./summary";
@@ -84,7 +84,7 @@ export function applyBatch(
   const temps = new Map<string, string>();
   const rejectedTemps = new Set<string>();
   const rejected: Rejection[] = [];
-  const deferredLoopNames: { index: number; refs: string[]; name: string }[] = [];
+  const deferredLoopUpdates: { index: number; refs: string[]; change: LoopChange }[] = [];
 
   /** Resolves a variable id or temp id to a variable that exists in the draft right now. */
   const resolveVariable = (ref: string): Resolved => {
@@ -206,17 +206,23 @@ export function applyBatch(
         delete draft.links[cmd.link];
         return null;
       }
-      case "nameLoop": {
-        const normalized = normalizeWithin(cmd.name, "loop name", CAPS.loopNameLength);
-        if ("error" in normalized) return normalized.error;
-        const name = normalized.value;
+      case "updateLoop": {
+        if (cmd.name === undefined && cmd.description === undefined) {
+          return "updateLoop needs a name or a description";
+        }
+        let name: string | undefined;
+        if (cmd.name !== undefined && cmd.name.trim() !== "") {
+          const normalized = normalizeWithin(cmd.name, "loop name", CAPS.loopNameLength);
+          if ("error" in normalized) return normalized.error;
+          name = normalized.value;
+        } else if (cmd.name !== undefined) name = "";
+        const change = { name, description: cmd.description?.trim() };
         if (typeof cmd.loop === "string") {
           const key = labelToKey.get(cmd.loop);
           if (!key) return `unknown loop ${cmd.loop}`;
-          draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name };
-          return null;
+          return updateLoopEntry(draft, key.split(">"), change);
         }
-        deferredLoopNames.push({ index, refs: cmd.loop, name });
+        deferredLoopUpdates.push({ index, refs: cmd.loop, change });
         return null;
       }
       case "setContext": {
@@ -273,7 +279,7 @@ export function applyBatch(
     }
   });
 
-  applyDeferredLoopNames(draft, deferredLoopNames, resolveVariable, rejected);
+  applyDeferredLoopUpdates(draft, deferredLoopUpdates, resolveVariable, rejected);
   rejected.sort((a, b) => a.index - b.index);
 
   if (options.source === "user" && rejected.length > 0) return unchanged(rejected);
@@ -292,14 +298,56 @@ export function applyBatch(
   };
 }
 
+/** A loop update; an empty string clears the field. */
+interface LoopChange {
+  name?: string;
+  description?: string;
+}
+
+/** The loop's type from the signs of its links in the draft; null if a link is missing. */
+function loopTypeIn(draft: Diagram, ids: readonly string[]): LoopType | null {
+  const polarities: Polarity[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const from = ids[i]!;
+    const to = ids[(i + 1) % ids.length]!;
+    const link = Object.values(draft.links).find((l) => l.from === from && l.to === to);
+    if (!link) return null;
+    polarities.push(link.polarity);
+  }
+  return loopType(polarities);
+}
+
 /**
- * Names loops given as variable lists. Runs after all other commands so a batch
+ * Sets a loop's name and/or description. The description is stored with the loop's
+ * current type, so it is shown only while the loop keeps that type.
+ */
+function updateLoopEntry(
+  draft: Diagram,
+  ids: readonly string[],
+  change: LoopChange,
+): string | null {
+  const key = canonicalKey(ids);
+  const entry: LoopEntry = { ...(getOwn(draft.loops, key) ?? { numbers: {} }) };
+  if (change.name === "") delete entry.name;
+  else if (change.name !== undefined) entry.name = change.name;
+  if (change.description === "") delete entry.description;
+  else if (change.description !== undefined) {
+    const type = loopTypeIn(draft, ids);
+    if (!type) return "the loop no longer exists";
+    entry.description = { type, text: change.description };
+  }
+  draft.loops[key] = entry;
+  return null;
+}
+
+/**
+ * Updates loops given as variable lists. Runs after all other commands so a batch
  * can create a loop and name it; every consecutive pair (and last -> first) must be
  * linked in the final draft. Works for loops beyond the analysis cap too.
  */
-function applyDeferredLoopNames(
+function applyDeferredLoopUpdates(
   draft: Diagram,
-  deferred: { index: number; refs: string[]; name: string }[],
+  deferred: { index: number; refs: string[]; change: LoopChange }[],
   resolveVariable: (ref: string) => Resolved,
   rejected: Rejection[],
 ): void {
@@ -329,7 +377,7 @@ function applyDeferredLoopNames(
       rejected.push({ index: item.index, reason: error });
       continue;
     }
-    const key = canonicalKey(ids);
-    draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name: item.name };
+    const failure = updateLoopEntry(draft, ids, item.change);
+    if (failure) rejected.push({ index: item.index, reason: failure });
   }
 }
