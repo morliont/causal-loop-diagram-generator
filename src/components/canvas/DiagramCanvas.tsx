@@ -12,6 +12,7 @@ import {
   ReactFlow,
   ViewportPortal,
   type Edge,
+  type ReactFlowInstance,
   type EdgeProps,
   type Node,
   type NodeProps,
@@ -38,7 +39,10 @@ import { isTextField } from "@/store/shortcuts";
 import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
 import { LoopLegend } from "./LoopLegend";
+import { walkBadges } from "@/canvas/badges";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
+import { loopWalk } from "@/canvas/inspect";
+import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
   { name: string; lines: string[]; dimmed: boolean; selected: boolean },
@@ -131,6 +135,11 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
   );
 }
 
+/** Canvas width the inspector covers: panel width, React Flow's panel margin and a gap. */
+const INSPECTOR_ROOM = 300 + 15 + 15;
+/** Room around revealed boxes for the walk badges on their corners (flow pixels). */
+const BADGE_ROOM = 16;
+
 /** Pause before a hover card opens, so passing the pointer over the canvas stays quiet. */
 const HOVER_DELAY_MS = 350;
 
@@ -178,7 +187,41 @@ export function DiagramCanvas({
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
   /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
   const toggleLoop = (key: string) =>
-    setSelection((s) => (s?.kind === "loop" && s.id === key ? null : { kind: "loop", id: key }));
+    selected?.kind === "loop" && selected.id === key
+      ? setSelection(null)
+      : select({ kind: "loop", id: key });
+
+  // Selecting opens the inspector over the canvas's right side; move the selection
+  // into the free area if the panel would cover it (spec §7).
+  const flow = useRef<ReactFlowInstance<VariableNode, ArcEdge> | null>(null);
+  const select = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    const canvas = canvasRef.current;
+    const ids =
+      next.kind === "variable"
+        ? [next.id]
+        : next.kind === "link"
+          ? [getOwn(diagram.links, next.id)?.from, getOwn(diagram.links, next.id)?.to]
+          : (view.loops.find((l) => l.key === next.id)?.variables ?? []);
+    const rects = view.variables.filter((v) => ids.includes(v.id)).map((v) => v.rect);
+    if (!flow.current || !canvas || rects.length === 0) return;
+    const x = Math.min(...rects.map((r) => r.x)) - BADGE_ROOM;
+    const y = Math.min(...rects.map((r) => r.y)) - BADGE_ROOM;
+    const bounds = {
+      x,
+      y,
+      width: Math.max(...rects.map((r) => r.x + r.width)) + BADGE_ROOM - x,
+      height: Math.max(...rects.map((r) => r.y + r.height)) + BADGE_ROOM - y,
+    };
+    const target = revealViewport(
+      bounds,
+      flow.current.getViewport(),
+      { width: canvas.clientWidth, height: canvas.clientHeight },
+      INSPECTOR_ROOM,
+    );
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (target) void flow.current.setViewport(target, { duration: still ? 0 : 300 });
+  };
   // The Escape handler below also dismisses a hover card (WCAG 1.4.13); hideCard is
   // defined further down, so the handler reaches it through this ref.
   const hideCardRef = useRef<() => void>(() => {});
@@ -201,6 +244,10 @@ export function DiagramCanvas({
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
   const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
+  const badges = useMemo(() => {
+    const loop = view.loops.find((l) => l.key === selectedLoop);
+    return loop ? walkBadges(loopWalk(diagram, loop), view.variables) : [];
+  }, [diagram, view, selectedLoop]);
 
   // Hover cards (spec §7): mouse only, after a short pause; switching between targets
   // while a card is open is instant. Never for the selected element or during a drag.
@@ -346,7 +393,7 @@ export function DiagramCanvas({
             const command = moveCommand(diagram, node.id, node.position);
             if (command) onCommands([command]);
           }}
-          onNodeClick={(_, node) => setSelection({ kind: "variable", id: node.id })}
+          onNodeClick={(_, node) => select({ kind: "variable", id: node.id })}
           onEdgeClick={(event, edge) => {
             const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
             const link = getOwn(diagram.links, edge.id);
@@ -356,7 +403,7 @@ export function DiagramCanvas({
             if (onSign && link && toggle) {
               const polarity = link.polarity === "+" ? "-" : "+";
               onCommands([{ op: "updateLink", link: edge.id, polarity }]);
-            } else setSelection({ kind: "link", id: edge.id });
+            } else select({ kind: "link", id: edge.id });
           }}
           onPaneClick={() => setSelection(null)}
           onMoveStart={() => {
@@ -371,6 +418,7 @@ export function DiagramCanvas({
           elementsSelectable={false}
           // Double-click is reserved for creating and renaming variables (spec §7), not zoom.
           zoomOnDoubleClick={false}
+          onInit={(instance) => (flow.current = instance)}
           fitView
           fitViewOptions={{ padding: 0.15 }}
           minZoom={0.2}
@@ -378,6 +426,18 @@ export function DiagramCanvas({
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
           <Controls showInteractive={false} />
           <ViewportPortal>
+            {/* The selected loop's walk on the boxes; the inspector lists it in words. */}
+            {badges.map((b) => (
+              <span
+                key={`${b.kind}-${b.id}`}
+                className="cld-walk-badge"
+                data-kind={b.kind}
+                aria-hidden
+                style={{ transform: `translate(-50%, -50%) translate(${b.at.x}px, ${b.at.y}px)` }}
+              >
+                {b.text}
+              </span>
+            ))}
             {visibleMarkers(view.markers, active).map((m) => {
               const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
               return (

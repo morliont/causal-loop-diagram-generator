@@ -176,18 +176,21 @@ function LoopFields({
         {loop.name && ` ${loop.name}`}
       </p>
       <div className="cld-reading">
-        <p className="cld-walk">
-          {walk.steps.map((step, i) => (
-            <span key={i}>
-              {i > 0 && <span aria-hidden> → </span>}
-              <span className="cld-walk-step">
-                {step.name} <span aria-hidden>{step.up ? "↑" : "↓"}</span>
-                <span className="sr-only">{step.up ? "rises" : "falls"}</span>
-              </span>
-            </span>
-          ))}
-        </p>
-        <p>{walk.summary}</p>
+        <p className="cld-verdict">{walk.verdict}</p>
+        <p>{walk.detail}</p>
+        <details className="cld-walk">
+          <summary>Walk through the loop</summary>
+          <ol>
+            {walk.steps.map((step) => (
+              <li key={step.id}>
+                {step.name} <WalkDirection up={step.up} />
+              </li>
+            ))}
+            <li className="cld-walk-return">
+              Back to {walk.returns.name}: <WalkDirection up={walk.returns.up} />
+            </li>
+          </ol>
+        </details>
       </div>
       <TextField
         key={`${loop.key}-name`}
@@ -208,6 +211,15 @@ function LoopFields({
         onCommit={(raw) => commit(loopDescriptionEdit(loop, raw))}
       />
     </>
+  );
+}
+
+/** "rises ↑" or "falls ↓"; the arrow is decoration, the word carries the meaning. */
+function WalkDirection({ up }: { up: boolean }) {
+  return (
+    <span className="cld-walk-direction">
+      {up ? "rises" : "falls"} <span aria-hidden>{up ? "↑" : "↓"}</span>
+    </span>
   );
 }
 

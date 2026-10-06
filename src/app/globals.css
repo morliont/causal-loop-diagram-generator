@@ -408,12 +408,32 @@ body {
   outline: none;
 }
 
-.cld-walk {
-  margin-bottom: 6px;
+.cld-verdict {
+  margin-bottom: 2px;
   font-weight: 600;
 }
-.cld-walk-step {
-  white-space: nowrap;
+.cld-walk {
+  margin-top: 6px;
+}
+.cld-walk summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.cld-walk ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.cld-walk li + li {
+  margin-top: 2px;
+}
+.cld-walk-direction {
+  color: var(--muted);
+}
+.cld-walk-return {
+  list-style: none;
+  margin-left: -20px;
+  font-weight: 600;
 }
 .cld-loop-label[data-type="R"] {
   color: var(--cld-reinforcing);
@@ -446,4 +466,24 @@ body {
 }
 .cld-hovercard-reading {
   color: var(--muted);
+}
+
+/* Loop walk badges on the canvas (spec §7). Neutral colours: a rise is not "good". */
+.cld-walk-badge {
+  position: absolute;
+  z-index: 1;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cld-walk-badge[data-kind="return"] {
+  background: var(--accent);
+  color: var(--surface);
 }
