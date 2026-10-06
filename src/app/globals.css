@@ -493,3 +493,47 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* Loop notes (spec §7) */
+.cld-note-region {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 32px));
+}
+.cld-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.cld-note[data-tone="error"] {
+  border-color: var(--danger);
+}
+.cld-note button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.cld-note button:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+.cld-note button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cld-note .cld-note-close {
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+}
