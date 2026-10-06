@@ -59,7 +59,7 @@ export function labelLoops(d: Diagram, analysis: LoopAnalysis): LabelledLoop[] {
       ...loop,
       label: number === undefined ? "" : `${loop.type}${number}`,
       ...(entry?.name ? { name: entry.name } : {}),
-      ...(entry?.description?.type === loop.type ? { description: entry.description.text } : {}),
+      ...(entry?.description?.[loop.type] ? { description: entry.description[loop.type] } : {}),
     };
   });
 }

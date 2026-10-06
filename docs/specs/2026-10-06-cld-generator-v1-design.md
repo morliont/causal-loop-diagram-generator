@@ -115,8 +115,8 @@ Diagram {
   loops: Record<LoopKey, {
     numbers: { R?: number; B?: number }   // number assigned per type, kept for life
     name?: string                         // ≤ 80 chars
-    description?: { type: "R" | "B"; text: string }  // ≤ 500 chars; the loop's story, shown
-                                          // only while the loop has this type (like numbers)
+    description?: { R?: string; B?: string }  // ≤ 500 chars each; the loop's story per type;
+                                          // only the current type's story is shown (like numbers)
   }>
 }
 
@@ -180,7 +180,7 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 - Commands are validated **in order**, each against the state produced by the commands before it.
 - **tempId:** must match `^t[1-9]\d*$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
 - **Names:** a name that duplicates an existing name after normalisation is rejected. The error tells the AI which existing variable to use (e.g. "name exists as v4").
-- **`updateLoop`** needs a name or a description; an empty text clears it. The description is stored with the loop's type at that moment.
+- **`updateLoop`** needs a name or a description; an empty text clears it. Loop updates are applied after the rest of the batch, so the story is filed under the loop's type at the end of the batch (a label still refers to the loop before the batch). A loop the batch breaks can be renamed but not described. An entry left with no numbers, name or story is removed.
 - **Loop labels** in `updateLoop` (e.g. `"R1"`) resolve against the loops as they were **before the batch**. Unknown labels and labels of orphaned loops are rejected.
 - **Variable lists** in `updateLoop` are canonicalised and checked after the rest of the batch: every consecutive pair (and last → first) must be linked. This also works for loops beyond the analysis cap; their entry is created on naming.
 - **Removing a variable** removes its links; loops through it become orphaned (names kept, §4) and are reported as broken.
@@ -190,7 +190,7 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 
 - **Manual commands:** all-or-nothing (a manual action is one command or a small fixed group).
 - **AI batches:** the valid subset is applied; rejected commands are reported in the change line.
-- Either way, a batch is **one commit and one undo step**, and returns a **change summary**: added, updated and removed IDs, plus loops created, broken and retyped (from a before/after loop diff).
+- Either way, a batch is **one commit and one undo step**, and returns a **change summary**: added, updated and removed IDs, plus loops created, broken, retyped, named and described (from a before/after loop diff).
 
 ### Undo/redo
 
@@ -332,7 +332,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
   - Text fields commit on Enter (Shift+Enter adds a line break in the description and explanation) or when the field loses focus; Escape restores the previous text. An invalid edit stays in the field with its message; if the selection changes before it is fixed, it is discarded. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
   - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects; a double-click never toggles).
 - **Sign reading:** generated from the link, never typed, so it is always correct: + "Same direction: when <cause> rises, <effect> rises; when it falls, <effect> falls." − "Opposite direction: when <cause> rises, <effect> falls; when it falls, <effect> rises." With a delay: "… — after a delay." It is shown in the inspector and in the link's hover card, above the explanation, so the free text only has to give the reason.
-- **Loop walk:** generated like the sign reading: a rise in the loop's first variable followed around the loop, flipping at every − link ("Wait time ↑ → Agent stress ↑ → Agent turnover ↑ → Support capacity ↓ → Wait time ↑"), then "A rise in <first> comes back as a further rise: this loop reinforces itself." or "… comes back as a fall: this loop pushes back against the change.", plus a sentence about delayed links if any. Arrows are not coloured (a rise is not "good"). A story written for the other type is hidden, not deleted: flipping back shows it again.
+- **Loop walk:** generated like the sign reading: a rise in the loop's first variable followed around the loop, flipping at every − link ("Wait time ↑ → Agent stress ↑ → Agent turnover ↑ → Support capacity ↓ → Wait time ↑"), then "A rise in <first> comes back as a further rise: this loop reinforces itself." or "… comes back as a fall: this loop pushes back against the change.", plus a sentence about delayed links if any. Arrows are not coloured (a rise is not "good"). Each type has its own story: a story written for the other type is hidden while the loop has this type, and shown again when it flips back. Uncommitted text in the Story field is discarded if the loop changes type while editing.
 - **Hover cards:** hovering a box shows its full name and description; hovering a link's sign shows "<cause> → <effect>", the sign reading and the explanation. Read-only, after a short delay, never on touch (the inspector is the reliable path for touch and keyboard).
 - **Explanation hint:** a box with a description and a link with an explanation carry a small dot (box corner, ring around the sign), so readers know there is more to read.
 - **Link geometry:** circular arcs attached to the box boundary; `bend` relative to chord length (default 0.2), all links curving the same way by default so A→B / B→A separate. Polarity sign near the arrowhead (always a symbol, never colour alone); delay mark ∥ at the midpoint. The bend handle appears only when the link is selected, on top of the delay mark.

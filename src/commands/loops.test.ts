@@ -102,7 +102,7 @@ describe("loop names and descriptions", () => {
       { op: "updateLoop", loop: "R1", description: `  ${story} ` },
     ]);
     expect(rejected).toEqual([]);
-    expect(diagram.loops["v1>v2"]?.description).toEqual({ type: "R", text: story });
+    expect(diagram.loops["v1>v2"]?.description).toEqual({ R: story });
   });
 
   it("describes a loop created in the same batch by its variables", () => {
@@ -113,7 +113,7 @@ describe("loop names and descriptions", () => {
     expect(rejected).toEqual([]);
     expect(diagram.loops["v1>v2"]).toMatchObject({
       name: "Word of mouth spiral",
-      description: { type: "R", text: story },
+      description: { R: story },
     });
   });
 
@@ -137,6 +137,49 @@ describe("loop names and descriptions", () => {
       { op: "updateLoop", loop: "R1", name: "", description: "" },
     ]);
     expect(diagram.loops["v1>v2"]).toEqual({ numbers: { R: 1 } });
+  });
+
+  it("files a story under the loop's type after the batch, even if the batch flips it", () => {
+    const start = run(empty(), firstDraft).diagram;
+    const { diagram, summary } = run(start, [
+      { op: "updateLoop", loop: "R1", description: "Unhappy customers warn friends off." },
+      { op: "updateLink", link: "l2", polarity: "-" },
+    ]);
+    expect(diagram.loops["v1>v2"]?.description).toEqual({
+      B: "Unhappy customers warn friends off.",
+    });
+    expect(summary.loops.retyped[0]?.after.description).toBe("Unhappy customers warn friends off.");
+    expect(summary.loops.described).toMatchObject([{ label: "B1" }]);
+  });
+
+  it("keeps one story per type: writing the B story does not lose the R story", () => {
+    let d = run(run(empty(), firstDraft).diagram, [
+      { op: "updateLoop", loop: "R1", description: story },
+    ]).diagram;
+    d = run(d, [{ op: "updateLink", link: "l2", polarity: "-" }]).diagram;
+    d = run(d, [{ op: "updateLoop", loop: "B1", description: "Bad news travels." }]).diagram;
+    const back = run(d, [{ op: "updateLink", link: "l2", polarity: "+" }]);
+    expect(back.summary.loops.retyped[0]?.after.description).toBe(story);
+    expect(back.diagram.loops["v1>v2"]?.description).toEqual({ R: story, B: "Bad news travels." });
+  });
+
+  it("can rename but not describe a labelled loop that the batch breaks", () => {
+    const start = run(empty(), firstDraft).diagram;
+    const { rejected, diagram } = run(start, [
+      { op: "removeLink", link: "l2" },
+      { op: "updateLoop", loop: "R1", name: "Old spiral" },
+      { op: "updateLoop", loop: "R1", description: story },
+    ]);
+    expect(rejected).toEqual([{ index: 2, reason: "the loop no longer exists" }]);
+    expect(diagram.loops["v1>v2"]?.name).toBe("Old spiral");
+  });
+
+  it("does not leave empty entries behind", () => {
+    const start = run(empty(), firstDraft.slice(0, 4)).diagram; // loop exists, no name
+    const entry = start.loops["v1>v2"];
+    const cleared = run(start, [{ op: "updateLoop", loop: ["v1", "v2"], name: "  " }]);
+    expect(cleared.diagram.loops["v1>v2"]).toEqual(entry);
+    expect(cleared.changed).toBe(false);
   });
 
   it("needs a name or a description, and limits the description length", () => {
