@@ -29,8 +29,8 @@ interface Props {
   onClose: () => void;
   /** A step of the loop walk is hovered or focused (null when it no longer is). */
   onWalkFocus: (step: WalkStep | null) => void;
-  /** Each new value focuses the variable's name field (double-click to rename). */
-  focusName: number;
+  /** A rename request for a variable (double-click): focus and select its name. */
+  focusName: { id: string; n: number } | null;
 }
 
 /** Spec §7 inspector: edits the selected variable or link. Each commit is one undo step. */
@@ -83,7 +83,7 @@ function VariableFields({
   diagram: Diagram;
   id: string;
   commit: Commit;
-  focusName: number;
+  focusName: { id: string; n: number } | null;
 }) {
   const variable = getOwn(diagram.variables, id);
   if (!variable) return null;
@@ -95,7 +95,7 @@ function VariableFields({
         label="Name"
         value={variable.name}
         maxLength={CAPS.nameLength}
-        focusRequest={focusName}
+        focusRequest={focusName?.id === id ? focusName.n : 0}
         onCommit={(raw) => commit(nameEdit(diagram, id, raw))}
       />
       <TextField
@@ -297,7 +297,9 @@ function TextField({
   const fieldId = useId();
   const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (focusRequest > 0) inputRef.current?.select();
+    if (focusRequest === 0) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [focusRequest]);
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);

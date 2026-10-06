@@ -212,18 +212,18 @@ export function DiagramCanvas({
   const selected = selection && exists(selection) ? selection : null;
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
   // Spec §7: double-click empty canvas to add a variable; double-click a box to rename.
-  const [draft, setDraft] = useState<{ flow: Point; screen: Point } | null>(null);
-  const [focusName, setFocusName] = useState(0);
+  // The draft lives in flow coordinates, so it stays on its spot when the view moves.
+  const [draft, setDraft] = useState<{ id: number; flow: Point } | null>(null);
+  // A rename request names its variable, so it never focuses another box's field.
+  const [focusName, setFocusName] = useState<{ id: string; n: number } | null>(null);
   const startDraft = (e: React.MouseEvent) => {
-    const canvas = canvasRef.current;
-    if (!flow.current || !canvas) return;
+    if (!flow.current) return;
     if (!(e.target as Element).classList.contains("react-flow__pane")) return;
-    const box = canvas.getBoundingClientRect();
     setSelection(null);
-    setDraft({
-      flow: flow.current.screenToFlowPosition({ x: e.clientX, y: e.clientY }),
-      screen: { x: e.clientX - box.x, y: e.clientY - box.y },
-    });
+    setDraft((d) => ({
+      id: (d?.id ?? 0) + 1,
+      flow: flow.current!.screenToFlowPosition({ x: e.clientX, y: e.clientY }),
+    }));
   };
   const submitDraft = (raw: string): string | null => {
     if (!draft) return null;
@@ -232,7 +232,7 @@ export function DiagramCanvas({
     setDraft(null);
     if ("commands" in created) {
       onCommands(created.commands);
-      setSelection({ kind: "variable", id: created.id });
+      selectNew({ kind: "variable", id: created.id });
     }
     return null;
   };
@@ -244,6 +244,8 @@ export function DiagramCanvas({
       onCommands([{ op: "removeVariable", variable: selected.id }]);
     else if (selected?.kind === "link") onCommands([{ op: "removeLink", link: selected.id }]);
     else return false;
+    // The inspector closes with its element: keep focus on the canvas, not <body>.
+    canvasRef.current?.focus({ preventScroll: true });
     return true;
   };
   useEffect(() => {
@@ -258,8 +260,10 @@ export function DiagramCanvas({
   // Selecting opens the inspector over the canvas's right side; move the selection
   // into the free area if the panel would cover it (spec §7).
   const flow = useRef<ReactFlowInstance<VariableNode, ArcEdge> | null>(null);
-  const select = (next: NonNullable<Selection>) => {
-    setSelection(next);
+  const onInit = useCallback((instance: ReactFlowInstance<VariableNode, ArcEdge>) => {
+    flow.current = instance;
+  }, []);
+  const reveal = (next: NonNullable<Selection>) => {
     const canvas = canvasRef.current;
     const ids =
       next.kind === "variable"
@@ -290,6 +294,24 @@ export function DiagramCanvas({
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (target) void flow.current.setViewport(target, { duration: still ? 0 : 300 });
   };
+  const select = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    setFocusName(null);
+    reveal(next);
+  };
+  // A just-created element is not in `view` yet: reveal it after the next render.
+  const pendingReveal = useRef<NonNullable<Selection> | null>(null);
+  const selectNew = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    pendingReveal.current = next;
+  };
+  useEffect(() => {
+    const next = pendingReveal.current;
+    if (next && exists(next)) {
+      pendingReveal.current = null;
+      reveal(next);
+    }
+  });
   // The Escape handler below also dismisses a hover card (WCAG 1.4.13); hideCard is
   // defined further down, so the handler reaches it through this ref.
   const hideCardRef = useRef<() => void>(() => {});
@@ -392,6 +414,9 @@ export function DiagramCanvas({
       position: { x: v.rect.x, y: v.rect.y },
       width: v.rect.width,
       height: v.rect.height,
+      // Sizes are known up front. Passing them keeps React Flow from treating rebuilt
+      // nodes as unmeasured, which would unmount every link until it measured again.
+      measured: { width: v.rect.width, height: v.rect.height },
       selectable: false,
       data: {
         name: v.name,
@@ -473,7 +498,7 @@ export function DiagramCanvas({
           onNodeClick={(_, node) => select({ kind: "variable", id: node.id })}
           onNodeDoubleClick={(_, node) => {
             select({ kind: "variable", id: node.id });
-            setFocusName((n) => n + 1);
+            setFocusName((f) => ({ id: node.id, n: (f?.n ?? 0) + 1 }));
           }}
           onEdgeClick={(event, edge) => {
             const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
@@ -494,6 +519,9 @@ export function DiagramCanvas({
           onMoveEnd={() => (moving.current = false)}
           onNodeDragStart={hideCard}
           connectionRadius={24}
+          // Links are drawn by dragging; a click on the dot must not start a half-made link.
+          connectOnClick={false}
+          isValidConnection={(c) => c.source !== c.target}
           connectionLineStyle={{ stroke: "var(--accent)", strokeWidth: 2, strokeDasharray: "5 4" }}
           onConnectStart={hideCard}
           onConnect={({ source, target }) => {
@@ -501,7 +529,7 @@ export function DiagramCanvas({
             if ("error" in created) onNote(created.error, "error");
             else {
               onCommands(created.commands);
-              setSelection({ kind: "link", id: created.id });
+              selectNew({ kind: "link", id: created.id });
             }
           }}
           nodesFocusable={false}
@@ -509,7 +537,7 @@ export function DiagramCanvas({
           elementsSelectable={false}
           // Double-click is reserved for creating and renaming variables (spec §7), not zoom.
           zoomOnDoubleClick={false}
-          onInit={(instance) => (flow.current = instance)}
+          onInit={onInit}
           fitView
           fitViewOptions={{ padding: 0.15 }}
           minZoom={MIN_ZOOM}
@@ -567,7 +595,8 @@ export function DiagramCanvas({
           </Panel>
           {draft && (
             <NewVariableField
-              at={draft.screen}
+              key={draft.id}
+              at={draft.flow}
               onSubmit={submitDraft}
               onCancel={() => setDraft(null)}
             />
