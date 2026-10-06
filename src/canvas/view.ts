@@ -39,6 +39,20 @@ export interface ViewAnalysis {
   complete: boolean;
 }
 
+/**
+ * Everything loop analysis reads (variable ids, links, loop entries) and nothing it
+ * does not (positions, names, title, timestamps). Equal keys give equal analyses.
+ */
+export function structureKey(d: Diagram): string {
+  return JSON.stringify([
+    Object.keys(d.variables).sort(compareIds),
+    Object.values(d.links)
+      .sort((a, b) => compareIds(a.id, b.id))
+      .map((l) => [l.id, l.from, l.to, l.polarity]),
+    Object.entries(d.loops).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ]);
+}
+
 /** Finds and labels the loops. Moving variables never changes the result. */
 export function analyseView(d: Diagram): ViewAnalysis {
   const analysis = findLoops(d);

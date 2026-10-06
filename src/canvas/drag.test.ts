@@ -3,7 +3,7 @@ import { applyBatch } from "@/commands/apply";
 import { GRID } from "@/layout/grid";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { moveCommand, snapToCell, withPosition } from "./drag";
-import { analyseView, buildView } from "./view";
+import { analyseView, buildView, structureKey } from "./view";
 
 describe("snapToCell", () => {
   it("rounds a pixel position to the nearest grid cell", () => {
@@ -82,5 +82,20 @@ describe("analyseView", () => {
       row: 0,
     });
     expect(analyseView(moved)).toEqual(analyseView(d));
+  });
+});
+
+describe("structureKey", () => {
+  it("ignores positions, titles and timestamps but not links or loop names", () => {
+    const d = buildSampleDiagram();
+    const key = structureKey(d);
+    expect(structureKey(withPosition(d, "v1", { col: 99, row: 99 }))).toBe(key);
+    expect(structureKey({ ...d, title: "Other", updatedAt: "2030-01-01T00:00:00.000Z" })).toBe(key);
+    const now = d.updatedAt;
+    const changed = (commands: unknown[]) =>
+      structureKey(applyBatch(d, commands, { source: "user", now }).diagram);
+    expect(changed([{ op: "updateLink", link: "l1", polarity: "-" }])).not.toBe(key);
+    expect(changed([{ op: "removeLink", link: "l1" }])).not.toBe(key);
+    expect(changed([{ op: "nameLoop", loop: "R1", name: "Spiral" }])).not.toBe(key);
   });
 });
