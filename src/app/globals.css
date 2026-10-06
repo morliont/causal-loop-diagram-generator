@@ -1,8 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafaf9;
+  --foreground: #1c1917;
+  --muted: #78716c;
+  --surface: #ffffff;
+  --border: #d6d3d1;
+  --cld-link: #57534e;
+  --cld-plus: #15803d;
+  --cld-minus: #b91c1c;
+  --cld-reinforcing: #1d4ed8;
+  --cld-balancing: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0c0a09;
+    --foreground: #f5f5f4;
+    --muted: #a8a29e;
+    --surface: #1c1917;
+    --border: #44403c;
+    --cld-link: #a8a29e;
+    --cld-plus: #4ade80;
+    --cld-minus: #f87171;
+    --cld-reinforcing: #93c5fd;
+    --cld-balancing: #fbbf24;
+  }
 }
 
 @theme inline {
@@ -12,15 +35,187 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.cld-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.cld-header h1 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.cld-header p {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* React Flow theming through its CSS variables (no colorMode prop: that differs between
+   server and browser and causes a hydration mismatch). */
+.react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color: var(--border);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: color-mix(
+    in srgb,
+    var(--foreground) 8%,
+    var(--surface)
+  );
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+}
+
+.cld-variable {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  transition: opacity 150ms;
+}
+.cld-variable[data-dimmed] {
+  opacity: 0.35;
+}
+.cld-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cld-link .react-flow__edge-path {
+  stroke: var(--cld-link);
+  stroke-width: 1.6;
+}
+.cld-link[data-state="active"] .react-flow__edge-path {
+  stroke-width: 2.6;
+}
+.cld-link[data-state="dimmed"] {
+  opacity: 0.2;
+}
+.cld-sign {
+  font-size: 16px;
+  font-weight: 700;
+}
+.cld-sign[data-polarity="plus"] {
+  fill: var(--cld-plus);
+}
+.cld-sign[data-polarity="minus"] {
+  fill: var(--cld-minus);
+}
+.cld-delay line {
+  stroke: var(--cld-link);
+  stroke-width: 1.8;
+}
+
+.cld-marker {
+  position: absolute;
+  pointer-events: all;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cld-marker[data-type="R"] {
+  color: var(--cld-reinforcing);
+}
+.cld-marker[data-type="B"] {
+  color: var(--cld-balancing);
+}
+.cld-marker[data-active] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.cld-legend {
+  width: 280px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  font-size: 13px;
+}
+.cld-legend-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cld-legend-toggle > span[aria-hidden] {
+  margin-left: auto;
+}
+.cld-legend-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cld-legend ul {
+  padding: 0 6px 6px;
+}
+.cld-legend li button {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.cld-legend li button:hover,
+.cld-legend li button[data-active] {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.cld-legend-label {
+  min-width: 28px;
+  font-weight: 700;
+}
+.cld-legend li button[data-type="R"] .cld-legend-label {
+  color: var(--cld-reinforcing);
+}
+.cld-legend li button[data-type="B"] .cld-legend-label {
+  color: var(--cld-balancing);
+}
+.cld-legend-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cld-legend-text small {
+  color: var(--muted);
+}
+.cld-legend-empty,
+.cld-legend-partial {
+  padding: 0 12px 10px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cld-variable {
+    transition: none;
+  }
 }

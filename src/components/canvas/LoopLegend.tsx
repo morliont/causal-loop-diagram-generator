@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import type { LabelledLoop } from "@/analysis/numbering";
+
+interface Props {
+  loops: LabelledLoop[];
+  complete: boolean;
+  names: Map<string, string>;
+  active: string | null;
+  pinned: string | null;
+  onHover: (key: string | null) => void;
+  onTogglePin: (key: string) => void;
+}
+
+/** Collapsible list of all loops; hover highlights a loop, click keeps it highlighted. */
+export function LoopLegend({
+  loops,
+  complete,
+  names,
+  active,
+  pinned,
+  onHover,
+  onTogglePin,
+}: Props) {
+  const [open, setOpen] = useState(true);
+  return (
+    <aside className="cld-legend" aria-label="Loops">
+      <button
+        type="button"
+        className="cld-legend-toggle"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        Loops <span className="cld-legend-count">{loops.length}</span>
+        <span aria-hidden>{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <>
+          {loops.length === 0 && <p className="cld-legend-empty">No loops yet.</p>}
+          <ul>
+            {loops.map((loop) => (
+              <li key={loop.key}>
+                <button
+                  type="button"
+                  data-type={loop.type}
+                  data-active={loop.key === active || undefined}
+                  aria-pressed={loop.key === pinned}
+                  onMouseEnter={() => onHover(loop.key)}
+                  onMouseLeave={() => onHover(null)}
+                  onFocus={() => onHover(loop.key)}
+                  onBlur={() => onHover(null)}
+                  onClick={() => onTogglePin(loop.key)}
+                >
+                  <span className="cld-legend-label">{loop.label}</span>
+                  <span className="cld-legend-text">
+                    <strong>
+                      {loop.name ?? (loop.type === "R" ? "Reinforcing loop" : "Balancing loop")}
+                    </strong>
+                    <small>
+                      {loop.type === "R" ? "Reinforcing" : "Balancing"} ·{" "}
+                      {loop.variables.map((id) => names.get(id) ?? id).join(" → ")}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!complete && (
+            <p className="cld-legend-partial">Partially analysed — this diagram is very dense.</p>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}

@@ -51,6 +51,11 @@ export function parseDiagram(raw: unknown): Result<Diagram> {
     if (typeof next !== "number" || next <= version) return err(`migration from ${version} failed`);
     version = next;
   }
-  const parsed = diagramSchema.safeParse(current);
-  return parsed.success ? ok(parsed.data) : err(formatIssues(parsed.error));
+  try {
+    const parsed = diagramSchema.safeParse(current);
+    return parsed.success ? ok(parsed.data) : err(formatIssues(parsed.error));
+  } catch (error) {
+    // Defensive: validation is meant to be total; never let a bug crash a load or import.
+    return err(`invalid diagram (${error instanceof Error ? error.message : "unknown error"})`);
+  }
 }

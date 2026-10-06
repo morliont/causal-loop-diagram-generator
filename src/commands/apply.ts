@@ -121,6 +121,7 @@ export function applyBatch(
         const name = normalized.value;
         const existing = variableNamed(name);
         if (existing) return `name exists as ${existing}`;
+        if (draft.counters.nextVariable >= CAPS.maxCounter) return "variable id limit reached";
         const id = `v${draft.counters.nextVariable}`;
         draft.counters.nextVariable += 1;
         draft.variables[id] = {
@@ -171,6 +172,7 @@ export function applyBatch(
         if (Object.keys(draft.links).length >= CAPS.links) {
           return `link limit (${CAPS.links}) reached`;
         }
+        if (draft.counters.nextLink >= CAPS.maxCounter) return "link id limit reached";
         const id = `l${draft.counters.nextLink}`;
         draft.counters.nextLink += 1;
         draft.links[id] = {
