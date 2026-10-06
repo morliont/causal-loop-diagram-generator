@@ -537,3 +537,34 @@ body {
   font-size: 16px;
   font-weight: 400;
 }
+
+/* New variable name field (spec §7) */
+.cld-new-variable {
+  position: absolute;
+  z-index: 6;
+  width: 220px;
+  transform: translate(-50%, -50%);
+}
+.cld-new-variable input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.cld-new-variable input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cld-new-variable .cld-field-error {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  text-align: center;
+}
