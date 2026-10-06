@@ -139,6 +139,8 @@ body {
 
 .cld-marker {
   position: absolute;
+  /* Above the loop walk badges (z-index 1). */
+  z-index: 2;
   pointer-events: all;
   padding: 2px 8px;
   border-radius: 999px;
@@ -431,8 +433,7 @@ body {
   color: var(--muted);
 }
 .cld-walk-return {
-  list-style: none;
-  margin-left: -20px;
+  margin-top: 2px;
   font-weight: 600;
 }
 .cld-loop-label[data-type="R"] {
@@ -472,6 +473,7 @@ body {
 .cld-walk-badge {
   position: absolute;
   z-index: 1;
+  opacity: 0.92;
   padding: 1px 7px;
   border: 1px solid var(--accent);
   border-radius: 999px;
@@ -486,4 +488,8 @@ body {
 .cld-walk-badge[data-kind="return"] {
   background: var(--accent);
   color: var(--surface);
+}
+.cld-walk summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

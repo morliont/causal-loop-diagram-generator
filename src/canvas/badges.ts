@@ -1,6 +1,9 @@
 import type { Point, Rect } from "@/layout/grid";
 import type { LoopWalk } from "./inspect";
 
+/** Badges sit just outside the box corner, clear of the box text and link signs. */
+export const BADGE_LIFT = 6;
+
 export interface WalkBadge {
   id: string;
   kind: "step" | "return";
@@ -10,8 +13,9 @@ export interface WalkBadge {
 }
 
 /**
- * Spec §7: the selected loop's walk drawn on the canvas. Each step gets "n ↑/↓" at its
- * box's top-right corner; the start also gets "back ↑/↓" at its bottom-right corner.
+ * Spec §7: the selected loop's walk drawn on the canvas. Each step gets "n ↑/↓" just
+ * above its box's top-right corner; the start also gets "back ↑/↓" just below its
+ * bottom-right corner.
  */
 export function walkBadges(
   walk: LoopWalk,
@@ -27,7 +31,7 @@ export function walkBadges(
         id: step.id,
         kind: "step",
         text: `${i + 1} ${arrow(step.up)}`,
-        at: { x: r.x + r.width, y: r.y },
+        at: { x: r.x + r.width, y: r.y - BADGE_LIFT },
       });
   });
   const r = rects.get(walk.returns.id);
@@ -36,7 +40,7 @@ export function walkBadges(
       id: walk.returns.id,
       kind: "return",
       text: `back ${arrow(walk.returns.up)}`,
-      at: { x: r.x + r.width, y: r.y + r.height },
+      at: { x: r.x + r.width, y: r.y + r.height + BADGE_LIFT },
     });
   return badges;
 }

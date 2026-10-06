@@ -138,7 +138,9 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
 /** Canvas width the inspector covers: panel width, React Flow's panel margin and a gap. */
 const INSPECTOR_ROOM = 300 + 15 + 15;
 /** Room around revealed boxes for the walk badges on their corners (flow pixels). */
-const BADGE_ROOM = 16;
+const BADGE_ROOM = 32;
+/** Zoom limits of the canvas; reveal never zooms past them. */
+const MIN_ZOOM = 0.2;
 
 /** Pause before a hover card opens, so passing the pointer over the canvas stays quiet. */
 const HOVER_DELAY_MS = 350;
@@ -204,6 +206,9 @@ export function DiagramCanvas({
           ? [getOwn(diagram.links, next.id)?.from, getOwn(diagram.links, next.id)?.to]
           : (view.loops.find((l) => l.key === next.id)?.variables ?? []);
     const rects = view.variables.filter((v) => ids.includes(v.id)).map((v) => v.rect);
+    // A link's arc bulges away from its boxes: include its midpoint.
+    const mid = next.kind === "link" && view.links.find((l) => l.id === next.id)?.geometry?.mid;
+    if (mid) rects.push({ x: mid.x, y: mid.y, width: 0, height: 0 });
     if (!flow.current || !canvas || rects.length === 0) return;
     const x = Math.min(...rects.map((r) => r.x)) - BADGE_ROOM;
     const y = Math.min(...rects.map((r) => r.y)) - BADGE_ROOM;
@@ -218,6 +223,7 @@ export function DiagramCanvas({
       flow.current.getViewport(),
       { width: canvas.clientWidth, height: canvas.clientHeight },
       INSPECTOR_ROOM,
+      MIN_ZOOM,
     );
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (target) void flow.current.setViewport(target, { duration: still ? 0 : 300 });
@@ -421,7 +427,7 @@ export function DiagramCanvas({
           onInit={(instance) => (flow.current = instance)}
           fitView
           fitViewOptions={{ padding: 0.15 }}
-          minZoom={0.2}
+          minZoom={MIN_ZOOM}
         >
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
           <Controls showInteractive={false} />
