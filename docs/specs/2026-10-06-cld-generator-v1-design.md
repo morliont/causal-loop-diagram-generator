@@ -273,6 +273,19 @@ Stored as a `ChatEntry` with role `app` under each AI reply that changed somethi
 
 The change line is authoritative; the AI is instructed not to state loop labels or types.
 
+### Text suggestions
+
+Fills gaps that manual editing leaves: a variable without a description, a link without an explanation, a loop without a story for its current type. Texts for elements the conversation creates come from the main model (system prompt above), which knows the user's situation; suggestions are only for the rest.
+
+- **Trigger:** a **Suggest** button beside an empty Description, Why? or Story field in the inspector (§7). Never automatic. Disabled while an AI reply is in flight.
+- **Endpoint:** `POST /api/suggest`, behind the same access check, request caps (§4) and daily token budget as chat, with its own rate limit (§9). Request: element kind and id, plus the diagram.
+- **Prompt (built by the server):** `CONTEXT`, the element and its neighbourhood (variable names; for a link its cause and effect, for a loop its variables), the generated sign reading or loop walk (§7) so the model never has to work out directions, and the existing descriptions and explanations of the element's links. The rules match the system prompt: one or two sentences, the mechanism or the story, no direction words, in the language of the diagram.
+- **Model:** a small model (`SUGGEST_MODEL`, default Claude Haiku 4.5), one call, no tools, at most 150 output tokens, plain text capped at 500 characters.
+- **Result:** placed in the field as an unsaved draft, labelled "Suggested — edit it or press Enter to keep". Escape or leaving it unchanged and closing discards it. Nothing is saved without the user's action; keeping it is a normal edit (one command, one undo step).
+- **Caching:** the saved text is the cache: it stays until the user changes it, and loop stories are kept per type (§4), so a story returns when a loop flips back. No server-side cache; pressing Suggest again asks again.
+- **Errors:** an inline message under the field; limit and budget refusals use the same wording as chat.
+- **Delivery:** with the AI conversation (Plan 3).
+
 ### Model
 
 Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 is evaluated as a cheaper option; the evals decide. No AI Gateway in v1. Current model IDs and pricing are confirmed with the `claude-api` skill at implementation time.
@@ -331,6 +344,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
   - Loop: label, type, the **loop walk** below, name and story. Clicking the selected loop's marker or legend entry again closes the inspector.
   - Text fields commit on Enter (Shift+Enter adds a line break in the description and explanation) or when the field loses focus; Escape restores the previous text. An invalid edit stays in the field with its message; if the selection changes before it is fixed, it is discarded. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
   - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects; a double-click never toggles).
+  - Empty Description, Why? and Story fields offer **Suggest** (§6, Text suggestions).
 - **Sign reading:** generated from the link, never typed, so it is always correct: + "Same direction: when <cause> rises, <effect> rises; when it falls, <effect> falls." − "Opposite direction: when <cause> rises, <effect> falls; when it falls, <effect> rises." With a delay: "… — after a delay." It is shown in the inspector and in the link's hover card, above the explanation, so the free text only has to give the reason.
 - **Loop walk:** generated like the sign reading: a rise in the loop's first variable followed around the loop, flipping at every − link ("Wait time ↑ → Agent stress ↑ → Agent turnover ↑ → Support capacity ↓ → Wait time ↑"), then "A rise in <first> comes back as a further rise: this loop reinforces itself." or "… comes back as a fall: this loop pushes back against the change.", plus a sentence about delayed links if any. Arrows are not coloured (a rise is not "good"). Each type has its own story: a story written for the other type is hidden while the loop has this type, and shown again when it flips back. Uncommitted text in the Story field is discarded if the loop changes type while editing.
 - **Hover cards:** hovering a box shows its full name and description; hovering a link's sign shows "<cause> → <effect>", the sign reading and the explanation. Read-only, after a short delay, never on touch (the inspector is the reliable path for touch and keyboard).
@@ -383,6 +397,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 - **Rate limits** (Upstash Redis, sliding window; client IP from Vercel's request headers):
   - Unlock: 5 attempts per minute per IP.
   - Chat: 30 messages per hour per `visitorId`, and 100 per hour per IP.
+  - Suggest: 60 suggestions per hour per `visitorId`.
 - **Global daily token budget** (`DAILY_TOKEN_BUDGET`, default 1,000,000; Redis key per UTC day):
   1. Before each model call: reserve estimated input tokens (request characters ÷ 3) plus the output limit, with an atomic increment. If that exceeds the budget, release it and refuse with a friendly message.
   2. After the call: replace the reservation with actual usage (input + output + cache writes + cache reads).
@@ -448,6 +463,8 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 | `DAILY_TOKEN_BUDGET`                                                               | Default 1,000,000                                     |
 | `RATE_CHAT_PER_VISITOR_HOUR`, `RATE_CHAT_PER_IP_HOUR`, `RATE_UNLOCK_PER_IP_MINUTE` | Defaults 30, 100, 5                                   |
 | `CLAUDE_MODEL`                                                                     | Model ID chosen by evals                              |
+| `SUGGEST_MODEL`                                                                    | Small model for text suggestions (default Haiku 4.5)  |
+| `RATE_SUGGEST_PER_VISITOR_HOUR`                                                    | Default 60                                            |
 | `NEXT_PUBLIC_SENTRY_DSN`                                                           | Browser error reporting                               |
 
 ## Appendix A — Tooling
