@@ -6,6 +6,7 @@ import {
   BaseEdge,
   Controls,
   Handle,
+  useConnection,
   MarkerType,
   Panel,
   Position,
@@ -42,7 +43,7 @@ import { NewVariableField } from "./NewVariableField";
 import { LoopLegend } from "./LoopLegend";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
 import type { WalkStep } from "@/canvas/inspect";
-import { newVariable } from "@/canvas/create";
+import { newLink, newVariable } from "@/canvas/create";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
@@ -68,29 +69,41 @@ const HoverContext = createContext<HoverHandlers>({ enter: () => {}, leave: () =
 
 function VariableBox({ id, data }: NodeProps<VariableNode>) {
   const hover = useContext(HoverContext);
+  const connecting = useConnection((c) => c.inProgress);
+  // Handles sit beside the box, not in it: the box clips its content (overflow hidden).
   return (
-    <div
-      className="cld-variable"
-      data-dimmed={data.dimmed || undefined}
-      data-selected={data.selected || undefined}
-      data-walk-focus={data.walkFocus || undefined}
-      onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
-      onPointerLeave={hover.leave}
-    >
-      <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
-      {data.lines.map((line, i) => (
-        <span key={i} aria-hidden>
-          {line}
-        </span>
-      ))}
-      <span className="sr-only">{data.name}</span>
+    <>
+      {/* While a link is being drawn the whole box is a drop target (spec §7). */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="cld-handle-target"
+        isConnectableStart={false}
+        style={{ pointerEvents: connecting ? "all" : "none" }}
+      />
+      <div
+        className="cld-variable"
+        data-dimmed={data.dimmed || undefined}
+        data-selected={data.selected || undefined}
+        data-walk-focus={data.walkFocus || undefined}
+        onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
+        onPointerLeave={hover.leave}
+      >
+        {data.lines.map((line, i) => (
+          <span key={i} aria-hidden>
+            {line}
+          </span>
+        ))}
+        <span className="sr-only">{data.name}</span>
+      </div>
+      {/* The connector dot: drag it to another box to draw a link. */}
       <Handle
         type="source"
-        position={Position.Bottom}
-        className="cld-handle"
-        isConnectable={false}
+        position={Position.Right}
+        className="cld-handle-source"
+        title="Drag to another variable to add a link"
       />
-    </div>
+    </>
   );
 }
 
@@ -480,7 +493,17 @@ export function DiagramCanvas({
           }}
           onMoveEnd={() => (moving.current = false)}
           onNodeDragStart={hideCard}
-          nodesConnectable={false}
+          connectionRadius={24}
+          connectionLineStyle={{ stroke: "var(--accent)", strokeWidth: 2, strokeDasharray: "5 4" }}
+          onConnectStart={hideCard}
+          onConnect={({ source, target }) => {
+            const created = newLink(diagram, source, target);
+            if ("error" in created) onNote(created.error, "error");
+            else {
+              onCommands(created.commands);
+              setSelection({ kind: "link", id: created.id });
+            }
+          }}
           nodesFocusable={false}
           edgesFocusable={false}
           elementsSelectable={false}

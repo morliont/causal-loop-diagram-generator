@@ -107,9 +107,46 @@ body {
   cursor: grabbing;
   border-color: var(--foreground);
 }
-.cld-handle {
+/* Link drawing (spec §7): a connector dot on hover; the whole box is the drop target. */
+.react-flow__handle.cld-handle-source {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  background: var(--accent);
   opacity: 0;
-  pointer-events: none;
+  transition: opacity 120ms;
+  cursor: crosshair;
+}
+.react-flow__handle.cld-handle-source::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.react-flow__node:hover .cld-handle-source,
+.cld-handle-source.connectingfrom {
+  opacity: 1;
+}
+.react-flow__handle.cld-handle-target {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  transform: none;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+}
+.react-flow__handle.cld-handle-target.connectingto {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (hover: none) {
+  .react-flow__handle.cld-handle-source {
+    opacity: 1;
+  }
 }
 
 .cld-link .react-flow__edge-path {
