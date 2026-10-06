@@ -1,7 +1,7 @@
 # Causal Loop Diagram Generator — v1 Design
 
 - **Date:** 2026-10-06
-- **Status:** Draft for review (revision 2: final review findings folded in)
+- **Status:** Approved (revision 3: layout spike result folded in)
 - **Scope:** v1 = plain language → diagram, plus a loop-aware editor
 
 ## 1. Purpose and scope
@@ -321,7 +321,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 - **Links:** hovering a variable shows a connector dot; dragging the dot to another variable creates a link (default +). Dragging the box body moves the variable. Self-links and duplicate links are refused with an inline message.
 - **Link inspector** (on selection): polarity, delay toggle, explanation. Clicking the polarity sign also toggles +/−.
 - **Link geometry:** circular arcs attached to the box boundary; `bend` relative to chord length (default 0.2), all links curving the same way by default so A→B / B→A separate. Polarity sign near the arrowhead (always a symbol, never colour alone); delay mark ∥ at the midpoint. The bend handle appears only when the link is selected, on top of the delay mark.
-- **Loops:** marker "R1 ⟳" at the centroid of the loop's variables; the ⟳ direction is computed from the geometry (signed polygon area); overlapping markers are offset. Hovering or clicking a loop (marker or legend entry) highlights its links and dims the rest. "Partially analysed" is shown in the legend when the cap was hit.
+- **Loops:** marker "R1 ⟳" at the centroid of the loop's variables. With **8 or fewer loops** all markers are shown; with more, only named loops and the loop being hovered or selected show a marker (the legend always lists all); the ⟳ direction is computed from the geometry (signed polygon area); overlapping markers are offset. Hovering or clicking a loop (marker or legend entry) highlights its links and dims the rest. "Partially analysed" is shown in the legend when the cap was hit.
 - **AI changes:** added/changed elements glow for 3 seconds; removed elements fade out; the view pans to changes that are off screen.
 - **Keyboard:** Delete, Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Escape.
 - **View:** zoom controls; fit-to-view after the first draft and after Tidy up.
@@ -331,7 +331,13 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 - **First draft** (AI fills an empty diagram): full Tidy up.
 - **New variables in an existing diagram:** candidate positions on rings around the variables they connect to are scored on distance, overlap (per the overlap rule) and link crossings; ties broken by row, then column. Existing elements never move.
-- **Tidy up:** loop-aware layout (algorithm chosen by the layout spike, §12), snapped to the grid, overlap rule satisfied, bends reset to default, animated, one undo step.
+- **Tidy up** ("loop circle + force", chosen by the layout spike, §12):
+  1. Place the longest loop's variables evenly on a circle, in loop order.
+  2. Place each further loop, longest first, as its own smaller circle attached to the variables it shares with already-placed loops, on the side facing away from the main circle's centre.
+  3. Place remaining variables (not in any loop) next to their placed neighbours.
+  4. Refine with a short, deterministic force simulation (`d3-force`: link, many-body and collision forces; fixed initial positions, fixed tick count).
+  5. Snap to the grid, resolve overlaps per the overlap rule, reset bends to default. Animated; one undo step.
+- Same input always gives the same output (no randomness).
 
 ## 8. Storage, export and import
 
@@ -412,7 +418,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## 12. Delivery order
 
-1. **Layout spike (throwaway):** compare candidate Tidy-up approaches (ELK stress/force, d3-force with loop grouping, loop-aware circular per strongly connected component) on 4–5 representative diagrams; pick one. Output: recommendation + screenshots.
+1. ~~Layout spike~~ — **done 2026-10-06.** Compared ELK layered, ELK stress, d3-force, loop circle, and loop circle + force on 5 diagrams (3–14 variables). Loop circle + force won: 2 crossings, 3 arrows behind boxes and 97% readable loops in total, versus 11 / 13 / 82% for ELK layered (n8n-style). Dense diagrams showed that markers for all loops are unreadable, hence the marker rule in §7.
 2. **Implementation plan** (writing-plans), using the spike result.
 3. Implementation, test-first, in module order: `model` → `analysis` → `commands` → `layout` → `store` → `export` → `ai` → `ui` → `evals`.
 
@@ -431,7 +437,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## Appendix A — Tooling
 
-pnpm · Next.js 16 · React · TypeScript (strict) · Tailwind CSS · shadcn/ui · @xyflow/react · Zustand · zod · Vercel AI SDK (`ai`, `@ai-sdk/anthropic`) · idb-keyval · @upstash/ratelimit + @upstash/redis · Vitest · fast-check · Playwright · ESLint · Prettier · Sentry.
+pnpm · Next.js 16 · React · TypeScript (strict) · Tailwind CSS · shadcn/ui · @xyflow/react · d3-force · Zustand · zod · Vercel AI SDK (`ai`, `@ai-sdk/anthropic`) · idb-keyval · @upstash/ratelimit + @upstash/redis · Vitest · fast-check · Playwright · ESLint · Prettier · Sentry.
 
 ## Appendix B — Decisions and sources
 
@@ -448,4 +454,5 @@ pnpm · Next.js 16 · React · TypeScript (strict) · Tailwind CSS · shadcn/ui 
 | AI quality approach | Evaluate two-stage prompting and encoding; recovery/sign/delay metrics | [LLM CLD generation, 2025](https://www.alphaxiv.org/abs/2503.21798) |
 | Link drawing | Loopy-style arcs (single bend parameter) | [ncase/loopy](https://github.com/ncase/loopy) |
 | Canvas | React Flow custom floating edges | [React Flow floating edges](https://reactflow.dev/examples/edges/floating-edges) |
+| Tidy-up layout | Loop circle + force refinement (d3-force); no ELK | Layout spike 2026-10-06 (§12) |
 | Tab ownership | Web Locks API (auto-released on tab close/crash) | [MDN Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) |
