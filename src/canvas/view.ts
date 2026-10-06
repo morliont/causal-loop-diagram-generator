@@ -53,7 +53,10 @@ export function structureKey(d: Diagram): string {
   ]);
 }
 
-/** Finds and labels the loops. Moving variables never changes the result. */
+/**
+ * Finds and labels the loops. Moving variables never changes the result. The canvas
+ * caches this per `structureKey`: anything read here must be part of that key.
+ */
 export function analyseView(d: Diagram): ViewAnalysis {
   const analysis = findLoops(d);
   return { loops: labelLoops(d, analysis), complete: analysis.complete };
