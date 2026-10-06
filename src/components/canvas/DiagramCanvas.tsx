@@ -24,16 +24,12 @@ import { visibleMarkers } from "@/layout/markers";
 import type { Diagram } from "@/model/schema";
 import { LoopLegend } from "./LoopLegend";
 
-type VariableNode = Node<{ lines: string[]; dimmed: boolean }, "variable">;
+type VariableNode = Node<{ name: string; lines: string[]; dimmed: boolean }, "variable">;
 type ArcEdge = Edge<{ link: LinkView; state: "normal" | "active" | "dimmed" }, "arc">;
 
 function VariableBox({ data }: NodeProps<VariableNode>) {
   return (
-    <div
-      className="cld-variable"
-      data-dimmed={data.dimmed || undefined}
-      title={data.lines.join(" ")}
-    >
+    <div className="cld-variable" data-dimmed={data.dimmed || undefined} title={data.name}>
       <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
       {data.lines.map((line, i) => (
         <span key={i}>{line}</span>
@@ -91,7 +87,8 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedKey = view.loops.some((l) => l.key === pinned) ? pinned : null;
-  const active = hovered ?? pinnedKey;
+  const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
+  const active = hoveredKey ?? pinnedKey;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
 
   const nodes = useMemo<VariableNode[]>(() => {
@@ -104,7 +101,11 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
       height: v.rect.height,
       draggable: false,
       selectable: false,
-      data: { lines: v.lines, dimmed: !!activeLoop && !activeLoop.variables.includes(v.id) },
+      data: {
+        name: v.name,
+        lines: v.lines,
+        dimmed: !!activeLoop && !activeLoop.variables.includes(v.id),
+      },
     }));
   }, [view, active]);
 
@@ -148,25 +149,29 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
       <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
       <Controls showInteractive={false} />
       <ViewportPortal>
-        {visibleMarkers(view.markers, active).map((m) => (
-          <button
-            key={m.key}
-            type="button"
-            className="cld-marker"
-            data-type={m.type}
-            data-active={m.key === active || undefined}
-            style={{ transform: `translate(-50%, -50%) translate(${m.at.x}px, ${m.at.y}px)` }}
-            onMouseEnter={() => setHovered(m.key)}
-            onMouseLeave={() => setHovered(null)}
-            onFocus={() => setHovered(m.key)}
-            onBlur={() => setHovered(null)}
-            onClick={() => setPinned((p) => (p === m.key ? null : m.key))}
-            aria-pressed={m.key === pinnedKey}
-            aria-label={`${m.label}${m.name ? ` ${m.name}` : ""}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
-          >
-            {m.label} <span aria-hidden>{m.clockwise ? "⟳" : "⟲"}</span>
-          </button>
-        ))}
+        {visibleMarkers(view.markers, active).map((m) => {
+          const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
+          return (
+            <button
+              key={m.key}
+              type="button"
+              className="cld-marker"
+              data-type={m.type}
+              data-active={m.key === active || undefined}
+              style={{ transform: `translate(-50%, -50%) translate(${m.at.x}px, ${m.at.y}px)` }}
+              onMouseEnter={() => setHovered(m.key)}
+              onMouseLeave={() => setHovered(null)}
+              onFocus={() => setHovered(m.key)}
+              onBlur={() => setHovered(null)}
+              onClick={() => setPinned((p) => (p === m.key ? null : m.key))}
+              aria-pressed={m.key === pinnedKey}
+              title={m.name ?? text}
+              aria-label={`${[text, m.name].filter(Boolean).join(" ")}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
+            >
+              {text} <span aria-hidden>{m.clockwise ? "⟳" : "⟲"}</span>
+            </button>
+          );
+        })}
       </ViewportPortal>
       <Panel position="top-right">
         <LoopLegend
