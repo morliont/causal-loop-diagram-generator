@@ -226,3 +226,28 @@ body {
     transition: none;
   }
 }
+
+.cld-toolbar {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  align-self: center;
+}
+.cld-toolbar button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.cld-toolbar button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+.cld-toolbar button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+.cld-toolbar button:disabled {
+  opacity: 0.4;
+}

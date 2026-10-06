@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useMemo, useState } from "react";
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
-import { analyseView, buildView, type LinkView } from "@/canvas/view";
+import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
 import { GRID } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
@@ -94,8 +94,11 @@ export function DiagramCanvas({
   diagram: Diagram;
   onCommands: (commands: Command[]) => void;
 }) {
-  // Loops depend on structure only, so a drag re-draws geometry without re-finding loops.
-  const analysis = useMemo(() => analyseView(diagram), [diagram]);
+  // Loops depend on structure only: drags, moves and their undo re-draw geometry
+  // without re-finding loops. The key stands in for `diagram` on purpose.
+  const structure = structureKey(diagram);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const analysis = useMemo(() => analyseView(diagram), [structure]);
   const [drag, setDrag] = useState<{ id: string; position: Cell } | null>(null);
   const shown = useMemo(
     () => (drag ? withPosition(diagram, drag.id, drag.position) : diagram),
