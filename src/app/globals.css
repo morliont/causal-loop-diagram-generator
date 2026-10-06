@@ -96,6 +96,13 @@ body {
 .cld-variable[data-dimmed] {
   opacity: 0.35;
 }
+.react-flow__node.draggable .cld-variable {
+  cursor: grab;
+}
+.react-flow__node.dragging .cld-variable {
+  cursor: grabbing;
+  border-color: var(--foreground);
+}
 .cld-handle {
   opacity: 0;
   pointer-events: none;
