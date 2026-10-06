@@ -33,10 +33,24 @@ export interface DiagramView {
   complete: boolean;
 }
 
-/** Everything the canvas draws, derived from a diagram. Pure. */
-export function buildView(d: Diagram): DiagramView {
+/** The part of the view that depends on structure only, not on positions. */
+export interface ViewAnalysis {
+  loops: LabelledLoop[];
+  complete: boolean;
+}
+
+/** Finds and labels the loops. Moving variables never changes the result. */
+export function analyseView(d: Diagram): ViewAnalysis {
   const analysis = findLoops(d);
-  const loops = labelLoops(d, analysis);
+  return { loops: labelLoops(d, analysis), complete: analysis.complete };
+}
+
+/**
+ * Everything the canvas draws, derived from a diagram. Pure. Pass the analysis of a
+ * diagram with the same structure to skip loop finding, e.g. on every step of a drag.
+ */
+export function buildView(d: Diagram, analysis: ViewAnalysis = analyseView(d)): DiagramView {
+  const { loops, complete } = analysis;
   const variables = Object.values(d.variables)
     .sort((a, b) => compareIds(a.id, b.id))
     .map((v) => {
@@ -55,5 +69,5 @@ export function buildView(d: Diagram): DiagramView {
       geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend),
       loopKeys: loops.filter((loop) => loop.links.includes(l.id)).map((loop) => loop.key),
     }));
-  return { variables, links, loops, markers: loopMarkers(d, loops), complete: analysis.complete };
+  return { variables, links, loops, markers: loopMarkers(d, loops), complete };
 }
