@@ -82,6 +82,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   border: 1.5px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
