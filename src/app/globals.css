@@ -128,6 +128,8 @@ body {
   opacity: 1;
 }
 .react-flow__handle.cld-handle-target {
+  /* Above the box, which a dimmed state (opacity) lifts into its own layer. */
+  z-index: 1;
   top: 0;
   left: 0;
   width: 100%;
