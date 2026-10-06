@@ -162,10 +162,13 @@ const edgeTypes = { arc: ArcLink };
 export function DiagramCanvas({
   diagram,
   onCommands,
+  onNote,
   onDraggingChange,
 }: {
   diagram: Diagram;
   onCommands: (commands: Command[]) => void;
+  /** Shows a short message under the canvas, e.g. why a link cannot be drawn. */
+  onNote: (text: string, tone: "info" | "error") => void;
   /** Told when a drag starts and ends, so undo can wait until the box is dropped. */
   onDraggingChange?: (dragging: boolean) => void;
 }) {
@@ -193,6 +196,18 @@ export function DiagramCanvas({
         : view.loops.some((l) => l.key === s.id);
   const selected = selection && exists(selection) ? selection : null;
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
+  // Read by the keyboard handler below, which is set up once.
+  const deleteSelectedRef = useRef<() => boolean>(() => false);
+  const deleteSelected = () => {
+    if (selected?.kind === "variable")
+      onCommands([{ op: "removeVariable", variable: selected.id }]);
+    else if (selected?.kind === "link") onCommands([{ op: "removeLink", link: selected.id }]);
+    else return false;
+    return true;
+  };
+  useEffect(() => {
+    deleteSelectedRef.current = deleteSelected;
+  });
   /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
   const toggleLoop = (key: string) =>
     selected?.kind === "loop" && selected.id === key
@@ -245,9 +260,15 @@ export function DiagramCanvas({
   }, []);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      hideCardRef.current();
-      if (!isTextField(e.target)) closeInspector();
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        hideCardRef.current();
+        if (!isTextField(e.target)) closeInspector();
+      }
+      // Spec §7: Delete (or Backspace) removes the selected box or link.
+      if ((e.key === "Delete" || e.key === "Backspace") && !isTextField(e.target)) {
+        if (deleteSelectedRef.current()) e.preventDefault();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
