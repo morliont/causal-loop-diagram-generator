@@ -31,6 +31,13 @@ export const loopEntrySchema = z.object({
     B: z.number().int().positive().optional(),
   }),
   name: z.string().min(1).max(CAPS.loopNameLength).optional(),
+  /** The loop's story per type; only the story for the loop's current type is shown. */
+  description: z
+    .object({
+      R: z.string().min(1).max(CAPS.descriptionLength).optional(),
+      B: z.string().min(1).max(CAPS.descriptionLength).optional(),
+    })
+    .optional(),
 });
 
 const counter = z.number().int().positive().max(CAPS.maxCounter);

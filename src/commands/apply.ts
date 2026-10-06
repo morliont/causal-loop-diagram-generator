@@ -1,4 +1,4 @@
-import { findLoops, type LoopAnalysis } from "@/analysis/loops";
+import { findLoops, loopType, type LoopAnalysis, type LoopType } from "@/analysis/loops";
 import { labelLoops, numberLoops } from "@/analysis/numbering";
 import { CAPS } from "@/model/caps";
 import { TEMP_ID } from "@/model/ids";
@@ -6,7 +6,7 @@ import { nameKey, normalizeName } from "@/model/names";
 import { canonicalKey } from "@/model/loopKey";
 import { getOwn } from "@/model/records";
 import { formatIssues } from "@/model/result";
-import type { Diagram } from "@/model/schema";
+import type { Diagram, LoopEntry, Polarity } from "@/model/schema";
 import { stableEqual } from "@/model/stable";
 import { commandSchema, type Command } from "./schema";
 import { summarize, type ChangeSummary } from "./summary";
@@ -84,7 +84,7 @@ export function applyBatch(
   const temps = new Map<string, string>();
   const rejectedTemps = new Set<string>();
   const rejected: Rejection[] = [];
-  const deferredLoopNames: { index: number; refs: string[]; name: string }[] = [];
+  const deferredLoopUpdates: DeferredLoopUpdate[] = [];
 
   /** Resolves a variable id or temp id to a variable that exists in the draft right now. */
   const resolveVariable = (ref: string): Resolved => {
@@ -127,7 +127,7 @@ export function applyBatch(
         draft.variables[id] = {
           id,
           name,
-          ...(cmd.description ? { description: cmd.description } : {}),
+          ...(cmd.description?.trim() ? { description: cmd.description.trim() } : {}),
           position: { col: 0, row: 0 },
         };
         if (cmd.tempId !== undefined) temps.set(cmd.tempId, id);
@@ -145,8 +145,9 @@ export function applyBatch(
           variable.name = normalized.value;
         }
         if (cmd.description !== undefined) {
-          if (cmd.description === "") delete variable.description;
-          else variable.description = cmd.description;
+          const text = cmd.description.trim();
+          if (text === "") delete variable.description;
+          else variable.description = text;
         }
         return null;
       }
@@ -181,18 +182,24 @@ export function applyBatch(
           to: to.id,
           polarity: cmd.polarity,
           delay: cmd.delay ?? false,
-          ...(cmd.explanation ? { explanation: cmd.explanation } : {}),
+          ...(cmd.explanation?.trim() ? { explanation: cmd.explanation.trim() } : {}),
         };
         return null;
       }
       case "updateLink": {
         const link = getOwn(draft.links, cmd.link);
         if (!link) return `unknown link ${cmd.link}`;
+        // Spec §6: the AI cannot see explanations, so its sign flip drops the old reason
+        // (written for the old direction) unless it supplies a new one.
+        const aiFlip =
+          options.source === "ai" && cmd.polarity !== undefined && cmd.polarity !== link.polarity;
+        if (aiFlip && cmd.explanation === undefined) delete link.explanation;
         if (cmd.polarity !== undefined) link.polarity = cmd.polarity;
         if (cmd.delay !== undefined) link.delay = cmd.delay;
         if (cmd.explanation !== undefined) {
-          if (cmd.explanation === "") delete link.explanation;
-          else link.explanation = cmd.explanation;
+          const text = cmd.explanation.trim();
+          if (text === "") delete link.explanation;
+          else link.explanation = text;
         }
         return null;
       }
@@ -201,17 +208,26 @@ export function applyBatch(
         delete draft.links[cmd.link];
         return null;
       }
-      case "nameLoop": {
-        const normalized = normalizeWithin(cmd.name, "loop name", CAPS.loopNameLength);
-        if ("error" in normalized) return normalized.error;
-        const name = normalized.value;
+      case "updateLoop": {
+        if (cmd.name === undefined && cmd.description === undefined) {
+          return "updateLoop needs a name or a description";
+        }
+        let name: string | undefined;
+        if (cmd.name !== undefined && cmd.name.trim() !== "") {
+          const normalized = normalizeWithin(cmd.name, "loop name", CAPS.loopNameLength);
+          if ("error" in normalized) return normalized.error;
+          name = normalized.value;
+        } else if (cmd.name !== undefined) name = "";
+        const change = { name, description: cmd.description?.trim() };
+        // Labels resolve against the loops before the batch, but every update is applied
+        // after the batch, so a story is filed under the loop's final type.
         if (typeof cmd.loop === "string") {
           const key = labelToKey.get(cmd.loop);
           if (!key) return `unknown loop ${cmd.loop}`;
-          draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name };
+          deferredLoopUpdates.push({ index, loop: key.split(">"), byLabel: true, change });
           return null;
         }
-        deferredLoopNames.push({ index, refs: cmd.loop, name });
+        deferredLoopUpdates.push({ index, loop: cmd.loop, byLabel: false, change });
         return null;
       }
       case "setContext": {
@@ -268,7 +284,7 @@ export function applyBatch(
     }
   });
 
-  applyDeferredLoopNames(draft, deferredLoopNames, resolveVariable, rejected);
+  applyDeferredLoopUpdates(draft, deferredLoopUpdates, resolveVariable, rejected);
   rejected.sort((a, b) => a.index - b.index);
 
   if (options.source === "user" && rejected.length > 0) return unchanged(rejected);
@@ -287,44 +303,107 @@ export function applyBatch(
   };
 }
 
+/** A loop update; an empty string clears the field. */
+interface LoopChange {
+  name?: string;
+  description?: string;
+}
+
 /**
- * Names loops given as variable lists. Runs after all other commands so a batch
+ * A loop given by label (already resolved to its ids) or by variable refs. A loop
+ * given by label may be broken by the batch: its name can still change, its story not.
+ */
+interface DeferredLoopUpdate {
+  index: number;
+  loop: string[];
+  byLabel: boolean;
+  change: LoopChange;
+}
+
+/** The loop's type from the signs of its links in the draft; null if a link is missing. */
+function loopTypeIn(draft: Diagram, ids: readonly string[]): LoopType | null {
+  const polarities: Polarity[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const from = ids[i]!;
+    const to = ids[(i + 1) % ids.length]!;
+    const link = Object.values(draft.links).find((l) => l.from === from && l.to === to);
+    if (!link) return null;
+    polarities.push(link.polarity);
+  }
+  return loopType(polarities);
+}
+
+/**
+ * Sets a loop's name and/or its story for the loop's type in the final draft (`type`).
+ * Each type keeps its own story, so flipping a loop back shows its old story again.
+ * An entry left with no numbers, name or story is removed.
+ */
+function updateLoopEntry(
+  draft: Diagram,
+  ids: readonly string[],
+  change: LoopChange,
+  type: LoopType | null,
+): string | null {
+  const key = canonicalKey(ids);
+  const entry: LoopEntry = { ...(getOwn(draft.loops, key) ?? { numbers: {} }) };
+  if (change.name === "") delete entry.name;
+  else if (change.name !== undefined) entry.name = change.name;
+  if (change.description !== undefined) {
+    if (!type) return "the loop no longer exists";
+    const stories = { ...entry.description };
+    if (change.description === "") delete stories[type];
+    else stories[type] = change.description;
+    if (stories.R || stories.B) entry.description = stories;
+    else delete entry.description;
+  }
+  const empty =
+    Object.keys(entry.numbers).length === 0 && entry.name === undefined && !entry.description;
+  if (empty) delete draft.loops[key];
+  else draft.loops[key] = entry;
+  return null;
+}
+
+/**
+ * Updates loops given as variable lists. Runs after all other commands so a batch
  * can create a loop and name it; every consecutive pair (and last -> first) must be
  * linked in the final draft. Works for loops beyond the analysis cap too.
  */
-function applyDeferredLoopNames(
+function applyDeferredLoopUpdates(
   draft: Diagram,
-  deferred: { index: number; refs: string[]; name: string }[],
+  deferred: DeferredLoopUpdate[],
   resolveVariable: (ref: string) => Resolved,
   rejected: Rejection[],
 ): void {
   for (const item of deferred) {
-    const ids: string[] = [];
-    let error: string | null = null;
-    for (const ref of item.refs) {
-      const resolved = resolveVariable(ref);
-      if ("error" in resolved) {
-        error = resolved.error;
-        break;
-      }
-      ids.push(resolved.id);
-    }
-    if (!error && new Set(ids).size !== ids.length) error = "loop lists a variable twice";
-    if (!error) {
-      for (let i = 0; i < ids.length; i++) {
-        const from = ids[i]!;
-        const to = ids[(i + 1) % ids.length]!;
-        if (!Object.values(draft.links).some((l) => l.from === from && l.to === to)) {
-          error = `no link from ${from} to ${to}`;
-          break;
-        }
-      }
-    }
-    if (error) {
-      rejected.push({ index: item.index, reason: error });
+    const ids = item.byLabel ? item.loop : resolveLoop(draft, item.loop, resolveVariable);
+    if (typeof ids === "string") {
+      rejected.push({ index: item.index, reason: ids });
       continue;
     }
-    const key = canonicalKey(ids);
-    draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name: item.name };
+    const failure = updateLoopEntry(draft, ids, item.change, loopTypeIn(draft, ids));
+    if (failure) rejected.push({ index: item.index, reason: failure });
   }
+}
+
+/** Resolves a variable list to ids that form a loop in the draft, or an error message. */
+function resolveLoop(
+  draft: Diagram,
+  refs: readonly string[],
+  resolveVariable: (ref: string) => Resolved,
+): string[] | string {
+  const ids: string[] = [];
+  for (const ref of refs) {
+    const resolved = resolveVariable(ref);
+    if ("error" in resolved) return resolved.error;
+    ids.push(resolved.id);
+  }
+  if (new Set(ids).size !== ids.length) return "loop lists a variable twice";
+  for (let i = 0; i < ids.length; i++) {
+    const from = ids[i]!;
+    const to = ids[(i + 1) % ids.length]!;
+    if (!Object.values(draft.links).some((l) => l.from === from && l.to === to)) {
+      return `no link from ${from} to ${to}`;
+    }
+  }
+  return ids;
 }

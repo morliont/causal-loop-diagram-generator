@@ -35,7 +35,7 @@ const command = fc.oneof(
     polarity: fc.constantFrom("+" as const, "-" as const),
   }),
   fc.record({
-    op: fc.constant("nameLoop" as const),
+    op: fc.constant("updateLoop" as const),
     loop: fc.constantFrom("R1", "B1", "B2", "R2", "B3"),
     name: fc.constantFrom("Spiral", "Relief"),
   }),
