@@ -54,7 +54,11 @@ const diagramShape = z.object({
   loops: z.record(z.string(), loopEntrySchema),
 });
 
-/** Full diagram validation: shape plus cross-field invariants. */
+/**
+ * Full diagram validation: shape plus cross-field invariants. Record keys are checked
+ * by checkInvariants (which reports e.g. `invalid variable id "vx"`). Note that zod
+ * silently drops own "__proto__" keys from records; parseDiagram rejects those first.
+ */
 export const diagramSchema = diagramShape.superRefine((diagram, ctx) => {
   for (const message of checkInvariants(diagram)) ctx.addIssue({ code: "custom", message });
 });

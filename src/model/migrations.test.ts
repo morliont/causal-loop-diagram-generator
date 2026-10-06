@@ -34,4 +34,43 @@ describe("parseDiagram", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain("variables.v1.name");
   });
+
+  describe("with hostile input", () => {
+    const protoKeys = () => Object.getOwnPropertyNames(Object.prototype).sort();
+    const json = () => JSON.parse(JSON.stringify(makeDiagram(["A", "B"], [["A", "B", "+"]])));
+
+    it("reports malformed ids instead of throwing", () => {
+      const d = json();
+      d.variables.vx = { id: "vx", name: "X", position: { col: 0, row: 0 } };
+      d.links.lx = { id: "lx", from: "vx", to: "v1", polarity: "+", delay: false };
+      let result: ReturnType<typeof parseDiagram> | undefined;
+      expect(() => (result = parseDiagram(d))).not.toThrow();
+      expect(result?.ok).toBe(false);
+      if (result && !result.ok) {
+        expect(result.error).toContain('invalid variable id "vx"');
+        expect(result.error).toContain('invalid link id "lx"');
+      }
+    });
+
+    it.each(["__proto__", "constructor", "toString"])(
+      "rejects %s as a record key without throwing or polluting",
+      (key) => {
+        const before = protoKeys();
+        for (const record of ["variables", "links", "loops"] as const) {
+          const d = json();
+          // An own "__proto__" key, as JSON.parse creates it (plain assignment would not).
+          Object.defineProperty(d[record], key, {
+            value: { id: key, name: "P", numbers: { R: 1 }, polarity: "-" },
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+          let result: ReturnType<typeof parseDiagram> | undefined;
+          expect(() => (result = parseDiagram(d))).not.toThrow();
+          expect(result?.ok).toBe(false);
+        }
+        expect(protoKeys()).toEqual(before);
+      },
+    );
+  });
 });
