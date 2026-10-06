@@ -6,7 +6,7 @@ import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { editorReducer } from "@/store/editor";
 import { canRedo, canUndo, startHistory } from "@/store/history";
-import { historyShortcut, isTextField } from "@/store/shortcuts";
+import { hasUnsavedText, historyShortcut } from "@/store/shortcuts";
 
 const noSubscribe = () => () => {};
 /** Apple keyboards show ⌘; the server renders Ctrl and the browser corrects it after hydration. */
@@ -36,7 +36,7 @@ export function Workspace() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const action = historyShortcut(e);
-      if (!action || e.defaultPrevented || isTextField(e.target)) return;
+      if (!action || e.defaultPrevented || hasUnsavedText(e.target)) return;
       e.preventDefault();
       if (!dragging) dispatch({ type: action });
     };
@@ -55,6 +55,9 @@ export function Workspace() {
         <div className="cld-toolbar" role="group" aria-label="History">
           <button
             type="button"
+            // Keep focus where it is: a blur would save unsaved inspector text as a new
+            // step, which this click would then undo instead of the intended one.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => undoable && dispatch({ type: "undo" })}
             aria-disabled={!undoable}
             title={`Undo (${mod}Z)`}
@@ -63,6 +66,7 @@ export function Workspace() {
           </button>
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => redoable && dispatch({ type: "redo" })}
             aria-disabled={!redoable}
             title={`Redo (${mod}${isMac ? "⇧Z" : "Shift+Z"})`}

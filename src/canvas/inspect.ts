@@ -47,7 +47,7 @@ function textEdit(
   command: (text: string) => Command,
 ): Edit {
   const text = raw.trim();
-  if (text.length > max) return { error: `Keep it under ${max} characters.` };
+  if (text.length > max) return { error: `Use at most ${max} characters.` };
   if (text === (current ?? "")) return { command: null };
   return { command: command(text) };
 }
