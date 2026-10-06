@@ -66,6 +66,7 @@ export function LoopLegend({
               </li>
             ))}
           </ul>
+          <p className="cld-legend-hint">Hover or click a box, sign or loop for details.</p>
           {!complete && (
             <p className="cld-legend-partial">Partially analysed — this diagram is very dense.</p>
           )}

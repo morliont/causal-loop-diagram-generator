@@ -220,6 +220,7 @@ body {
   color: var(--muted);
 }
 .cld-legend-empty,
+.cld-legend-hint,
 .cld-legend-partial {
   padding: 0 12px 10px;
   color: var(--muted);
@@ -402,6 +403,7 @@ body {
 }
 
 .cld-canvas {
+  position: relative;
   height: 100%;
   outline: none;
 }
@@ -418,4 +420,28 @@ body {
 }
 .cld-loop-label[data-type="B"] {
   color: var(--cld-balancing);
+}
+
+/* Hover cards (spec §7) */
+.cld-hovercard {
+  position: absolute;
+  z-index: 10;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  pointer-events: none;
+}
+.cld-hovercard p + p {
+  margin-top: 4px;
+}
+.cld-hovercard-title {
+  font-weight: 600;
+}
+.cld-hovercard-reading {
+  color: var(--muted);
 }
