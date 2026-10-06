@@ -15,3 +15,20 @@ export function historyShortcut(e: ShortcutKeys): "undo" | "redo" | null {
   if (e.ctrlKey && !e.shiftKey && (key === "y" || e.code === "KeyY")) return "redo";
   return null;
 }
+
+/** True while the user is typing, where Cmd/Ctrl+Z must undo text instead. */
+export function isTextField(target: EventTarget | null): boolean {
+  if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLInputElement) return !NOT_TEXT_INPUTS.has(target.type);
+  return target.isContentEditable || ["TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+const NOT_TEXT_INPUTS = new Set([
+  "checkbox",
+  "radio",
+  "button",
+  "submit",
+  "reset",
+  "range",
+  "color",
+]);

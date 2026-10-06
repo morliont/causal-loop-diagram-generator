@@ -1,7 +1,8 @@
+import { CAPS } from "@/model/caps";
 import type { Diagram } from "@/model/schema";
 
 /** Spec §5: at most this many undo steps; the oldest are dropped first. */
-export const MAX_UNDO = 100;
+export const MAX_UNDO = CAPS.undoSteps;
 
 /**
  * Snapshot-based undo history (spec §5). Diagrams are immutable, so each step keeps

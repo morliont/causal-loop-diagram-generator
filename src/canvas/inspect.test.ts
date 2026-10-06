@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { applyBatch } from "@/commands/apply";
+import { CAPS } from "@/model/caps";
+import { buildSampleDiagram } from "@/sample/supportOverload";
+import { descriptionEdit, explanationEdit, nameEdit, signReading } from "./inspect";
+
+const d = buildSampleDiagram();
+const applies = (command: unknown) =>
+  applyBatch(d, [command], { source: "user", now: d.updatedAt }).rejected.length === 0;
+
+describe("signReading", () => {
+  it("says what + and − mean in words, using the variable names", () => {
+    expect(signReading("+", false, "Customers", "Support tickets")).toBe(
+      "Same direction: when Customers rises, Support tickets rises; when it falls, Support tickets falls.",
+    );
+    expect(signReading("-", false, "Customer satisfaction", "Churn")).toBe(
+      "Opposite direction: when Customer satisfaction rises, Churn falls; when it falls, Churn rises.",
+    );
+  });
+
+  it("mentions a delay", () => {
+    expect(signReading("+", true, "A", "B")).toBe(
+      "Same direction: when A rises, B rises; when it falls, B falls — after a delay.",
+    );
+  });
+});
+
+describe("nameEdit", () => {
+  it("builds an updateVariable command with the tidied name", () => {
+    expect(nameEdit(d, "v1", "  Active   customers ")).toEqual({
+      command: { op: "updateVariable", variable: "v1", name: "Active customers" },
+    });
+  });
+
+  it("is a no-op for the same name, also when only spacing differs", () => {
+    expect(nameEdit(d, "v1", "Customers")).toEqual({ command: null });
+    expect(nameEdit(d, "v1", " Customers ")).toEqual({ command: null });
+  });
+
+  it("allows changing only the capitals of its own name", () => {
+    const edit = nameEdit(d, "v1", "customers");
+    expect(edit).toEqual({ command: { op: "updateVariable", variable: "v1", name: "customers" } });
+  });
+
+  it("explains empty, duplicate and too long names in plain words", () => {
+    expect(nameEdit(d, "v1", "   ")).toEqual({ error: "A variable needs a name." });
+    expect(nameEdit(d, "v1", "wait TIME")).toEqual({
+      error: "“Wait time” already exists. Variable names must be unique.",
+    });
+    expect(nameEdit(d, "v1", "x".repeat(CAPS.nameLength + 1))).toEqual({
+      error: `Names can be at most ${CAPS.nameLength} characters.`,
+    });
+  });
+
+  it("agrees with applyBatch: accepted edits apply, refused ones would be rejected", () => {
+    for (const raw of [
+      "New name",
+      "customers",
+      "   ",
+      "wait TIME",
+      "x".repeat(81),
+      "é".repeat(80),
+    ]) {
+      const edit = nameEdit(d, "v1", raw);
+      const command = { op: "updateVariable", variable: "v1", name: raw };
+      if ("error" in edit) expect(applies(command), raw).toBe(false);
+      else if (edit.command) expect(applies(edit.command), raw).toBe(true);
+    }
+  });
+});
+
+describe("descriptionEdit and explanationEdit", () => {
+  it("trims, clears with an empty text, and skips unchanged text", () => {
+    expect(descriptionEdit(d, "v4", "  How happy customers are  ")).toEqual({
+      command: { op: "updateVariable", variable: "v4", description: "How happy customers are" },
+    });
+    const current = d.variables.v4!.description ?? "";
+    expect(descriptionEdit(d, "v4", current)).toEqual({ command: null });
+    expect(explanationEdit(d, "l4", "")).toEqual(
+      d.links.l4!.explanation
+        ? { command: { op: "updateLink", link: "l4", explanation: "" } }
+        : { command: null },
+    );
+  });
+
+  it("refuses text over the limit", () => {
+    expect(descriptionEdit(d, "v4", "x".repeat(CAPS.descriptionLength + 1))).toEqual({
+      error: `Keep it under ${CAPS.descriptionLength} characters.`,
+    });
+    expect(explanationEdit(d, "l4", "x".repeat(CAPS.explanationLength + 1))).toEqual({
+      error: `Keep it under ${CAPS.explanationLength} characters.`,
+    });
+  });
+
+  it("produces commands applyBatch accepts", () => {
+    const a = descriptionEdit(d, "v4", "Average score in the monthly survey");
+    const b = explanationEdit(d, "l4", "Disappointed customers switch to a competitor.");
+    if (!("command" in a) || !("command" in b)) throw new Error("expected commands");
+    expect(applies(a.command)).toBe(true);
+    expect(applies(b.command)).toBe(true);
+  });
+});
