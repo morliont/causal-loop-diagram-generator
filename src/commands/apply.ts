@@ -1,3 +1,4 @@
+import { canonicalKey } from "@/analysis/canonical";
 import { findLoops, type LoopAnalysis } from "@/analysis/loops";
 import { labelLoops, numberLoops } from "@/analysis/numbering";
 import { CAPS } from "@/model/caps";
@@ -255,14 +256,44 @@ export function applyBatch(
   };
 }
 
-/** Task 8 fills this in; for now variable-list names are rejected. */
+/**
+ * Names loops given as variable lists. Runs after all other commands so a batch
+ * can create a loop and name it; every consecutive pair (and last -> first) must be
+ * linked in the final draft. Works for loops beyond the analysis cap too.
+ */
 function applyDeferredLoopNames(
-  _draft: Diagram,
+  draft: Diagram,
   deferred: { index: number; refs: string[]; name: string }[],
-  _resolveVariable: (ref: string) => Resolved,
+  resolveVariable: (ref: string) => Resolved,
   rejected: Rejection[],
 ): void {
   for (const item of deferred) {
-    rejected.push({ index: item.index, reason: "naming a loop by its variables is not supported yet" });
+    const ids: string[] = [];
+    let error: string | null = null;
+    for (const ref of item.refs) {
+      const resolved = resolveVariable(ref);
+      if ("error" in resolved) {
+        error = resolved.error;
+        break;
+      }
+      ids.push(resolved.id);
+    }
+    if (!error && new Set(ids).size !== ids.length) error = "loop lists a variable twice";
+    if (!error) {
+      for (let i = 0; i < ids.length; i++) {
+        const from = ids[i]!;
+        const to = ids[(i + 1) % ids.length]!;
+        if (!Object.values(draft.links).some((l) => l.from === from && l.to === to)) {
+          error = `no link from ${from} to ${to}`;
+          break;
+        }
+      }
+    }
+    if (error) {
+      rejected.push({ index: item.index, reason: error });
+      continue;
+    }
+    const key = canonicalKey(ids);
+    draft.loops[key] = { ...(draft.loops[key] ?? { numbers: {} }), name: item.name };
   }
 }
