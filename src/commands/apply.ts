@@ -1,0 +1,268 @@
+import { findLoops, type LoopAnalysis } from "@/analysis/loops";
+import { labelLoops, numberLoops } from "@/analysis/numbering";
+import { CAPS } from "@/model/caps";
+import { TEMP_ID } from "@/model/ids";
+import { nameKey, normalizeName } from "@/model/names";
+import { formatIssues } from "@/model/result";
+import type { Diagram } from "@/model/schema";
+import { stableEqual } from "@/model/stable";
+import { commandSchema, type Command } from "./schema";
+import { summarize, type ChangeSummary } from "./summary";
+
+export type Source = "ai" | "user";
+
+export interface Rejection {
+  index: number;
+  reason: string;
+}
+
+export interface ApplyOptions {
+  source: Source;
+  now: string;
+}
+
+export interface ApplyResult {
+  diagram: Diagram;
+  summary: ChangeSummary;
+  rejected: Rejection[];
+  changed: boolean;
+  analysis: LoopAnalysis;
+}
+
+const AI_FORBIDDEN: ReadonlySet<Command["op"]> = new Set<Command["op"]>([
+  "moveVariable",
+  "setLinkBend",
+]);
+
+type Resolved = { id: string } | { error: string };
+
+/**
+ * Validates and applies a batch of edit commands in order, each against the state
+ * left by the previous ones. AI batches apply their valid subset; user batches are
+ * all-or-nothing. Loops are re-analysed and numbered once at the end. The input
+ * diagram is never mutated. New variables get position {col: 0, row: 0}; the caller
+ * must place them (layout) before committing.
+ */
+export function applyBatch(
+  original: Diagram,
+  commands: readonly unknown[],
+  options: ApplyOptions,
+): ApplyResult {
+  const originalAnalysis = findLoops(original);
+  const beforeLoops = labelLoops(original, originalAnalysis);
+  const labelToKey = new Map(beforeLoops.map((l) => [l.label, l.key]));
+
+  const draft: Diagram = structuredClone(original);
+  const temps = new Map<string, string>();
+  const rejectedTemps = new Set<string>();
+  const rejected: Rejection[] = [];
+  const deferredLoopNames: { index: number; refs: string[]; name: string }[] = [];
+
+  /** Resolves a variable id or temp id to a variable that exists in the draft right now. */
+  const resolveVariable = (ref: string): Resolved => {
+    let id = ref;
+    if (TEMP_ID.test(ref)) {
+      if (rejectedTemps.has(ref)) return { error: `depends on rejected command (${ref})` };
+      const mapped = temps.get(ref);
+      if (!mapped) return { error: `unknown temp id ${ref}` };
+      id = mapped;
+    }
+    return draft.variables[id] ? { id } : { error: `unknown variable ${id}` };
+  };
+
+  const variableNamed = (name: string, exceptId?: string): string | undefined =>
+    Object.values(draft.variables).find(
+      (v) => v.id !== exceptId && nameKey(v.name) === nameKey(name),
+    )?.id;
+
+  const applyOne = (cmd: Command, index: number): string | null => {
+    if (options.source === "ai" && AI_FORBIDDEN.has(cmd.op)) {
+      return `${cmd.op} is not available to the AI`;
+    }
+    switch (cmd.op) {
+      case "addVariable": {
+        if (cmd.tempId !== undefined && (temps.has(cmd.tempId) || rejectedTemps.has(cmd.tempId))) {
+          return `duplicate tempId ${cmd.tempId}`;
+        }
+        if (options.source === "ai" && cmd.tempId === undefined) return "tempId is required";
+        if (Object.keys(draft.variables).length >= CAPS.variables) {
+          return `variable limit (${CAPS.variables}) reached`;
+        }
+        const name = normalizeName(cmd.name);
+        if (!name) return "name is empty";
+        const existing = variableNamed(name);
+        if (existing) return `name exists as ${existing}`;
+        const id = `v${draft.counters.nextVariable}`;
+        draft.counters.nextVariable += 1;
+        draft.variables[id] = {
+          id,
+          name,
+          ...(cmd.description ? { description: cmd.description } : {}),
+          position: { col: 0, row: 0 },
+        };
+        if (cmd.tempId !== undefined) temps.set(cmd.tempId, id);
+        return null;
+      }
+      case "updateVariable": {
+        const resolved = resolveVariable(cmd.variable);
+        if ("error" in resolved) return resolved.error;
+        const variable = draft.variables[resolved.id]!;
+        if (cmd.name !== undefined) {
+          const name = normalizeName(cmd.name);
+          if (!name) return "name is empty";
+          const existing = variableNamed(name, variable.id);
+          if (existing) return `name exists as ${existing}`;
+          variable.name = name;
+        }
+        if (cmd.description !== undefined) {
+          if (cmd.description === "") delete variable.description;
+          else variable.description = cmd.description;
+        }
+        return null;
+      }
+      case "removeVariable": {
+        const resolved = resolveVariable(cmd.variable);
+        if ("error" in resolved) return resolved.error;
+        delete draft.variables[resolved.id];
+        for (const link of Object.values(draft.links)) {
+          if (link.from === resolved.id || link.to === resolved.id) delete draft.links[link.id];
+        }
+        return null;
+      }
+      case "addLink": {
+        const from = resolveVariable(cmd.from);
+        if ("error" in from) return from.error;
+        const to = resolveVariable(cmd.to);
+        if ("error" in to) return to.error;
+        if (from.id === to.id) return "a variable cannot link to itself";
+        const existing = Object.values(draft.links).find(
+          (l) => l.from === from.id && l.to === to.id,
+        );
+        if (existing) return `link exists as ${existing.id}`;
+        if (Object.keys(draft.links).length >= CAPS.links) {
+          return `link limit (${CAPS.links}) reached`;
+        }
+        const id = `l${draft.counters.nextLink}`;
+        draft.counters.nextLink += 1;
+        draft.links[id] = {
+          id,
+          from: from.id,
+          to: to.id,
+          polarity: cmd.polarity,
+          delay: cmd.delay ?? false,
+          ...(cmd.explanation ? { explanation: cmd.explanation } : {}),
+        };
+        return null;
+      }
+      case "updateLink": {
+        const link = draft.links[cmd.link];
+        if (!link) return `unknown link ${cmd.link}`;
+        if (cmd.polarity !== undefined) link.polarity = cmd.polarity;
+        if (cmd.delay !== undefined) link.delay = cmd.delay;
+        if (cmd.explanation !== undefined) {
+          if (cmd.explanation === "") delete link.explanation;
+          else link.explanation = cmd.explanation;
+        }
+        return null;
+      }
+      case "removeLink": {
+        if (!draft.links[cmd.link]) return `unknown link ${cmd.link}`;
+        delete draft.links[cmd.link];
+        return null;
+      }
+      case "nameLoop": {
+        const name = normalizeName(cmd.name);
+        if (!name) return "loop name is empty";
+        if (typeof cmd.loop === "string") {
+          const key = labelToKey.get(cmd.loop);
+          if (!key) return `unknown loop ${cmd.loop}`;
+          draft.loops[key] = { ...(draft.loops[key] ?? { numbers: {} }), name };
+          return null;
+        }
+        deferredLoopNames.push({ index, refs: cmd.loop, name });
+        return null;
+      }
+      case "setContext": {
+        draft.context = cmd.text;
+        return null;
+      }
+      case "setTitle": {
+        if (options.source === "ai" && draft.titleSetByUser) return "the title was set by the user";
+        const title = normalizeName(cmd.title);
+        if (!title) return "title is empty";
+        draft.title = title;
+        if (options.source === "user") draft.titleSetByUser = true;
+        return null;
+      }
+      case "moveVariable": {
+        const resolved = resolveVariable(cmd.variable);
+        if ("error" in resolved) return resolved.error;
+        draft.variables[resolved.id]!.position = { ...cmd.position };
+        return null;
+      }
+      case "setLinkBend": {
+        const link = draft.links[cmd.link];
+        if (!link) return `unknown link ${cmd.link}`;
+        link.bend = cmd.bend;
+        return null;
+      }
+    }
+  };
+
+  commands.forEach((raw, index) => {
+    const parsed = commandSchema.safeParse(raw);
+    if (!parsed.success) {
+      rejected.push({ index, reason: formatIssues(parsed.error) });
+      const tempId = (raw as { op?: unknown; tempId?: unknown } | null)?.tempId;
+      if (typeof tempId === "string" && TEMP_ID.test(tempId) && !temps.has(tempId)) {
+        rejectedTemps.add(tempId);
+      }
+      return;
+    }
+    const cmd = parsed.data;
+    const reason = applyOne(cmd, index);
+    if (reason === null) return;
+    rejected.push({ index, reason });
+    if (cmd.op === "addVariable" && cmd.tempId !== undefined && !temps.has(cmd.tempId)) {
+      rejectedTemps.add(cmd.tempId);
+    }
+  });
+
+  applyDeferredLoopNames(draft, deferredLoopNames, resolveVariable, rejected);
+  rejected.sort((a, b) => a.index - b.index);
+
+  if (options.source === "user" && rejected.length > 0) {
+    return {
+      diagram: original,
+      summary: summarize(original, original, beforeLoops, beforeLoops),
+      rejected,
+      changed: false,
+      analysis: originalAnalysis,
+    };
+  }
+
+  const analysis = findLoops(draft);
+  const numbered = numberLoops(draft, analysis);
+  const changed = !stableEqual(original, numbered);
+  const diagram = changed ? { ...numbered, updatedAt: options.now } : original;
+  const afterLoops = labelLoops(diagram, analysis);
+  return {
+    diagram,
+    summary: summarize(original, diagram, beforeLoops, afterLoops),
+    rejected,
+    changed,
+    analysis,
+  };
+}
+
+/** Task 8 fills this in; for now variable-list names are rejected. */
+function applyDeferredLoopNames(
+  _draft: Diagram,
+  deferred: { index: number; refs: string[]; name: string }[],
+  _resolveVariable: (ref: string) => Resolved,
+  rejected: Rejection[],
+): void {
+  for (const item of deferred) {
+    rejected.push({ index: item.index, reason: "naming a loop by its variables is not supported yet" });
+  }
+}
