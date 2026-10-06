@@ -34,6 +34,19 @@ describe("loopMarkers", () => {
     expect(loopMarkers(triangle(false).d, triangle(false).loops)[0]!.clockwise).toBe(false);
   });
 
+  it("reports a two-variable loop as clockwise", () => {
+    const d = makeDiagram(
+      ["A", "B"],
+      [
+        ["A", "B", "+"],
+        ["B", "A", "-"],
+      ],
+    );
+    const numbered = numberLoops(d, findLoops(d));
+    const loops = labelLoops(numbered, findLoops(numbered));
+    expect(loopMarkers(numbered, loops)[0]!.clockwise).toBe(true);
+  });
+
   it("nudges markers that would overlap", () => {
     const d = makeDiagram(
       ["A", "B"],
