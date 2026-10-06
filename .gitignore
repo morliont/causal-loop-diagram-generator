@@ -1,2 +1,6 @@
 Resources/
 .DS_Store
+spikes/
+node_modules/
+.env*
+.superpowers/
