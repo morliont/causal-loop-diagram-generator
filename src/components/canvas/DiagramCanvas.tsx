@@ -12,44 +12,76 @@ import {
   ReactFlow,
   ViewportPortal,
   type Edge,
+  type ReactFlowInstance,
   type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
-import { GRID } from "@/layout/grid";
+import { GRID, type Rect } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
 import { getOwn } from "@/model/records";
 import { isTextField } from "@/store/shortcuts";
 import { Inspector, type Selection } from "./Inspector";
+import { HoverCard } from "./HoverCard";
 import { LoopLegend } from "./LoopLegend";
+import { hoverCard, type HoverTarget } from "@/canvas/hover";
+import type { WalkStep } from "@/canvas/inspect";
+import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
-  { name: string; lines: string[]; dimmed: boolean; selected: boolean },
+  { name: string; lines: string[]; dimmed: boolean; selected: boolean; walkFocus: boolean },
   "variable"
 >;
 type ArcEdge = Edge<
-  { link: LinkView; state: "normal" | "active" | "dimmed"; selected: boolean },
+  {
+    link: LinkView;
+    state: "normal" | "active" | "dimmed";
+    selected: boolean;
+    walkFocus: boolean;
+  },
   "arc"
 >;
 
-function VariableBox({ data }: NodeProps<VariableNode>) {
+/** Lets boxes and links (rendered by React Flow) report hover for the hover cards. */
+interface HoverHandlers {
+  enter: (target: HoverTarget, e: ReactPointerEvent<Element>) => void;
+  leave: () => void;
+}
+const HoverContext = createContext<HoverHandlers>({ enter: () => {}, leave: () => {} });
+
+function VariableBox({ id, data }: NodeProps<VariableNode>) {
+  const hover = useContext(HoverContext);
   return (
     <div
       className="cld-variable"
       data-dimmed={data.dimmed || undefined}
       data-selected={data.selected || undefined}
-      title={data.name}
+      data-walk-focus={data.walkFocus || undefined}
+      onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
+      onPointerLeave={hover.leave}
     >
       <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
       {data.lines.map((line, i) => (
-        <span key={i}>{line}</span>
+        <span key={i} aria-hidden>
+          {line}
+        </span>
       ))}
+      <span className="sr-only">{data.name}</span>
       <Handle
         type="source"
         position={Position.Bottom}
@@ -60,10 +92,11 @@ function VariableBox({ data }: NodeProps<VariableNode>) {
   );
 }
 
-function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
+function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
+  const hover = useContext(HoverContext);
   const geometry = data?.link.geometry;
   if (!data || !geometry) return null;
-  const { link, state, selected } = data;
+  const { link, state, selected, walkFocus } = data;
   const tick = (offset: number) => {
     const ux = Math.cos(geometry.midAngle);
     const uy = Math.sin(geometry.midAngle);
@@ -72,10 +105,22 @@ function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
     return { x1: cx - uy * 7, y1: cy + ux * 7, x2: cx + uy * 7, y2: cy - ux * 7 };
   };
   return (
-    <g className="cld-link" data-state={state} data-selected={selected || undefined}>
+    <g
+      className="cld-link"
+      data-state={state}
+      data-selected={selected || undefined}
+      data-walk-focus={walkFocus || undefined}
+    >
       <BaseEdge path={geometry.path} markerEnd={markerEnd} />
       {/* A larger, invisible target for clicking the sign. */}
-      <circle className="cld-sign-hit" cx={geometry.signAt.x} cy={geometry.signAt.y} r={11} />
+      <circle
+        className="cld-sign-hit"
+        cx={geometry.signAt.x}
+        cy={geometry.signAt.y}
+        r={11}
+        onPointerEnter={(e) => hover.enter({ kind: "link", id }, e)}
+        onPointerLeave={hover.leave}
+      />
       <text
         x={geometry.signAt.x}
         y={geometry.signAt.y}
@@ -95,6 +140,16 @@ function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
     </g>
   );
 }
+
+/** Canvas width the inspector covers: panel width, React Flow's panel margin and a gap. */
+const INSPECTOR_ROOM = 300 + 15 + 15;
+/** Room kept around revealed boxes (flow pixels). */
+const REVEAL_ROOM = 24;
+/** Zoom limits of the canvas; reveal never zooms past them. */
+const MIN_ZOOM = 0.2;
+
+/** Pause before a hover card opens, so passing the pointer over the canvas stays quiet. */
+const HOVER_DELAY_MS = 350;
 
 const nodeTypes = { variable: VariableBox };
 const edgeTypes = { arc: ArcLink };
@@ -140,7 +195,48 @@ export function DiagramCanvas({
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
   /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
   const toggleLoop = (key: string) =>
-    setSelection((s) => (s?.kind === "loop" && s.id === key ? null : { kind: "loop", id: key }));
+    selected?.kind === "loop" && selected.id === key
+      ? setSelection(null)
+      : select({ kind: "loop", id: key });
+
+  // Selecting opens the inspector over the canvas's right side; move the selection
+  // into the free area if the panel would cover it (spec §7).
+  const flow = useRef<ReactFlowInstance<VariableNode, ArcEdge> | null>(null);
+  const select = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    const canvas = canvasRef.current;
+    const ids =
+      next.kind === "variable"
+        ? [next.id]
+        : next.kind === "link"
+          ? [getOwn(diagram.links, next.id)?.from, getOwn(diagram.links, next.id)?.to]
+          : (view.loops.find((l) => l.key === next.id)?.variables ?? []);
+    const rects = view.variables.filter((v) => ids.includes(v.id)).map((v) => v.rect);
+    // A link's arc bulges away from its boxes: include its midpoint.
+    const mid = next.kind === "link" && view.links.find((l) => l.id === next.id)?.geometry?.mid;
+    if (mid) rects.push({ x: mid.x, y: mid.y, width: 0, height: 0 });
+    if (!flow.current || !canvas || rects.length === 0) return;
+    const x = Math.min(...rects.map((r) => r.x)) - REVEAL_ROOM;
+    const y = Math.min(...rects.map((r) => r.y)) - REVEAL_ROOM;
+    const bounds = {
+      x,
+      y,
+      width: Math.max(...rects.map((r) => r.x + r.width)) + REVEAL_ROOM - x,
+      height: Math.max(...rects.map((r) => r.y + r.height)) + REVEAL_ROOM - y,
+    };
+    const target = revealViewport(
+      bounds,
+      flow.current.getViewport(),
+      { width: canvas.clientWidth, height: canvas.clientHeight },
+      INSPECTOR_ROOM,
+      MIN_ZOOM,
+    );
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (target) void flow.current.setViewport(target, { duration: still ? 0 : 300 });
+  };
+  // The Escape handler below also dismisses a hover card (WCAG 1.4.13); hideCard is
+  // defined further down, so the handler reaches it through this ref.
+  const hideCardRef = useRef<() => void>(() => {});
   // Closing the inspector hands focus back to the canvas instead of dropping it on <body>.
   const canvasRef = useRef<HTMLDivElement>(null);
   const closeInspector = useCallback(() => {
@@ -149,15 +245,82 @@ export function DiagramCanvas({
   }, []);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !isTextField(e.target)) closeInspector();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      hideCardRef.current();
+      if (!isTextField(e.target)) closeInspector();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeInspector]);
   const [hovered, setHovered] = useState<string | null>(null);
+  // The loop-walk step hovered or focused in the inspector; only while its loop is selected.
+  const [walkFocus, setWalkFocus] = useState<WalkStep | null>(null);
+  const focusLoop = view.loops.find((l) => l.key === selectedLoop);
+  const focusStep = walkFocus && focusLoop?.variables.includes(walkFocus.id) ? walkFocus : null;
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
   const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
+
+  // Hover cards (spec §7): mouse only, after a short pause; switching between targets
+  // while a card is open is instant. Never for the selected element or during a drag.
+  const [card, setCard] = useState<{
+    target: HoverTarget;
+    rect: Rect;
+    container: { width: number; height: number };
+  } | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cardShown = useRef(false);
+  const moving = useRef(false);
+  const hideCard = useCallback(() => {
+    clearTimeout(openTimer.current);
+    cardShown.current = false;
+    setCard(null);
+  }, []);
+  useEffect(() => {
+    hideCardRef.current = hideCard;
+  }, [hideCard]);
+  const hoverHandlers = useMemo<HoverHandlers>(
+    () => ({
+      enter: (target, e) => {
+        // No cards on touch, while a button is held (drag starts) or while the view moves.
+        if (e.pointerType === "touch" || e.buttons !== 0 || moving.current) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const box = canvas.getBoundingClientRect();
+        const r = e.currentTarget.getBoundingClientRect();
+        const next = {
+          target,
+          rect: { x: r.x - box.x, y: r.y - box.y, width: r.width, height: r.height },
+          container: { width: canvas.clientWidth, height: canvas.clientHeight },
+        };
+        clearTimeout(openTimer.current);
+        const show = () => {
+          cardShown.current = true;
+          setCard(next);
+        };
+        if (cardShown.current) show();
+        else openTimer.current = setTimeout(show, HOVER_DELAY_MS);
+      },
+      // Leaving clears the card; entering another target right after re-shows it at once.
+      leave: () => {
+        clearTimeout(openTimer.current);
+        setCard(null);
+        openTimer.current = setTimeout(() => (cardShown.current = false), HOVER_DELAY_MS);
+      },
+    }),
+    [],
+  );
+  useEffect(() => () => clearTimeout(openTimer.current), []);
+  // A hovered element that disappears (deleted, loop broken) sends no pointerleave:
+  // drop its card so an undo cannot bring it back at a stale spot.
+  const cardGone = card !== null && hoverCard(diagram, view.loops, card.target) === null;
+  if (cardGone) setCard(null);
+  const cardContent =
+    card &&
+    !dragging &&
+    !(selected && selected.kind === card.target.kind && selected.id === card.target.id)
+      ? hoverCard(diagram, view.loops, card.target)
+      : null;
 
   const nodes = useMemo<VariableNode[]>(() => {
     const activeLoop = view.loops.find((l) => l.key === active);
@@ -173,9 +336,10 @@ export function DiagramCanvas({
         lines: v.lines,
         dimmed: !!activeLoop && !activeLoop.variables.includes(v.id),
         selected: selected?.kind === "variable" && selected.id === v.id,
+        walkFocus: focusStep?.id === v.id,
       },
     }));
-  }, [view, active, selected]);
+  }, [view, active, selected, focusStep]);
 
   const edges = useMemo<ArcEdge[]>(
     () =>
@@ -195,123 +359,140 @@ export function DiagramCanvas({
           link: l,
           state: !active ? "normal" : l.loopKeys.includes(active) ? "active" : "dimmed",
           selected: selected?.kind === "link" && selected.id === l.id,
+          walkFocus: focusStep?.via === l.id,
         },
       })),
-    [view, active, selected],
+    [view, active, selected, focusStep],
   );
 
   return (
-    <div
-      ref={canvasRef}
-      tabIndex={-1}
-      className="cld-canvas"
-      role="region"
-      aria-label="Diagram canvas"
-    >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        snapToGrid
-        snapGrid={[GRID, GRID]}
-        // The preview follows React Flow's position changes rather than onNodeDrag: an
-        // aborted drag (a second finger on a touchscreen) sends "dragging: false" but
-        // no onNodeDragStop, and must still clear the preview.
-        onNodesChange={(changes) => {
-          for (const change of changes) {
-            if (change.type !== "position") continue;
-            if (!change.dragging) {
-              setDrag(null);
-              continue;
-            }
-            if (!change.position) continue;
-            const position = snapToCell(change.position);
-            setDrag((current) =>
-              current?.id === change.id &&
-              current.position.col === position.col &&
-              current.position.row === position.row
-                ? current
-                : { id: change.id, position },
-            );
-          }
-        }}
-        onNodeDragStop={(_, node) => {
-          setDrag(null);
-          const command = moveCommand(diagram, node.id, node.position);
-          if (command) onCommands([command]);
-        }}
-        onNodeClick={(_, node) => setSelection({ kind: "variable", id: node.id })}
-        onEdgeClick={(event, edge) => {
-          const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
-          const link = getOwn(diagram.links, edge.id);
-          // event.detail > 1: the second click of a double-click only selects, never flips.
-          const toggle = event.detail === 1 && selected?.kind === "link" && selected.id === edge.id;
-          if (onSign && link && toggle) {
-            const polarity = link.polarity === "+" ? "-" : "+";
-            onCommands([{ op: "updateLink", link: edge.id, polarity }]);
-          } else setSelection({ kind: "link", id: edge.id });
-        }}
-        onPaneClick={() => setSelection(null)}
-        nodesConnectable={false}
-        nodesFocusable={false}
-        edgesFocusable={false}
-        elementsSelectable={false}
-        // Double-click is reserved for creating and renaming variables (spec §7), not zoom.
-        zoomOnDoubleClick={false}
-        fitView
-        fitViewOptions={{ padding: 0.15 }}
-        minZoom={0.2}
+    <HoverContext.Provider value={hoverHandlers}>
+      <div
+        ref={canvasRef}
+        tabIndex={-1}
+        className="cld-canvas"
+        role="region"
+        aria-label="Diagram canvas"
       >
-        <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
-        <Controls showInteractive={false} />
-        <ViewportPortal>
-          {visibleMarkers(view.markers, active).map((m) => {
-            const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
-            return (
-              <button
-                key={m.key}
-                type="button"
-                className="cld-marker"
-                data-type={m.type}
-                data-active={m.key === active || undefined}
-                style={{ transform: `translate(-50%, -50%) translate(${m.at.x}px, ${m.at.y}px)` }}
-                onMouseEnter={() => setHovered(m.key)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(m.key)}
-                onBlur={() => setHovered(null)}
-                onClick={() => toggleLoop(m.key)}
-                aria-pressed={m.key === selectedLoop}
-                title={m.name ?? text}
-                aria-label={`${[text, m.name].filter(Boolean).join(" ")}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
-              >
-                {text} <span aria-hidden>{m.clockwise ? "⟳" : "⟲"}</span>
-              </button>
-            );
-          })}
-        </ViewportPortal>
-        <Panel position="top-right">
-          {selected ? (
-            <Inspector
-              diagram={diagram}
-              selection={selected}
-              loops={view.loops}
-              onCommands={onCommands}
-              onClose={closeInspector}
-            />
-          ) : (
-            <LoopLegend
-              loops={view.loops}
-              complete={view.complete}
-              names={names}
-              active={active}
-              pinned={selectedLoop}
-              onHover={setHovered}
-              onTogglePin={toggleLoop}
-            />
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          snapToGrid
+          snapGrid={[GRID, GRID]}
+          // The preview follows React Flow's position changes rather than onNodeDrag: an
+          // aborted drag (a second finger on a touchscreen) sends "dragging: false" but
+          // no onNodeDragStop, and must still clear the preview.
+          onNodesChange={(changes) => {
+            for (const change of changes) {
+              if (change.type !== "position") continue;
+              if (!change.dragging) {
+                setDrag(null);
+                continue;
+              }
+              if (!change.position) continue;
+              const position = snapToCell(change.position);
+              setDrag((current) =>
+                current?.id === change.id &&
+                current.position.col === position.col &&
+                current.position.row === position.row
+                  ? current
+                  : { id: change.id, position },
+              );
+            }
+          }}
+          onNodeDragStop={(_, node) => {
+            setDrag(null);
+            const command = moveCommand(diagram, node.id, node.position);
+            if (command) onCommands([command]);
+          }}
+          onNodeClick={(_, node) => select({ kind: "variable", id: node.id })}
+          onEdgeClick={(event, edge) => {
+            const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
+            const link = getOwn(diagram.links, edge.id);
+            // event.detail > 1: the second click of a double-click only selects, never flips.
+            const toggle =
+              event.detail === 1 && selected?.kind === "link" && selected.id === edge.id;
+            if (onSign && link && toggle) {
+              const polarity = link.polarity === "+" ? "-" : "+";
+              onCommands([{ op: "updateLink", link: edge.id, polarity }]);
+            } else select({ kind: "link", id: edge.id });
+          }}
+          onPaneClick={() => setSelection(null)}
+          onMoveStart={() => {
+            moving.current = true;
+            hideCard();
+          }}
+          onMoveEnd={() => (moving.current = false)}
+          onNodeDragStart={hideCard}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          // Double-click is reserved for creating and renaming variables (spec §7), not zoom.
+          zoomOnDoubleClick={false}
+          onInit={(instance) => (flow.current = instance)}
+          fitView
+          fitViewOptions={{ padding: 0.15 }}
+          minZoom={MIN_ZOOM}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
+          <Controls showInteractive={false} />
+          <ViewportPortal>
+            {visibleMarkers(view.markers, active).map((m) => {
+              const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  className="cld-marker"
+                  data-type={m.type}
+                  data-active={m.key === active || undefined}
+                  style={{ transform: `translate(-50%, -50%) translate(${m.at.x}px, ${m.at.y}px)` }}
+                  onMouseEnter={() => setHovered(m.key)}
+                  onMouseLeave={() => setHovered(null)}
+                  onPointerEnter={(e) => hoverHandlers.enter({ kind: "loop", id: m.key }, e)}
+                  onPointerLeave={hoverHandlers.leave}
+                  onFocus={() => setHovered(m.key)}
+                  onBlur={() => setHovered(null)}
+                  onClick={() => toggleLoop(m.key)}
+                  aria-pressed={m.key === selectedLoop}
+                  aria-label={`${[text, m.name].filter(Boolean).join(" ")}, ${m.type === "R" ? "reinforcing" : "balancing"} loop, turns ${m.clockwise ? "clockwise" : "counter-clockwise"}`}
+                >
+                  {text} <span aria-hidden>{m.clockwise ? "⟳" : "⟲"}</span>
+                </button>
+              );
+            })}
+          </ViewportPortal>
+          <Panel position="top-right">
+            {selected ? (
+              <Inspector
+                diagram={diagram}
+                selection={selected}
+                loops={view.loops}
+                onCommands={onCommands}
+                onClose={closeInspector}
+                onWalkFocus={setWalkFocus}
+              />
+            ) : (
+              <LoopLegend
+                loops={view.loops}
+                complete={view.complete}
+                names={names}
+                active={active}
+                pinned={selectedLoop}
+                onHover={setHovered}
+                onTogglePin={toggleLoop}
+              />
+            )}
+          </Panel>
+          {/* Inside React Flow, so the inspector and legend panels stay on top of it. */}
+          {card && cardContent && (
+            <HoverCard content={cardContent} target={card.rect} container={card.container} />
           )}
-        </Panel>
-      </ReactFlow>
-    </div>
+        </ReactFlow>
+      </div>
+    </HoverContext.Provider>
   );
 }

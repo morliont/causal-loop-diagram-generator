@@ -220,6 +220,7 @@ body {
   color: var(--muted);
 }
 .cld-legend-empty,
+.cld-legend-hint,
 .cld-legend-partial {
   padding: 0 12px 10px;
   color: var(--muted);
@@ -402,20 +403,93 @@ body {
 }
 
 .cld-canvas {
+  position: relative;
   height: 100%;
   outline: none;
 }
 
-.cld-walk {
-  margin-bottom: 6px;
+.cld-verdict {
+  margin-bottom: 2px;
   font-weight: 600;
 }
-.cld-walk-step {
-  white-space: nowrap;
+.cld-walk {
+  margin-top: 6px;
+}
+.cld-walk summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.cld-walk ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.cld-walk li + li {
+  margin-top: 2px;
+}
+.cld-walk-direction {
+  color: var(--muted);
+}
+.cld-walk-return {
+  margin-top: 2px;
+  font-weight: 600;
 }
 .cld-loop-label[data-type="R"] {
   color: var(--cld-reinforcing);
 }
 .cld-loop-label[data-type="B"] {
   color: var(--cld-balancing);
+}
+
+/* Hover cards (spec §7) */
+.cld-hovercard {
+  position: absolute;
+  /* Above the diagram (React Flow renderer: 4), below panels (5). */
+  z-index: 4;
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  pointer-events: none;
+}
+.cld-hovercard p + p {
+  margin-top: 4px;
+}
+.cld-hovercard-title {
+  font-weight: 600;
+}
+.cld-hovercard-reading {
+  color: var(--muted);
+}
+
+.cld-walk summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Loop walk step hovered or focused in the inspector (spec §7). */
+.cld-variable[data-walk-focus] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.cld-link[data-walk-focus] .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.cld-walk li {
+  border-radius: 4px;
+  cursor: default;
+}
+.cld-walk li:hover,
+.cld-walk li:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.cld-walk li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }

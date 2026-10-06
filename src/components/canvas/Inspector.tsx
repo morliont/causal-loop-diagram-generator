@@ -11,6 +11,7 @@ import {
   nameEdit,
   signReading,
   type Edit,
+  type WalkStep,
 } from "@/canvas/inspect";
 import type { Command } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
@@ -26,10 +27,12 @@ interface Props {
   loops: readonly LabelledLoop[];
   onCommands: (commands: Command[]) => void;
   onClose: () => void;
+  /** A step of the loop walk is hovered or focused (null when it no longer is). */
+  onWalkFocus: (step: WalkStep | null) => void;
 }
 
 /** Spec §7 inspector: edits the selected variable or link. Each commit is one undo step. */
-export function Inspector({ diagram, selection, loops, onCommands, onClose }: Props) {
+export function Inspector({ diagram, selection, loops, onCommands, onClose, onWalkFocus }: Props) {
   const commit = (edit: Edit): string | null => {
     if ("error" in edit) return edit.error;
     if (edit.command) onCommands([edit.command]);
@@ -52,6 +55,7 @@ export function Inspector({ diagram, selection, loops, onCommands, onClose }: Pr
           diagram={diagram}
           loop={loops.find((l) => l.key === selection.id)}
           commit={commit}
+          onWalkFocus={onWalkFocus}
         />
       )}
     </aside>
@@ -158,10 +162,12 @@ function LoopFields({
   diagram,
   loop,
   commit,
+  onWalkFocus,
 }: {
   diagram: Diagram;
   loop: LabelledLoop | undefined;
   commit: Commit;
+  onWalkFocus: (step: WalkStep | null) => void;
 }) {
   if (!loop) return null;
   const walk = loopWalk(diagram, loop);
@@ -176,18 +182,26 @@ function LoopFields({
         {loop.name && ` ${loop.name}`}
       </p>
       <div className="cld-reading">
-        <p className="cld-walk">
-          {walk.steps.map((step, i) => (
-            <span key={i}>
-              {i > 0 && <span aria-hidden> → </span>}
-              <span className="cld-walk-step">
-                {step.name} <span aria-hidden>{step.up ? "↑" : "↓"}</span>
-                <span className="sr-only">{step.up ? "rises" : "falls"}</span>
-              </span>
-            </span>
-          ))}
-        </p>
-        <p>{walk.summary}</p>
+        <p className="cld-verdict">{walk.verdict}</p>
+        <p>{walk.detail}</p>
+        <details className="cld-walk" open>
+          <summary>Walk through the loop</summary>
+          <ol>
+            {walk.steps.map((step) => (
+              <li key={step.id} tabIndex={0} {...walkFocusHandlers(step, onWalkFocus)}>
+                {step.name} <WalkDirection up={step.up} delayed={step.delayed} />
+              </li>
+            ))}
+            <li
+              className="cld-walk-return"
+              tabIndex={0}
+              {...walkFocusHandlers(walk.returns, onWalkFocus)}
+            >
+              Back to {walk.returns.name}:{" "}
+              <WalkDirection up={walk.returns.up} delayed={walk.returns.delayed} />
+            </li>
+          </ol>
+        </details>
       </div>
       <TextField
         key={`${loop.key}-name`}
@@ -208,6 +222,29 @@ function LoopFields({
         onCommit={(raw) => commit(loopDescriptionEdit(loop, raw))}
       />
     </>
+  );
+}
+
+/**
+ * Hovering or focusing a step highlights its box and incoming link on the canvas, so
+ * the text can be matched to the diagram without putting marks on it (spec §7).
+ */
+function walkFocusHandlers(step: WalkStep, onWalkFocus: (step: WalkStep | null) => void) {
+  return {
+    onMouseEnter: () => onWalkFocus(step),
+    onMouseLeave: () => onWalkFocus(null),
+    onFocus: () => onWalkFocus(step),
+    onBlur: () => onWalkFocus(null),
+  };
+}
+
+/** "rises ↑" or "falls ↓"; the arrow is decoration, the word carries the meaning. */
+function WalkDirection({ up, delayed }: { up: boolean; delayed: boolean }) {
+  return (
+    <span className="cld-walk-direction">
+      {up ? "rises" : "falls"} <span aria-hidden>{up ? "↑" : "↓"}</span>
+      {delayed && ", after a delay"}
+    </span>
   );
 }
 
