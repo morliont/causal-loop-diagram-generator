@@ -3,7 +3,7 @@ import { applyBatch } from "@/commands/apply";
 import { GRID, boxSize } from "@/layout/grid";
 import { CAPS } from "@/model/caps";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { newVariable } from "./create";
+import { newLink, newVariable } from "./create";
 
 const d = buildSampleDiagram();
 
@@ -50,5 +50,32 @@ describe("newVariable", () => {
     expect(newVariable(full, "One more", { x: 0, y: 0 })).toEqual({
       error: `A diagram can have at most ${CAPS.variables} variables.`,
     });
+  });
+});
+
+describe("newLink", () => {
+  it("adds a + link and knows its id", () => {
+    const created = newLink(d, "v6", "v3"); // Agent stress -> Wait time
+    expect(created).toEqual({
+      commands: [{ op: "addLink", from: "v6", to: "v3", polarity: "+" }],
+      id: `l${d.counters.nextLink}`,
+    });
+    if (!("commands" in created)) throw new Error("expected commands");
+    const result = applyBatch(d, created.commands, { source: "user", now: d.updatedAt });
+    expect(result.rejected).toEqual([]);
+    expect(result.diagram.links[created.id]).toMatchObject({ from: "v6", to: "v3" });
+  });
+
+  it("explains self-links and duplicates in plain words", () => {
+    expect(newLink(d, "v3", "v3")).toEqual({
+      error: "A variable cannot affect itself directly. Link it through another variable.",
+    });
+    expect(newLink(d, "v1", "v2")).toEqual({
+      error: "There is already a link from Customers to Support tickets.",
+    });
+  });
+
+  it("allows the reverse of an existing link", () => {
+    expect("commands" in newLink(d, "v2", "v1")).toBe(true);
   });
 });
