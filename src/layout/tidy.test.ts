@@ -114,6 +114,42 @@ describe("tidyPositions", () => {
   });
 });
 
+describe("tidyPositions with many variables", () => {
+  const rowExtent = (d: Diagram) => {
+    const vars = Object.values(d.variables);
+    const top = Math.min(...vars.map((v) => v.position.row));
+    const bottom = Math.max(...vars.map((v) => v.position.row + boxSize(v.name).rows));
+    return bottom - top;
+  };
+
+  it("lays 20 unlinked variables out compactly", () => {
+    const names = Array.from({ length: 20 }, (_, i) => `Island ${i + 1}`);
+    const d = makeDiagram(names, []);
+    const tidied = tidyDiagram(d, findLoops(d));
+    expect(overlaps(tidied)).toEqual([]);
+    expect(rowExtent(tidied)).toBeLessThan(40);
+  });
+
+  it("positions a 60-variable, 150-link diagram without overlaps", () => {
+    const names = Array.from({ length: 60 }, (_, i) => `Variable ${i + 1}`);
+    const seen = new Set<string>();
+    const links: Array<[string, string, "+" | "-"]> = [];
+    const add = (a: number, b: number) => {
+      if (a === b || links.length >= 150 || seen.has(`${a}>${b}`)) return;
+      seen.add(`${a}>${b}`);
+      links.push([names[a]!, names[b]!, a % 2 ? "+" : "-"]);
+    };
+    for (let i = 0; i < 60; i++) add(i, (i * 7 + 3) % 60);
+    for (let i = 0; i < 60; i++) add(i, (i * 13 + 5) % 60);
+    for (let i = 0; links.length < 150; i++) add(i % 60, (i * 11 + 1 + Math.floor(i / 60)) % 60);
+    expect(links).toHaveLength(150);
+    const d = makeDiagram(names, links);
+    const tidied = tidyDiagram(d, findLoops(d));
+    expect(Object.keys(tidied.variables)).toHaveLength(60);
+    expect(overlaps(tidied)).toEqual([]);
+  });
+});
+
 describe("tidyDiagram", () => {
   it("resets every link bend to the default", () => {
     const d = population();

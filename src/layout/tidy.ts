@@ -2,6 +2,8 @@ import {
   forceCollide,
   forceLink,
   forceManyBody,
+  forceX,
+  forceY,
   forceSimulation,
   type SimulationNodeDatum,
 } from "d3-force";
@@ -90,6 +92,13 @@ export function seedPositions(d: Diagram, analysis: LoopAnalysis): Map<string, P
       .filter((l) => l.from === id || l.to === id)
       .map((l) => (l.from === id ? l.to : l.from));
 
+  // Unlinked variables go in rows of four below everything placed before this phase.
+  const UNLINKED_PER_ROW = 4;
+  const before = [...placed.values()];
+  const unlinkedBaseY = (before.length ? Math.max(...before.map((p) => p.y)) : 0) + 200;
+  const unlinkedMinX = before.length ? Math.min(...before.map((p) => p.x)) : 0;
+  let unlinked = 0;
+
   let pending = ids.filter((id) => !placed.has(id));
   while (pending.length > 0) {
     const ranked = pending
@@ -98,8 +107,11 @@ export function seedPositions(d: Diagram, analysis: LoopAnalysis): Map<string, P
     const next = ranked[0]!;
     const overall = centroid([...placed.values()]);
     if (next.near.length === 0) {
-      const maxY = placed.size ? Math.max(...[...placed.values()].map((p) => p.y)) : 0;
-      placed.set(next.id, { x: overall.x + (placed.size % 4) * 200, y: maxY + 200 });
+      placed.set(next.id, {
+        x: unlinkedMinX + (unlinked % UNLINKED_PER_ROW) * 200,
+        y: unlinkedBaseY + Math.floor(unlinked / UNLINKED_PER_ROW) * 160,
+      });
+      unlinked++;
     } else {
       const anchor = centroid(next.near.map((n) => placed.get(n)!));
       let dir = { x: anchor.x - overall.x, y: anchor.y - overall.y };
@@ -123,6 +135,7 @@ export function refine(
   const links = Object.values(d.links)
     .sort((p, q) => compareIds(p.id, q.id))
     .map((l) => ({ source: l.from, target: l.to }));
+  const linked = new Set(links.flatMap((l) => [l.source, l.target]));
   const sim = forceSimulation(nodes)
     .force(
       "link",
@@ -138,6 +151,16 @@ export function refine(
         const s = sizes.get(n.id)!;
         return Math.hypot(s.cols * GRID, s.rows * GRID) / 2 + GRID;
       }),
+    )
+    // Unlinked variables have nothing holding them: tether them to their seed cell so the
+    // repulsion cannot scatter them across the canvas.
+    .force(
+      "anchorX",
+      forceX<Node>((n) => seed.get(n.id)!.x).strength((n) => (linked.has(n.id) ? 0 : 0.3)),
+    )
+    .force(
+      "anchorY",
+      forceY<Node>((n) => seed.get(n.id)!.y).strength((n) => (linked.has(n.id) ? 0 : 0.3)),
     )
     .stop();
   for (let i = 0; i < FORCE_TICKS; i++) sim.tick();
