@@ -30,8 +30,8 @@ export function numberLoops(
   for (const loop of analysis.loops) {
     current.add(loop.key);
     const entry = getOwn(loops, loop.key) ?? { numbers: {} };
-    if (entry.numbers[loop.type] === undefined) {
-      const counter = loop.type === "R" ? "nextR" : "nextB";
+    const counter = loop.type === "R" ? "nextR" : "nextB";
+    if (entry.numbers[loop.type] === undefined && counters[counter] < CAPS.maxCounter) {
       loops[loop.key] = { ...entry, numbers: { ...entry.numbers, [loop.type]: counters[counter] } };
       counters[counter] += 1;
     }

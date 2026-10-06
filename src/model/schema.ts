@@ -33,11 +33,13 @@ export const loopEntrySchema = z.object({
   name: z.string().min(1).max(CAPS.loopNameLength).optional(),
 });
 
+const counter = z.number().int().positive().max(CAPS.maxCounter);
+
 export const countersSchema = z.object({
-  nextVariable: z.number().int().positive(),
-  nextLink: z.number().int().positive(),
-  nextR: z.number().int().positive(),
-  nextB: z.number().int().positive(),
+  nextVariable: counter,
+  nextLink: counter,
+  nextR: counter,
+  nextB: counter,
 });
 
 const diagramShape = z.object({
