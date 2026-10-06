@@ -20,12 +20,12 @@ describe("walkBadges", () => {
     });
   });
 
-  it("adds a 'back' badge below the start's bottom-right corner with the returning direction", () => {
+  it("adds step 6 below the start's bottom-right corner: the walk coming back", () => {
     const start = rect("v1");
     expect(badges.at(-1)).toEqual({
       id: "v1",
       kind: "return",
-      text: "back ↓",
+      text: "6 ↓",
       at: { x: start.x + start.width, y: start.y + start.height + BADGE_LIFT },
     });
   });

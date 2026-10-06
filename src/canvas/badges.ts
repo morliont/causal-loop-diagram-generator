@@ -14,8 +14,8 @@ export interface WalkBadge {
 
 /**
  * Spec §7: the selected loop's walk drawn on the canvas. Each step gets "n ↑/↓" just
- * above its box's top-right corner; the start also gets "back ↑/↓" just below its
- * bottom-right corner.
+ * above its box's top-right corner; the start also gets the final step "n+1 ↑/↓"
+ * just below its bottom-right corner, where the walk comes back.
  */
 export function walkBadges(
   walk: LoopWalk,
@@ -39,7 +39,8 @@ export function walkBadges(
     badges.push({
       id: walk.returns.id,
       kind: "return",
-      text: `back ${arrow(walk.returns.up)}`,
+      // The walk continues its numbering: step n+1 lands back on the start.
+      text: `${walk.steps.length + 1} ${arrow(walk.returns.up)}`,
       at: { x: r.x + r.width, y: r.y + r.height + BADGE_LIFT },
     });
   return badges;
