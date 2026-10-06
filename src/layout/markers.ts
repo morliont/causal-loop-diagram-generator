@@ -54,6 +54,8 @@ export function loopMarkers(d: Diagram, loops: readonly LabelledLoop[]): LoopMar
       type: loop.type,
       ...(loop.name ? { name: loop.name } : {}),
       at,
+      // Zero-area loops (two-variable or collinear) report clockwise: that is correct,
+      // because every link bulges to the left of travel, which reads as clockwise.
       clockwise: signedArea(centers) >= 0,
     };
   });
