@@ -15,4 +15,6 @@ export const CAPS = {
   maxLoopSearchSteps: 100_000,
   undoSteps: 100,
   maxBatchCommands: 200,
+  /** Upper bound for id and loop-number counters; ids therefore have at most 10 digits. */
+  maxCounter: 1_000_000_000,
 } as const;
