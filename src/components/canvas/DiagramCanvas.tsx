@@ -156,15 +156,26 @@ export function DiagramCanvas({
       edgeTypes={edgeTypes}
       snapToGrid
       snapGrid={[GRID, GRID]}
-      onNodeDrag={(_, node) => {
-        const position = snapToCell(node.position);
-        setDrag((current) =>
-          current?.id === node.id &&
-          current.position.col === position.col &&
-          current.position.row === position.row
-            ? current
-            : { id: node.id, position },
-        );
+      // The preview follows React Flow's position changes rather than onNodeDrag: an
+      // aborted drag (a second finger on a touchscreen) sends "dragging: false" but
+      // no onNodeDragStop, and must still clear the preview.
+      onNodesChange={(changes) => {
+        for (const change of changes) {
+          if (change.type !== "position") continue;
+          if (!change.dragging) {
+            setDrag(null);
+            continue;
+          }
+          if (!change.position) continue;
+          const position = snapToCell(change.position);
+          setDrag((current) =>
+            current?.id === change.id &&
+            current.position.col === position.col &&
+            current.position.row === position.row
+              ? current
+              : { id: change.id, position },
+          );
+        }
       }}
       onNodeDragStop={(_, node) => {
         setDrag(null);

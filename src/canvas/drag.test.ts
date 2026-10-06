@@ -73,3 +73,14 @@ describe("drag preview geometry", () => {
     expect(after.markers.map((m) => m.at)).not.toEqual(before.markers.map((m) => m.at));
   });
 });
+
+describe("analyseView", () => {
+  it("finds the same loops wherever the variables are", () => {
+    const d = buildSampleDiagram();
+    const moved = withPosition(withPosition(d, "v1", { col: -30, row: 90 }), "v6", {
+      col: 0,
+      row: 0,
+    });
+    expect(analyseView(moved)).toEqual(analyseView(d));
+  });
+});
