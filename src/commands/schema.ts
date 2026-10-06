@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { CAPS } from "@/model/caps";
-import { LOOP_LABEL, TEMP_ID } from "@/model/ids";
-import { polaritySchema, positionSchema } from "@/model/schema";
+import { LOOP_LABEL, TEMP_ID, VARIABLE_REF } from "@/model/ids";
+import { linkIdSchema, polaritySchema, positionSchema } from "@/model/schema";
 
-const ref = z.string().min(1);
+/** A variable id or a temp id. Strict patterns keep keys like "__proto__" out. */
+const variableRef = z.string().regex(VARIABLE_REF);
+const linkRef = linkIdSchema;
 const name = z.string().max(CAPS.nameLength);
 const description = z.string().max(CAPS.descriptionLength);
 const explanation = z.string().max(CAPS.explanationLength);
@@ -18,36 +20,36 @@ export const commandSchema = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("updateVariable"),
-    variable: ref,
+    variable: variableRef,
     name: name.optional(),
     description: description.optional(),
   }),
-  z.object({ op: z.literal("removeVariable"), variable: ref }),
+  z.object({ op: z.literal("removeVariable"), variable: variableRef }),
   z.object({
     op: z.literal("addLink"),
-    from: ref,
-    to: ref,
+    from: variableRef,
+    to: variableRef,
     polarity: polaritySchema,
     delay: z.boolean().optional(),
     explanation: explanation.optional(),
   }),
   z.object({
     op: z.literal("updateLink"),
-    link: ref,
+    link: linkRef,
     polarity: polaritySchema.optional(),
     delay: z.boolean().optional(),
     explanation: explanation.optional(),
   }),
-  z.object({ op: z.literal("removeLink"), link: ref }),
+  z.object({ op: z.literal("removeLink"), link: linkRef }),
   z.object({
     op: z.literal("nameLoop"),
-    loop: z.union([z.string().regex(LOOP_LABEL), z.array(ref).min(2)]),
+    loop: z.union([z.string().regex(LOOP_LABEL), z.array(variableRef).min(2).max(CAPS.variables)]),
     name: z.string().min(1).max(CAPS.loopNameLength),
   }),
   z.object({ op: z.literal("setContext"), text: z.string().max(CAPS.contextLength) }),
   z.object({ op: z.literal("setTitle"), title: z.string().min(1).max(CAPS.titleLength) }),
-  z.object({ op: z.literal("moveVariable"), variable: ref, position: positionSchema }),
-  z.object({ op: z.literal("setLinkBend"), link: ref, bend: z.number().min(-1).max(1) }),
+  z.object({ op: z.literal("moveVariable"), variable: variableRef, position: positionSchema }),
+  z.object({ op: z.literal("setLinkBend"), link: linkRef, bend: z.number().min(-1).max(1) }),
 ]);
 
 export type Command = z.infer<typeof commandSchema>;

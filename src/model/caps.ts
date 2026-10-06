@@ -14,4 +14,5 @@ export const CAPS = {
   maxLoops: 200,
   maxLoopSearchSteps: 100_000,
   undoSteps: 100,
+  maxBatchCommands: 200,
 } as const;

@@ -1,4 +1,5 @@
 import { CAPS } from "@/model/caps";
+import { getOwn } from "@/model/records";
 import type { Diagram } from "@/model/schema";
 import type { Loop, LoopAnalysis } from "./loops";
 
@@ -13,6 +14,9 @@ export interface LabelledLoop extends Loop {
  * Numbers come from the per-type counters and are never reused. Entries of loops
  * that no longer exist are kept (so a re-formed loop regains its numbers and name)
  * until the entry cap is exceeded; then the oldest orphaned entries are removed.
+ * "Oldest" means oldest-created: entries are pruned in insertion order of `d.loops`.
+ * A loop that is not in `analysis` counts as orphaned, including a loop that exists
+ * but lies beyond the analysis cap (e.g. one named by variable list).
  */
 export function numberLoops(
   d: Diagram,
@@ -25,7 +29,7 @@ export function numberLoops(
 
   for (const loop of analysis.loops) {
     current.add(loop.key);
-    const entry = loops[loop.key] ?? { numbers: {} };
+    const entry = getOwn(loops, loop.key) ?? { numbers: {} };
     if (entry.numbers[loop.type] === undefined) {
       const counter = loop.type === "R" ? "nextR" : "nextB";
       loops[loop.key] = { ...entry, numbers: { ...entry.numbers, [loop.type]: counters[counter] } };
@@ -47,7 +51,7 @@ export function numberLoops(
 
 export function labelLoops(d: Diagram, analysis: LoopAnalysis): LabelledLoop[] {
   return analysis.loops.map((loop) => {
-    const entry = d.loops[loop.key];
+    const entry = getOwn(d.loops, loop.key);
     const number = entry?.numbers[loop.type];
     return {
       ...loop,
