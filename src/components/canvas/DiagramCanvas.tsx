@@ -18,10 +18,12 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMemo, useState } from "react";
-import { buildView, type LinkView } from "@/canvas/view";
+import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
+import { analyseView, buildView, type LinkView } from "@/canvas/view";
+import type { Command } from "@/commands/schema";
 import { GRID } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
-import type { Diagram } from "@/model/schema";
+import type { Diagram, Position as Cell } from "@/model/schema";
 import { LoopLegend } from "./LoopLegend";
 
 type VariableNode = Node<{ name: string; lines: string[]; dimmed: boolean }, "variable">;
@@ -81,9 +83,25 @@ function ArcLink({ data, markerEnd }: EdgeProps<ArcEdge>) {
 const nodeTypes = { variable: VariableBox };
 const edgeTypes = { arc: ArcLink };
 
-/** Read-only canvas: variables, arc links with signs and delays, loop markers and legend. */
-export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
-  const view = useMemo(() => buildView(diagram), [diagram]);
+/**
+ * Canvas: variables, arc links with signs and delays, loop markers and legend.
+ * Boxes can be dragged; a finished drag is reported as a moveVariable command.
+ */
+export function DiagramCanvas({
+  diagram,
+  onCommands,
+}: {
+  diagram: Diagram;
+  onCommands: (commands: Command[]) => void;
+}) {
+  // Loops depend on structure only, so a drag re-draws geometry without re-finding loops.
+  const analysis = useMemo(() => analyseView(diagram), [diagram]);
+  const [drag, setDrag] = useState<{ id: string; position: Cell } | null>(null);
+  const shown = useMemo(
+    () => (drag ? withPosition(diagram, drag.id, drag.position) : diagram),
+    [diagram, drag],
+  );
+  const view = useMemo(() => buildView(shown, analysis), [shown, analysis]);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedKey = view.loops.some((l) => l.key === pinned) ? pinned : null;
@@ -99,7 +117,6 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
       position: { x: v.rect.x, y: v.rect.y },
       width: v.rect.width,
       height: v.rect.height,
-      draggable: false,
       selectable: false,
       data: {
         name: v.name,
@@ -137,7 +154,23 @@ export function DiagramCanvas({ diagram }: { diagram: Diagram }) {
       edges={edges}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
-      nodesDraggable={false}
+      snapToGrid
+      snapGrid={[GRID, GRID]}
+      onNodeDrag={(_, node) => {
+        const position = snapToCell(node.position);
+        setDrag((current) =>
+          current?.id === node.id &&
+          current.position.col === position.col &&
+          current.position.row === position.row
+            ? current
+            : { id: node.id, position },
+        );
+      }}
+      onNodeDragStop={(_, node) => {
+        setDrag(null);
+        const command = moveCommand(diagram, node.id, node.position);
+        if (command) onCommands([command]);
+      }}
       nodesConnectable={false}
       nodesFocusable={false}
       edgesFocusable={false}
