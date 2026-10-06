@@ -73,10 +73,25 @@ export function explanationEdit(d: Diagram, id: string, raw: string): Edit {
   }));
 }
 
+export interface WalkStep {
+  id: string;
+  name: string;
+  up: boolean;
+  /** The link leading into this step is delayed. */
+  delayed: boolean;
+  /** The link leading into this step; absent for the start. */
+  via?: string;
+}
+
 export interface LoopWalk {
-  /** Each variable with its direction, ending back at the first one. */
-  steps: { name: string; up: boolean }[];
-  summary: string;
+  /** Each variable once, in loop order, starting with a rise in the first. */
+  steps: WalkStep[];
+  /** The first variable again, after going round once. */
+  returns: WalkStep;
+  /** Plain-language result, e.g. "If Customers rises, it eventually falls again." */
+  verdict: string;
+  /** The loop type in words, plus a sentence about delays if there are any. */
+  detail: string;
 }
 
 /**
@@ -84,25 +99,35 @@ export interface LoopWalk {
  * flipping direction at every − link. Generated, never typed, so always correct.
  */
 export function loopWalk(d: Diagram, loop: LabelledLoop): LoopWalk {
-  const name = (id: string) => getOwn(d.variables, id)?.name ?? id;
-  const steps = [{ name: name(loop.variables[0]!), up: true }];
+  const step = (index: number, up: boolean, via?: string): WalkStep => {
+    const id = loop.variables[index % loop.variables.length]!;
+    const delayed = via !== undefined && !!getOwn(d.links, via)?.delay;
+    return { id, name: getOwn(d.variables, id)?.name ?? id, up, delayed, ...(via ? { via } : {}) };
+  };
+  const steps = [step(0, true)];
   let up = true;
   let delays = 0;
   loop.links.forEach((linkId, i) => {
     const link = getOwn(d.links, linkId);
     if (link?.polarity === "-") up = !up;
     if (link?.delay) delays += 1;
-    steps.push({ name: name(loop.variables[(i + 1) % loop.variables.length]!), up });
+    if (i + 1 < loop.variables.length) steps.push(step(i + 1, up, linkId));
   });
-  const start = steps[0]!.name;
-  const parts = [
-    loop.type === "R"
-      ? `A rise in ${start} comes back as a further rise: this loop reinforces itself.`
-      : `A rise in ${start} comes back as a fall: this loop pushes back against the change.`,
-  ];
-  if (delays === 1) parts.push("One link is delayed, so it takes a while to come round.");
-  if (delays > 1) parts.push(`${delays} links are delayed, so it takes a while to come round.`);
-  return { steps, summary: parts.join(" ") };
+  const returns = step(0, up, loop.links.at(-1));
+  const start = returns.name;
+  const parts = [loop.type === "R" ? "This loop reinforces itself." : "This loop balances itself."];
+  if (delays === 1) parts.push("One link is delayed, so the effect takes a while to come round.");
+  if (delays > 1)
+    parts.push(`${delays} links are delayed, so the effect takes a while to come round.`);
+  return {
+    steps,
+    returns,
+    verdict:
+      loop.type === "R"
+        ? `If ${start} rises, it rises even further.`
+        : `If ${start} rises, it eventually falls again.`,
+    detail: parts.join(" "),
+  };
 }
 
 /** Loop edits address the loop by its variables, which stay valid when labels change. */
