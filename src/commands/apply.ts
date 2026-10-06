@@ -1,9 +1,10 @@
-import { canonicalKey } from "@/analysis/canonical";
 import { findLoops, type LoopAnalysis } from "@/analysis/loops";
 import { labelLoops, numberLoops } from "@/analysis/numbering";
 import { CAPS } from "@/model/caps";
 import { TEMP_ID } from "@/model/ids";
 import { nameKey, normalizeName } from "@/model/names";
+import { canonicalKey } from "@/model/loopKey";
+import { getOwn } from "@/model/records";
 import { formatIssues } from "@/model/result";
 import type { Diagram } from "@/model/schema";
 import { stableEqual } from "@/model/stable";
@@ -37,6 +38,18 @@ const AI_FORBIDDEN: ReadonlySet<Command["op"]> = new Set<Command["op"]>([
 
 type Resolved = { id: string } | { error: string };
 
+/** Normalises a name and checks it against its cap (NFC can make a string longer). */
+function normalizeWithin(
+  value: string,
+  what: string,
+  max: number,
+): { value: string } | { error: string } {
+  const normalized = normalizeName(value);
+  if (!normalized) return { error: `${what} is empty` };
+  if (normalized.length > max) return { error: `${what} is too long (max ${max})` };
+  return { value: normalized };
+}
+
 /**
  * Validates and applies a batch of edit commands in order, each against the state
  * left by the previous ones. AI batches apply their valid subset; user batches are
@@ -46,11 +59,25 @@ type Resolved = { id: string } | { error: string };
  */
 export function applyBatch(
   original: Diagram,
-  commands: readonly unknown[],
+  commands: unknown,
   options: ApplyOptions,
 ): ApplyResult {
   const originalAnalysis = findLoops(original);
   const beforeLoops = labelLoops(original, originalAnalysis);
+  const unchanged = (rejected: Rejection[]): ApplyResult => ({
+    diagram: original,
+    summary: summarize(original, original, beforeLoops, beforeLoops),
+    rejected,
+    changed: false,
+    analysis: originalAnalysis,
+  });
+
+  if (!Array.isArray(commands)) {
+    return unchanged([{ index: 0, reason: "commands must be an array" }]);
+  }
+  if (commands.length > CAPS.maxBatchCommands) {
+    return unchanged([{ index: 0, reason: `too many commands (max ${CAPS.maxBatchCommands})` }]);
+  }
   const labelToKey = new Map(beforeLoops.map((l) => [l.label, l.key]));
 
   const draft: Diagram = structuredClone(original);
@@ -68,7 +95,7 @@ export function applyBatch(
       if (!mapped) return { error: `unknown temp id ${ref}` };
       id = mapped;
     }
-    return draft.variables[id] ? { id } : { error: `unknown variable ${id}` };
+    return Object.hasOwn(draft.variables, id) ? { id } : { error: `unknown variable ${id}` };
   };
 
   const variableNamed = (name: string, exceptId?: string): string | undefined =>
@@ -89,8 +116,9 @@ export function applyBatch(
         if (Object.keys(draft.variables).length >= CAPS.variables) {
           return `variable limit (${CAPS.variables}) reached`;
         }
-        const name = normalizeName(cmd.name);
-        if (!name) return "name is empty";
+        const normalized = normalizeWithin(cmd.name, "name", CAPS.nameLength);
+        if ("error" in normalized) return normalized.error;
+        const name = normalized.value;
         const existing = variableNamed(name);
         if (existing) return `name exists as ${existing}`;
         const id = `v${draft.counters.nextVariable}`;
@@ -107,13 +135,13 @@ export function applyBatch(
       case "updateVariable": {
         const resolved = resolveVariable(cmd.variable);
         if ("error" in resolved) return resolved.error;
-        const variable = draft.variables[resolved.id]!;
+        const variable = getOwn(draft.variables, resolved.id)!;
         if (cmd.name !== undefined) {
-          const name = normalizeName(cmd.name);
-          if (!name) return "name is empty";
-          const existing = variableNamed(name, variable.id);
+          const normalized = normalizeWithin(cmd.name, "name", CAPS.nameLength);
+          if ("error" in normalized) return normalized.error;
+          const existing = variableNamed(normalized.value, variable.id);
           if (existing) return `name exists as ${existing}`;
-          variable.name = name;
+          variable.name = normalized.value;
         }
         if (cmd.description !== undefined) {
           if (cmd.description === "") delete variable.description;
@@ -156,7 +184,7 @@ export function applyBatch(
         return null;
       }
       case "updateLink": {
-        const link = draft.links[cmd.link];
+        const link = getOwn(draft.links, cmd.link);
         if (!link) return `unknown link ${cmd.link}`;
         if (cmd.polarity !== undefined) link.polarity = cmd.polarity;
         if (cmd.delay !== undefined) link.delay = cmd.delay;
@@ -167,17 +195,18 @@ export function applyBatch(
         return null;
       }
       case "removeLink": {
-        if (!draft.links[cmd.link]) return `unknown link ${cmd.link}`;
+        if (!Object.hasOwn(draft.links, cmd.link)) return `unknown link ${cmd.link}`;
         delete draft.links[cmd.link];
         return null;
       }
       case "nameLoop": {
-        const name = normalizeName(cmd.name);
-        if (!name) return "loop name is empty";
+        const normalized = normalizeWithin(cmd.name, "loop name", CAPS.loopNameLength);
+        if ("error" in normalized) return normalized.error;
+        const name = normalized.value;
         if (typeof cmd.loop === "string") {
           const key = labelToKey.get(cmd.loop);
           if (!key) return `unknown loop ${cmd.loop}`;
-          draft.loops[key] = { ...(draft.loops[key] ?? { numbers: {} }), name };
+          draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name };
           return null;
         }
         deferredLoopNames.push({ index, refs: cmd.loop, name });
@@ -189,20 +218,20 @@ export function applyBatch(
       }
       case "setTitle": {
         if (options.source === "ai" && draft.titleSetByUser) return "the title was set by the user";
-        const title = normalizeName(cmd.title);
-        if (!title) return "title is empty";
-        draft.title = title;
+        const normalized = normalizeWithin(cmd.title, "title", CAPS.titleLength);
+        if ("error" in normalized) return normalized.error;
+        draft.title = normalized.value;
         if (options.source === "user") draft.titleSetByUser = true;
         return null;
       }
       case "moveVariable": {
         const resolved = resolveVariable(cmd.variable);
         if ("error" in resolved) return resolved.error;
-        draft.variables[resolved.id]!.position = { ...cmd.position };
+        getOwn(draft.variables, resolved.id)!.position = { ...cmd.position };
         return null;
       }
       case "setLinkBend": {
-        const link = draft.links[cmd.link];
+        const link = getOwn(draft.links, cmd.link);
         if (!link) return `unknown link ${cmd.link}`;
         link.bend = cmd.bend;
         return null;
@@ -210,12 +239,20 @@ export function applyBatch(
     }
   };
 
-  commands.forEach((raw, index) => {
+  commands.forEach((raw: unknown, index) => {
     const parsed = commandSchema.safeParse(raw);
     if (!parsed.success) {
       rejected.push({ index, reason: formatIssues(parsed.error) });
-      const tempId = (raw as { op?: unknown; tempId?: unknown } | null)?.tempId;
-      if (typeof tempId === "string" && TEMP_ID.test(tempId) && !temps.has(tempId)) {
+      // A malformed addVariable still poisons its tempId, so dependants are rejected.
+      const loose = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+      const tempId = Object.hasOwn(loose, "tempId") ? loose.tempId : undefined;
+      if (
+        Object.hasOwn(loose, "op") &&
+        loose.op === "addVariable" &&
+        typeof tempId === "string" &&
+        TEMP_ID.test(tempId) &&
+        !temps.has(tempId)
+      ) {
         rejectedTemps.add(tempId);
       }
       return;
@@ -232,15 +269,7 @@ export function applyBatch(
   applyDeferredLoopNames(draft, deferredLoopNames, resolveVariable, rejected);
   rejected.sort((a, b) => a.index - b.index);
 
-  if (options.source === "user" && rejected.length > 0) {
-    return {
-      diagram: original,
-      summary: summarize(original, original, beforeLoops, beforeLoops),
-      rejected,
-      changed: false,
-      analysis: originalAnalysis,
-    };
-  }
+  if (options.source === "user" && rejected.length > 0) return unchanged(rejected);
 
   const analysis = findLoops(draft);
   const numbered = numberLoops(draft, analysis);
@@ -294,6 +323,6 @@ function applyDeferredLoopNames(
       continue;
     }
     const key = canonicalKey(ids);
-    draft.loops[key] = { ...(draft.loops[key] ?? { numbers: {} }), name: item.name };
+    draft.loops[key] = { ...(getOwn(draft.loops, key) ?? { numbers: {} }), name: item.name };
   }
 }

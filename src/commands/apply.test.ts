@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { CAPS } from "@/model/caps";
 import { createEmptyDiagram } from "@/model/diagram";
-import type { Diagram } from "@/model/schema";
+import { diagramSchema, type Diagram } from "@/model/schema";
 import { FIXED_ID, T0, T1 } from "@/test/fixtures";
 import { applyBatch, type Source } from "./apply";
 
@@ -252,5 +253,122 @@ describe("applyBatch — batch semantics", () => {
     ]);
     expect(diagram.loops["v1>v2"]?.name).toBe("Momentum");
     expect(rejected).toEqual([{ index: 1, reason: "unknown loop B7" }]);
+  });
+});
+
+describe("applyBatch — untrusted references", () => {
+  const protoKeys = () => Object.getOwnPropertyNames(Object.prototype).sort();
+  const baseline = protoKeys();
+  afterEach(() => {
+    for (const key of protoKeys()) {
+      if (!baseline.includes(key)) delete (Object.prototype as Record<string, unknown>)[key];
+    }
+  });
+
+  const hostile = ["__proto__", "constructor", "toString", "hasOwnProperty", "vx", "v0", "l0"];
+
+  it.each(hostile)("rejects %s as a variable or link reference without side effects", (ref) => {
+    const start = abc();
+    const commands = [
+      { op: "updateVariable", variable: ref, name: "Hacked" },
+      { op: "removeVariable", variable: ref },
+      { op: "addLink", from: "v1", to: ref, polarity: "+" },
+      { op: "addLink", from: ref, to: "v1", polarity: "+" },
+      { op: "updateLink", link: ref, polarity: "-" },
+      { op: "removeLink", link: ref },
+      { op: "nameLoop", loop: [ref, "v1"], name: "Loop" },
+      { op: "moveVariable", variable: ref, position: { col: 1, row: 1 } },
+      { op: "setLinkBend", link: ref, bend: 0.5 },
+    ];
+    for (const source of ["ai", "user"] as const) {
+      const result = run(start, commands, source);
+      expect(result.rejected.map((r) => r.index)).toEqual(commands.map((_, i) => i));
+      expect(result.changed).toBe(false);
+      expect(diagramSchema.safeParse(result.diagram).success).toBe(true);
+      expect(protoKeys()).toEqual(baseline);
+    }
+  });
+
+  it("rejects names that exceed the cap only after NFC normalisation", () => {
+    const expanding = "क़".repeat(CAPS.nameLength); // each NFC-decomposes to 2 code units
+    expect(expanding.normalize("NFC").length).toBeGreaterThan(CAPS.nameLength);
+    const start = run(abc(), [{ op: "addLink", from: "v2", to: "v1", polarity: "+" }]).diagram;
+    const result = run(start, [
+      { op: "addVariable", tempId: "t1", name: expanding },
+      { op: "updateVariable", variable: "v1", name: expanding },
+      { op: "setTitle", title: expanding.slice(0, CAPS.titleLength) },
+      { op: "nameLoop", loop: "R1", name: expanding.slice(0, CAPS.loopNameLength) },
+      { op: "nameLoop", loop: ["v1", "v2"], name: expanding.slice(0, CAPS.loopNameLength) },
+    ]);
+    expect(result.rejected).toEqual([
+      { index: 0, reason: `name is too long (max ${CAPS.nameLength})` },
+      { index: 1, reason: `name is too long (max ${CAPS.nameLength})` },
+      { index: 2, reason: `title is too long (max ${CAPS.titleLength})` },
+      { index: 3, reason: `loop name is too long (max ${CAPS.loopNameLength})` },
+      { index: 4, reason: `loop name is too long (max ${CAPS.loopNameLength})` },
+    ]);
+    expect(result.changed).toBe(false);
+    expect(diagramSchema.safeParse(result.diagram).success).toBe(true);
+  });
+});
+
+describe("applyBatch — batch shape and limits", () => {
+  it.each([null, undefined, "addVariable", 42, { op: "setContext", text: "x" }])(
+    "rejects a non-array batch (%s) without changes",
+    (commands) => {
+      const start = abc();
+      const result = applyBatch(start, commands, { source: "ai", now: T1 });
+      expect(result.diagram).toBe(start);
+      expect(result.changed).toBe(false);
+      expect(result.rejected).toEqual([{ index: 0, reason: "commands must be an array" }]);
+    },
+  );
+
+  it("rejects a batch over the command cap as a whole", () => {
+    const commands = Array.from({ length: CAPS.maxBatchCommands + 1 }, () => ({
+      op: "setContext",
+      text: "x",
+    }));
+    const result = run(abc(), commands);
+    expect(result.changed).toBe(false);
+    expect(result.rejected).toEqual([
+      { index: 0, reason: `too many commands (max ${CAPS.maxBatchCommands})` },
+    ]);
+    expect(run(abc(), commands.slice(1)).changed).toBe(true);
+  });
+
+  it("enforces the 150-link cap", () => {
+    // 13 variables give 13 * 12 = 156 possible directed links.
+    const variables = Array.from({ length: 13 }, (_, i) => ({
+      op: "addVariable",
+      tempId: `t${i + 1}`,
+      name: `Var ${i + 1}`,
+    }));
+    const links = [];
+    for (let from = 1; from <= 13; from++) {
+      for (let to = 1; to <= 13; to++) {
+        if (from !== to)
+          links.push({ op: "addLink", from: `v${from}`, to: `v${to}`, polarity: "+" });
+      }
+    }
+    const withVariables = run(empty(), variables).diagram;
+    const { diagram, rejected } = run(withVariables, links.slice(0, CAPS.links + 1));
+    expect(Object.keys(diagram.links)).toHaveLength(CAPS.links);
+    expect(rejected).toEqual([{ index: CAPS.links, reason: `link limit (${CAPS.links}) reached` }]);
+    expect(diagramSchema.safeParse(diagram).success).toBe(true);
+  });
+
+  it("poisons the tempId of a malformed addVariable only", () => {
+    const { rejected, diagram } = run(empty(), [
+      { op: "addVariable", tempId: "t1", name: 5 },
+      { op: "removeLink", link: 5, tempId: "t2" },
+      { op: "addVariable", tempId: "t2", name: "B" },
+      { op: "addVariable", tempId: "t3", name: "C" },
+      { op: "addLink", from: "t1", to: "t2", polarity: "+" },
+      { op: "addLink", from: "t2", to: "t3", polarity: "+" },
+    ]);
+    expect(rejected.map((r) => r.index)).toEqual([0, 1, 4]);
+    expect(rejected[2]?.reason).toBe("depends on rejected command (t1)");
+    expect(Object.keys(diagram.links)).toEqual(["l1"]);
   });
 });
