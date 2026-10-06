@@ -31,16 +31,18 @@ import {
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
-import { GRID, type Rect } from "@/layout/grid";
+import { GRID, type Point, type Rect } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
 import { getOwn } from "@/model/records";
 import { isTextField } from "@/store/shortcuts";
 import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
+import { NewVariableField } from "./NewVariableField";
 import { LoopLegend } from "./LoopLegend";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
 import type { WalkStep } from "@/canvas/inspect";
+import { newVariable } from "@/canvas/create";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
@@ -196,6 +198,32 @@ export function DiagramCanvas({
         : view.loops.some((l) => l.key === s.id);
   const selected = selection && exists(selection) ? selection : null;
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
+  // Spec §7: double-click empty canvas to add a variable; double-click a box to rename.
+  const [draft, setDraft] = useState<{ flow: Point; screen: Point } | null>(null);
+  const [focusName, setFocusName] = useState(0);
+  const startDraft = (e: React.MouseEvent) => {
+    const canvas = canvasRef.current;
+    if (!flow.current || !canvas) return;
+    if (!(e.target as Element).classList.contains("react-flow__pane")) return;
+    const box = canvas.getBoundingClientRect();
+    setSelection(null);
+    setDraft({
+      flow: flow.current.screenToFlowPosition({ x: e.clientX, y: e.clientY }),
+      screen: { x: e.clientX - box.x, y: e.clientY - box.y },
+    });
+  };
+  const submitDraft = (raw: string): string | null => {
+    if (!draft) return null;
+    const created = newVariable(diagram, raw, draft.flow);
+    if ("error" in created) return created.error;
+    setDraft(null);
+    if ("commands" in created) {
+      onCommands(created.commands);
+      setSelection({ kind: "variable", id: created.id });
+    }
+    return null;
+  };
+
   // Read by the keyboard handler below, which is set up once.
   const deleteSelectedRef = useRef<() => boolean>(() => false);
   const deleteSelected = () => {
@@ -394,6 +422,7 @@ export function DiagramCanvas({
         className="cld-canvas"
         role="region"
         aria-label="Diagram canvas"
+        onDoubleClick={startDraft}
       >
         <ReactFlow
           nodes={nodes}
@@ -429,6 +458,10 @@ export function DiagramCanvas({
             if (command) onCommands([command]);
           }}
           onNodeClick={(_, node) => select({ kind: "variable", id: node.id })}
+          onNodeDoubleClick={(_, node) => {
+            select({ kind: "variable", id: node.id });
+            setFocusName((n) => n + 1);
+          }}
           onEdgeClick={(event, edge) => {
             const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
             const link = getOwn(diagram.links, edge.id);
@@ -495,6 +528,7 @@ export function DiagramCanvas({
                 onCommands={onCommands}
                 onClose={closeInspector}
                 onWalkFocus={setWalkFocus}
+                focusName={focusName}
               />
             ) : (
               <LoopLegend
@@ -508,6 +542,13 @@ export function DiagramCanvas({
               />
             )}
           </Panel>
+          {draft && (
+            <NewVariableField
+              at={draft.screen}
+              onSubmit={submitDraft}
+              onCancel={() => setDraft(null)}
+            />
+          )}
           {/* Inside React Flow, so the inspector and legend panels stay on top of it. */}
           {card && cardContent && (
             <HoverCard content={cardContent} target={card.rect} container={card.container} />
