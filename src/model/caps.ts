@@ -1,0 +1,17 @@
+export const CAPS = {
+  variables: 60,
+  links: 150,
+  nameLength: 80,
+  loopNameLength: 80,
+  titleLength: 80,
+  descriptionLength: 500,
+  explanationLength: 500,
+  contextLength: 1_000,
+  chatMessageLength: 4_000,
+  requestBodyBytes: 64 * 1024,
+  chatEntries: 500,
+  loopEntries: 500,
+  maxLoops: 200,
+  maxLoopSearchSteps: 100_000,
+  undoSteps: 100,
+} as const;
