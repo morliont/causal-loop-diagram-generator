@@ -176,12 +176,12 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 ### Validation rules
 
 - Commands are validated **in order**, each against the state produced by the commands before it.
-- **tempId:** must match `^t\d+$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
+- **tempId:** must match `^t[1-9]\d*$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
 - **Names:** a name that duplicates an existing name after normalisation is rejected. The error tells the AI which existing variable to use (e.g. "name exists as v4").
 - **Loop labels** in `nameLoop` (e.g. `"R1"`) resolve against the loops as they were **before the batch**. Unknown labels and labels of orphaned loops are rejected.
 - **Variable lists** in `nameLoop` are canonicalised and checked after the rest of the batch: every consecutive pair (and last → first) must be linked. This also works for loops beyond the analysis cap; their entry is created on naming.
 - **Removing a variable** removes its links; loops through it become orphaned (names kept, §4) and are reported as broken.
-- A command **depends on** a rejected command if it references a tempId created by it, or a link created by it. Dependent commands are rejected too.
+- A command **depends on** a rejected command if it references a tempId created by it. Links created in the same batch cannot be referenced by later commands in that batch. Dependent commands are rejected too.
 
 ### Applying a batch
 
