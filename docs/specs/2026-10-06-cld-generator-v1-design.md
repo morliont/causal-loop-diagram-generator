@@ -26,18 +26,18 @@ People who are not fluent in causal loop diagrams (CLDs) can still describe what
 
 ## 2. Decisions summary
 
-| # | Decision | Choice |
-|---|----------|--------|
-| D1 | First project | Plain language → diagram + loop-aware editor |
-| D2 | Audience / access | Owner + invited people, one shared access code, no accounts |
-| D3 | Conversation model | Ongoing chat; every turn builds on the current diagram |
-| D4 | Applying AI changes | Apply immediately, highlight, explain, one-step undo |
-| D5 | Language | English UI; conversation and variable names follow the user's language |
-| D6 | Notation | Variables, +/− links, delays (∥), auto R/B with editable loop names, per-link explanation |
-| D7 | Layout | Positions are the user's; new elements placed around existing; "Tidy up" on demand |
-| D8 | Persistence | Multiple diagrams in browser storage; PNG/SVG/JSON export; JSON import |
-| D9 | AI integration | AI emits validated **edit commands** (not whole diagrams) |
-| D10 | Stack | Next.js 16 (App Router, TypeScript) on Vercel; React Flow; Zustand; Tailwind + shadcn/ui; Vercel AI SDK + Anthropic |
+| #   | Decision            | Choice                                                                                                              |
+| --- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| D1  | First project       | Plain language → diagram + loop-aware editor                                                                        |
+| D2  | Audience / access   | Owner + invited people, one shared access code, no accounts                                                         |
+| D3  | Conversation model  | Ongoing chat; every turn builds on the current diagram                                                              |
+| D4  | Applying AI changes | Apply immediately, highlight, explain, one-step undo                                                                |
+| D5  | Language            | English UI; conversation and variable names follow the user's language                                              |
+| D6  | Notation            | Variables, +/− links, delays (∥), auto R/B with editable loop names, per-link explanation                           |
+| D7  | Layout              | Positions are the user's; new elements placed around existing; "Tidy up" on demand                                  |
+| D8  | Persistence         | Multiple diagrams in browser storage; PNG/SVG/JSON export; JSON import                                              |
+| D9  | AI integration      | AI emits validated **edit commands** (not whole diagrams)                                                           |
+| D10 | Stack               | Next.js 16 (App Router, TypeScript) on Vercel; React Flow; Zustand; Tailwind + shadcn/ui; Vercel AI SDK + Anthropic |
 
 ## 3. Architecture
 
@@ -51,17 +51,17 @@ One Next.js app on Vercel. Almost all logic runs in the browser; the canvas is c
 
 ### Modules
 
-| Module | Responsibility | Depends on |
-|---|---|---|
-| `model` | Types, domain zod schemas (single source of truth), caps, normalisation, schema version + migrations | — |
-| `analysis` | Loop enumeration (deterministic, capped), R/B, canonical loop keys, numbering | `model` |
-| `commands` | Edit-command validation, batch apply, change summary | `model`, `analysis` |
-| `layout` | Grid, placement of new variables, Tidy up, arc geometry, loop-marker placement | `model`, `analysis` |
-| `store` | Diagram index, persistence (IndexedDB), undo/redo, autosave, tab ownership | `commands`, `layout` |
-| `ai` | Wire schema for the tool, prompt building and encoding, history trimming, chat route, budget | `model`, `analysis`, `commands` |
-| `export` | SVG/PNG renderer from model + layout geometry; JSON export/import | `model`, `layout` |
-| `ui` | Canvas, chat panel, loop legend, drawer, toolbar, inspectors | all |
-| `evals` | Eval cases + scoring script against the real model | `ai`, `analysis` |
+| Module     | Responsibility                                                                                       | Depends on                      |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `model`    | Types, domain zod schemas (single source of truth), caps, normalisation, schema version + migrations | —                               |
+| `analysis` | Loop enumeration (deterministic, capped), R/B, canonical loop keys, numbering                        | `model`                         |
+| `commands` | Edit-command validation, batch apply, change summary                                                 | `model`, `analysis`             |
+| `layout`   | Grid, placement of new variables, Tidy up, arc geometry, loop-marker placement                       | `model`, `analysis`             |
+| `store`    | Diagram index, persistence (IndexedDB), undo/redo, autosave, tab ownership                           | `commands`, `layout`            |
+| `ai`       | Wire schema for the tool, prompt building and encoding, history trimming, chat route, budget         | `model`, `analysis`, `commands` |
+| `export`   | SVG/PNG renderer from model + layout geometry; JSON export/import                                    | `model`, `layout`               |
+| `ui`       | Canvas, chat panel, loop legend, drawer, toolbar, inspectors                                         | all                             |
+| `evals`    | Eval cases + scoring script against the real model                                                   | `ai`, `analysis`                |
 
 `model`, `analysis`, `commands`, `layout` and `export` are pure TypeScript with no React or network dependencies, so the server can run `analysis` and `commands` too.
 
@@ -130,15 +130,15 @@ ChatEntry {                       // stored separately per diagram; max 500 entr
 
 ### Caps (enforced by `model`/`commands` for every source)
 
-| Item | Cap |
-|---|---|
-| Variables per diagram | 60 |
-| Links per diagram | 150 |
-| Variable name, loop name, title | 80 characters |
-| Description, explanation | 500 characters |
-| Context | 1,000 characters |
-| Chat message | 4,000 characters |
-| Request body to `/api/chat` | 64 KB |
+| Item                            | Cap              |
+| ------------------------------- | ---------------- |
+| Variables per diagram           | 60               |
+| Links per diagram               | 150              |
+| Variable name, loop name, title | 80 characters    |
+| Description, explanation        | 500 characters   |
+| Context                         | 1,000 characters |
+| Chat message                    | 4,000 characters |
+| Request body to `/api/chat`     | 64 KB            |
 
 `addVariable` and `addLink` beyond a cap are rejected, whether from the AI or the user. Imports exceeding any cap are rejected with a message. The server rejects requests that exceed any cap.
 
@@ -159,29 +159,29 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 
 ## 5. Edit commands
 
-| Command | AI | User |
-|---|---|---|
-| `addVariable { tempId?, name, description? }` | ✓ (tempId required) | ✓ |
-| `updateVariable { variable, name?, description? }` | ✓ | ✓ |
-| `removeVariable { variable }` (also removes its links) | ✓ | ✓ |
-| `addLink { from, to, polarity, delay?, explanation? }` | ✓ | ✓ |
-| `updateLink { link, polarity?, delay?, explanation? }` | ✓ | ✓ |
-| `removeLink { link }` | ✓ | ✓ |
-| `nameLoop { loop: label \| VarId[], name }` | ✓ | ✓ |
-| `setContext { text }` | ✓ | ✓ |
-| `setTitle { title }` | ✓ (only while `titleSetByUser` is false) | ✓ (sets `titleSetByUser`) |
-| `moveVariable { variable, position }` | — | ✓ |
-| `setLinkBend { link, bend }` | — | ✓ |
+| Command                                                | AI                                       | User                      |
+| ------------------------------------------------------ | ---------------------------------------- | ------------------------- |
+| `addVariable { tempId?, name, description? }`          | ✓ (tempId required)                      | ✓                         |
+| `updateVariable { variable, name?, description? }`     | ✓                                        | ✓                         |
+| `removeVariable { variable }` (also removes its links) | ✓                                        | ✓                         |
+| `addLink { from, to, polarity, delay?, explanation? }` | ✓                                        | ✓                         |
+| `updateLink { link, polarity?, delay?, explanation? }` | ✓                                        | ✓                         |
+| `removeLink { link }`                                  | ✓                                        | ✓                         |
+| `nameLoop { loop: label \| VarId[], name }`            | ✓                                        | ✓                         |
+| `setContext { text }`                                  | ✓                                        | ✓                         |
+| `setTitle { title }`                                   | ✓ (only while `titleSetByUser` is false) | ✓ (sets `titleSetByUser`) |
+| `moveVariable { variable, position }`                  | —                                        | ✓                         |
+| `setLinkBend { link, bend }`                           | —                                        | ✓                         |
 
 ### Validation rules
 
 - Commands are validated **in order**, each against the state produced by the commands before it.
-- **tempId:** must match `^t\d+$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
+- **tempId:** must match `^t[1-9]\d*$`, be unique in the batch, and be defined (by its `addVariable`) before any command that references it. Anywhere a `VarId` is accepted, a tempId defined earlier in the batch is accepted too.
 - **Names:** a name that duplicates an existing name after normalisation is rejected. The error tells the AI which existing variable to use (e.g. "name exists as v4").
 - **Loop labels** in `nameLoop` (e.g. `"R1"`) resolve against the loops as they were **before the batch**. Unknown labels and labels of orphaned loops are rejected.
 - **Variable lists** in `nameLoop` are canonicalised and checked after the rest of the batch: every consecutive pair (and last → first) must be linked. This also works for loops beyond the analysis cap; their entry is created on naming.
 - **Removing a variable** removes its links; loops through it become orphaned (names kept, §4) and are reported as broken.
-- A command **depends on** a rejected command if it references a tempId created by it, or a link created by it. Dependent commands are rejected too.
+- A command **depends on** a rejected command if it references a tempId created by it. Links created in the same batch cannot be referenced by later commands in that batch. Dependent commands are rejected too.
 
 ### Applying a batch
 
@@ -250,6 +250,7 @@ MESSAGE: <user message>
 ### Stream to the browser
 
 AI SDK UI message stream:
+
 - **Text parts:** Claude's explanation, streamed live. Text from call 2, if any, is appended.
 - **One `data-batch` part** `{ commands, rejected }`, sent only after final validation.
 - **One `data-error` part** on failure.
@@ -260,11 +261,11 @@ The browser applies changes **only** when it receives `data-batch`. Stream ends 
 
 Stored as a `ChatEntry` with role `app` under each AI reply that changed something. Built from the change summary. Templates:
 
-- New loop: *"New loop: B2 'Capacity strain' (balancing)"*
-- Retyped loop: *"R2 → B3 'Word of mouth' (now balancing)"*
-- Broken loop: *"Loop R1 'Overload spiral' broken"*
-- Counts: *"2 variables and 3 links added · 1 link changed"*
-- Rejected: *"2 changes could not be applied: <short reasons>"*
+- New loop: _"New loop: B2 'Capacity strain' (balancing)"_
+- Retyped loop: _"R2 → B3 'Word of mouth' (now balancing)"_
+- Broken loop: _"Loop R1 'Overload spiral' broken"_
+- Counts: _"2 variables and 3 links added · 1 link changed"_
+- Rejected: _"2 changes could not be applied: <short reasons>"_
 
 The change line is authoritative; the AI is instructed not to state loop labels or types.
 
@@ -274,19 +275,19 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ### Limits per turn
 
-| Limit | Value |
-|---|---|
+| Limit                  | Value                    |
+| ---------------------- | ------------------------ |
 | Output tokens per call | 4,000 (tuned with evals) |
-| Model calls per turn | 2 |
-| Request caps | §4 |
+| Model calls per turn   | 2                        |
+| Request caps           | §4                       |
 
 ### Failure behaviour
 
-| Situation | Behaviour |
-|---|---|
+| Situation                                                         | Behaviour                                                             |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Timeout, model overloaded, output limit hit, rate or budget limit | Nothing applied; diagram unlocks; chat shows a short error with Retry |
-| Stream interrupted or Stop pressed | Nothing applied (no `data-batch` received) |
-| Browser disconnects | Server aborts the model call |
+| Stream interrupted or Stop pressed                                | Nothing applied (no `data-batch` received)                            |
+| Browser disconnects                                               | Server aborts the model call                                          |
 
 ## 7. Editor and layout
 
@@ -393,18 +394,18 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## 10. Error handling
 
-| Situation | Behaviour |
-|---|---|
-| AI error / timeout / limit / Stop | Nothing applied; diagram unlocks; error + Retry in chat (not stored) |
-| Invalid AI commands after correction | Valid ones applied; rejected ones listed in the change line |
-| Manual command invalid | Not applied; inline message at the point of action |
-| IndexedDB unavailable or full | Persistent warning: "changes can't be saved — export to keep your work" |
-| Corrupt stored record | Skipped and reported; rest of the list loads |
-| Invalid or oversized import | Message stating what is wrong; nothing created |
-| Loop analysis cap | "Partially analysed" in the legend; only enumerated loops shown |
-| Diagram open in another tab | Read-only with notice (§8) |
-| Canvas crash | Error boundary: reload last saved state or export it |
-| Browser errors | Reported to Sentry (§9), no diagram content |
+| Situation                            | Behaviour                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| AI error / timeout / limit / Stop    | Nothing applied; diagram unlocks; error + Retry in chat (not stored)    |
+| Invalid AI commands after correction | Valid ones applied; rejected ones listed in the change line             |
+| Manual command invalid               | Not applied; inline message at the point of action                      |
+| IndexedDB unavailable or full        | Persistent warning: "changes can't be saved — export to keep your work" |
+| Corrupt stored record                | Skipped and reported; rest of the list loads                            |
+| Invalid or oversized import          | Message stating what is wrong; nothing created                          |
+| Loop analysis cap                    | "Partially analysed" in the legend; only enumerated loops shown         |
+| Diagram open in another tab          | Read-only with notice (§8)                                              |
+| Canvas crash                         | Error boundary: reload last saved state or export it                    |
+| Browser errors                       | Reported to Sentry (§9), no diagram content                             |
 
 ## 11. Testing and evaluation
 
@@ -412,7 +413,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 - **Property-based (fast-check):** loop is B ⇔ odd number of − links; canonical key independent of starting point; apply-then-undo restores the previous diagram; numbers are never reused; placement never violates the overlap rule.
 - **Contract test:** every object accepted by the wire schema is mapped to a domain command and validated by domain rules; the wire schema compiles within strict-mode limits (counted optional and union parameters).
 - **E2E (Playwright, recorded AI responses):** unlock → describe → diagram with loops → manual edit → undo → export/import round trip; Stop during a reply; read-only second tab.
-- **Evals (manual run, real model, not in CI):** 15–20 descriptions (partly from Meadows' *Thinking in Systems*) with expected variables (with accepted synonyms), links, signs, delays and loops. Metrics: valid-batch rate, variable/link/loop recovery, sign and delay accuracy, tokens and cost per case. Compares: Sonnet 5.5 vs Haiku 4.5; single-stage vs two-stage first draft; compact vs JSON encoding.
+- **Evals (manual run, real model, not in CI):** 15–20 descriptions (partly from Meadows' _Thinking in Systems_) with expected variables (with accepted synonyms), links, signs, delays and loops. Metrics: valid-batch rate, variable/link/loop recovery, sign and delay accuracy, tokens and cost per case. Compares: Sonnet 5.5 vs Haiku 4.5; single-stage vs two-stage first draft; compact vs JSON encoding.
 - **CI (GitHub Actions on every PR):** typecheck, lint, unit, property, contract and E2E tests. Vercel preview per PR.
 - **Accessibility:** WCAG 2.2 AA for all non-canvas UI.
 
@@ -424,16 +425,16 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## 13. Configuration
 
-| Variable | Purpose |
-|---|---|
-| `ANTHROPIC_API_KEY` | Claude API (separate keys for preview and production) |
-| `ACCESS_CODE` | Shared access code |
-| `COOKIE_SECRET` | HMAC key for cookies (≥ 32 random bytes) |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Rate limits and token budget |
-| `DAILY_TOKEN_BUDGET` | Default 1,000,000 |
-| `RATE_CHAT_PER_VISITOR_HOUR`, `RATE_CHAT_PER_IP_HOUR`, `RATE_UNLOCK_PER_IP_MINUTE` | Defaults 30, 100, 5 |
-| `CLAUDE_MODEL` | Model ID chosen by evals |
-| `NEXT_PUBLIC_SENTRY_DSN` | Browser error reporting |
+| Variable                                                                           | Purpose                                               |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                                                | Claude API (separate keys for preview and production) |
+| `ACCESS_CODE`                                                                      | Shared access code                                    |
+| `COOKIE_SECRET`                                                                    | HMAC key for cookies (≥ 32 random bytes)              |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                               | Rate limits and token budget                          |
+| `DAILY_TOKEN_BUDGET`                                                               | Default 1,000,000                                     |
+| `RATE_CHAT_PER_VISITOR_HOUR`, `RATE_CHAT_PER_IP_HOUR`, `RATE_UNLOCK_PER_IP_MINUTE` | Defaults 30, 100, 5                                   |
+| `CLAUDE_MODEL`                                                                     | Model ID chosen by evals                              |
+| `NEXT_PUBLIC_SENTRY_DSN`                                                           | Browser error reporting                               |
 
 ## Appendix A — Tooling
 
@@ -441,18 +442,18 @@ pnpm · Next.js 16 · React · TypeScript (strict) · Tailwind CSS · shadcn/ui 
 
 ## Appendix B — Decisions and sources
 
-| Topic | Decision | Source |
-|---|---|---|
-| Request interception | `proxy.ts` (Next.js 16 rename) for page redirects only; access verified in route handlers | [Next.js 16](https://nextjs.org/blog/next-16); CVE-2025-29927 |
-| Safari storage | 7-day eviction; persist(), export reminders, optional install (separate storage) | [qnotepad, 2026](https://qnotepad.com/blog/indexeddb-storage-limits-safari-firefox-chrome) |
-| Cost risk | Treat as OWASP LLM10 unbounded consumption | [OWASP Top 10 for LLMs 2025](https://owasp.github.io/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf) |
-| AI output format | Strict tool use with a loose wire schema; domain validation is authoritative (strict mode lacks length/count/numeric constraints and limits optional/union parameters) | [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
-| AI SDK | Tool call without `execute`; max 2 calls; UI message stream with data parts; Anthropic prompt caching | [AI SDK tool calling](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling), [Anthropic provider](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) |
-| Function duration | Default 300 s is ample | [Vercel Fluid compute](https://vercel.com/docs/fluid-compute) |
-| Data handling | API data not used for training; 30-day retention | [Claude API data retention](https://www.getvoibe.com/resources/claude-api-data-retention/) |
-| Hosting plan | Hobby is non-commercial only; Pro needed once commercial | [Vercel Hobby plan](https://vercel.com/docs/plans/hobby) |
-| AI quality approach | Evaluate two-stage prompting and encoding; recovery/sign/delay metrics | [LLM CLD generation, 2025](https://www.alphaxiv.org/abs/2503.21798) |
-| Link drawing | Loopy-style arcs (single bend parameter) | [ncase/loopy](https://github.com/ncase/loopy) |
-| Canvas | React Flow custom floating edges | [React Flow floating edges](https://reactflow.dev/examples/edges/floating-edges) |
-| Tidy-up layout | Loop circle + force refinement (d3-force); no ELK | Layout spike 2026-10-06 (§12) |
-| Tab ownership | Web Locks API (auto-released on tab close/crash) | [MDN Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) |
+| Topic                | Decision                                                                                                                                                               | Source                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request interception | `proxy.ts` (Next.js 16 rename) for page redirects only; access verified in route handlers                                                                              | [Next.js 16](https://nextjs.org/blog/next-16); CVE-2025-29927                                                                                                    |
+| Safari storage       | 7-day eviction; persist(), export reminders, optional install (separate storage)                                                                                       | [qnotepad, 2026](https://qnotepad.com/blog/indexeddb-storage-limits-safari-firefox-chrome)                                                                       |
+| Cost risk            | Treat as OWASP LLM10 unbounded consumption                                                                                                                             | [OWASP Top 10 for LLMs 2025](https://owasp.github.io/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf)        |
+| AI output format     | Strict tool use with a loose wire schema; domain validation is authoritative (strict mode lacks length/count/numeric constraints and limits optional/union parameters) | [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)                                                            |
+| AI SDK               | Tool call without `execute`; max 2 calls; UI message stream with data parts; Anthropic prompt caching                                                                  | [AI SDK tool calling](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling), [Anthropic provider](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) |
+| Function duration    | Default 300 s is ample                                                                                                                                                 | [Vercel Fluid compute](https://vercel.com/docs/fluid-compute)                                                                                                    |
+| Data handling        | API data not used for training; 30-day retention                                                                                                                       | [Claude API data retention](https://www.getvoibe.com/resources/claude-api-data-retention/)                                                                       |
+| Hosting plan         | Hobby is non-commercial only; Pro needed once commercial                                                                                                               | [Vercel Hobby plan](https://vercel.com/docs/plans/hobby)                                                                                                         |
+| AI quality approach  | Evaluate two-stage prompting and encoding; recovery/sign/delay metrics                                                                                                 | [LLM CLD generation, 2025](https://www.alphaxiv.org/abs/2503.21798)                                                                                              |
+| Link drawing         | Loopy-style arcs (single bend parameter)                                                                                                                               | [ncase/loopy](https://github.com/ncase/loopy)                                                                                                                    |
+| Canvas               | React Flow custom floating edges                                                                                                                                       | [React Flow floating edges](https://reactflow.dev/examples/edges/floating-edges)                                                                                 |
+| Tidy-up layout       | Loop circle + force refinement (d3-force); no ELK                                                                                                                      | Layout spike 2026-10-06 (§12)                                                                                                                                    |
+| Tab ownership        | Web Locks API (auto-released on tab close/crash)                                                                                                                       | [MDN Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)                                                                              |
