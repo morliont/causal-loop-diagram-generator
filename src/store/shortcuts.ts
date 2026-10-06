@@ -32,3 +32,13 @@ const NOT_TEXT_INPUTS = new Set([
   "range",
   "color",
 ]);
+
+/**
+ * Cmd/Ctrl+Z belongs to the text field while it holds unsaved text (marked with
+ * data-dirty, or any other text field); otherwise it undoes the last diagram edit.
+ */
+export function hasUnsavedText(target: EventTarget | null): boolean {
+  if (!isTextField(target)) return false;
+  const dirty = (target as HTMLElement).dataset.dirty;
+  return (target as HTMLElement).closest(".cld-field") ? dirty !== undefined : true;
+}

@@ -219,7 +219,7 @@ HISTORY: <see below>
 MESSAGE: <user message>
 ```
 
-- Not sent: positions, bends, variable descriptions, link explanations, orphaned loops.
+- Not sent: positions, bends, variable descriptions, link explanations, orphaned loops. Because the model cannot see existing texts, it writes a description or explanation only for elements it adds, and an explanation for every link whose sign it changes. When an AI `updateLink` changes the polarity without a new explanation, the app removes the old explanation: it gave the reason for the old direction.
 - **History:** the last **6 exchanges** (one exchange = a user message and everything that followed it). Assistant text and app change lines are included; tool payloads are removed; each entry is truncated to 500 characters; undone entries are suffixed "(undone by user)". Error messages are not stored and never sent.
 - The encoding above is the starting point. The evals (§11) compare it with JSON; the winner is used.
 
@@ -321,12 +321,12 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 - **Variables:** double-click empty canvas → new variable in inline-edit mode (empty or Escape cancels; duplicate name shows an inline error). Double-click a label to rename.
 - **Links:** hovering a variable shows a connector dot; dragging the dot to another variable creates a link (default +). Dragging the box body moves the variable. Self-links and duplicate links are refused with an inline message.
-- **Selection:** clicking a box or a link's sign selects it (one element at a time); clicking empty canvas or pressing Escape clears the selection.
+- **Selection:** clicking a box, a link or its sign selects it (one element at a time); clicking empty canvas or pressing Escape clears the selection.
 - **Inspector** (on selection): a panel at the canvas's top-right; while it is open it replaces the loop legend, which returns when the selection is cleared.
   - Variable: name and description.
   - Link: "<cause> → <effect>", polarity (+/−), delay toggle, explanation, and the **sign reading** below.
-  - Text fields commit on Enter (name) or when the field loses focus; Escape restores the previous text. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
-  - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects).
+  - Text fields commit on Enter (Shift+Enter adds a line break in the description and explanation) or when the field loses focus; Escape restores the previous text. An invalid edit stays in the field with its message; if the selection changes before it is fixed, it is discarded. Each committed change is one command and one undo step. An invalid name (empty, duplicate, too long) shows an inline error and is not committed.
+  - Clicking the sign of the **selected** link on the canvas also toggles +/− (the first click only selects; a double-click never toggles).
 - **Sign reading:** generated from the link, never typed, so it is always correct: + "Same direction: when <cause> rises, <effect> rises; when it falls, <effect> falls." − "Opposite direction: when <cause> rises, <effect> falls; when it falls, <effect> rises." With a delay: "… — after a delay." It is shown in the inspector and in the link's hover card, above the explanation, so the free text only has to give the reason.
 - **Hover cards:** hovering a box shows its full name and description; hovering a link's sign shows "<cause> → <effect>", the sign reading and the explanation. Read-only, after a short delay, never on touch (the inspector is the reliable path for touch and keyboard).
 - **Explanation hint:** a box with a description and a link with an explanation carry a small dot (box corner, ring around the sign), so readers know there is more to read.

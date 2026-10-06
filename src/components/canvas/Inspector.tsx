@@ -179,10 +179,15 @@ function TextField({
       cancelled.current = false;
       return;
     }
-    setError(draft === value ? null : onCommit(draft));
+    const message = draft === value ? null : onCommit(draft);
+    setError(message);
+    // Accepted: show the stored text (e.g. without padding). A changed value resets it again.
+    if (!message) setDraft(value);
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !(multiline && e.shiftKey) && !e.nativeEvent.isComposing) {
+    // keyCode 229: Safari reports IME composition this way instead of isComposing.
+    const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+    if (e.key === "Enter" && !(multiline && e.shiftKey) && !composing) {
       e.preventDefault();
       save();
     } else if (e.key === "Escape") {
@@ -203,6 +208,8 @@ function TextField({
     onBlur: save,
     onKeyDown,
     "aria-invalid": error ? true : undefined,
+    // Cmd/Ctrl+Z goes to the app's undo unless the field has unsaved text.
+    "data-dirty": draft !== value || undefined,
     "aria-describedby": error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined,
   };
 

@@ -188,6 +188,11 @@ export function applyBatch(
       case "updateLink": {
         const link = getOwn(draft.links, cmd.link);
         if (!link) return `unknown link ${cmd.link}`;
+        // Spec §6: the AI cannot see explanations, so its sign flip drops the old reason
+        // (written for the old direction) unless it supplies a new one.
+        const aiFlip =
+          options.source === "ai" && cmd.polarity !== undefined && cmd.polarity !== link.polarity;
+        if (aiFlip && cmd.explanation === undefined) delete link.explanation;
         if (cmd.polarity !== undefined) link.polarity = cmd.polarity;
         if (cmd.delay !== undefined) link.delay = cmd.delay;
         if (cmd.explanation !== undefined) {

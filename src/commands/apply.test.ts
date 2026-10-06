@@ -165,6 +165,18 @@ describe("applyBatch — links", () => {
     expect(result.diagram.links.l1).toBeUndefined();
     expect(result.rejected).toEqual([{ index: 1, reason: "unknown link l1" }]);
   });
+  it("an AI sign flip without a new explanation removes the old one (spec §6)", () => {
+    const d = run(abc(), [{ op: "updateLink", link: "l1", explanation: "Old reason" }]).diagram;
+    const flip = { op: "updateLink", link: "l1", polarity: "-" };
+    expect(run(d, [flip], "ai").diagram.links.l1?.explanation).toBeUndefined();
+    expect(
+      run(d, [{ ...flip, explanation: "New reason" }], "ai").diagram.links.l1?.explanation,
+    ).toBe("New reason");
+    // Same sign: not a flip. A user flip keeps the text for the user to revise.
+    const same = { op: "updateLink", link: "l1", polarity: "+" };
+    expect(run(d, [same], "ai").diagram.links.l1?.explanation).toBe("Old reason");
+    expect(run(d, [flip], "user").diagram.links.l1?.explanation).toBe("Old reason");
+  });
 });
 
 describe("applyBatch — context, title and user-only commands", () => {

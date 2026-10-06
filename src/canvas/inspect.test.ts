@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyBatch } from "@/commands/apply";
 import { CAPS } from "@/model/caps";
+import { normalizeName } from "@/model/names";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { descriptionEdit, explanationEdit, nameEdit, signReading } from "./inspect";
 
@@ -52,19 +53,24 @@ describe("nameEdit", () => {
     });
   });
 
-  it("agrees with applyBatch: accepted edits apply, refused ones would be rejected", () => {
-    for (const raw of [
+  it("agrees with applyBatch both ways, after the same tidying", () => {
+    const cases = [
       "New name",
+      "  New   name ",
       "customers",
       "   ",
       "wait TIME",
+      " Wait  time ",
       "x".repeat(81),
       "é".repeat(80),
-    ]) {
+      "e\u0301".repeat(80), // decomposed: 160 code units, 80 once normalised
+      "Cafe\u0301",
+    ];
+    for (const raw of cases) {
       const edit = nameEdit(d, "v1", raw);
-      const command = { op: "updateVariable", variable: "v1", name: raw };
-      if ("error" in edit) expect(applies(command), raw).toBe(false);
-      else if (edit.command) expect(applies(edit.command), raw).toBe(true);
+      const accepted = applies({ op: "updateVariable", variable: "v1", name: normalizeName(raw) });
+      expect("error" in edit, raw).toBe(!accepted);
+      if (!("error" in edit) && edit.command) expect(applies(edit.command), raw).toBe(true);
     }
   });
 });
@@ -85,10 +91,10 @@ describe("descriptionEdit and explanationEdit", () => {
 
   it("refuses text over the limit", () => {
     expect(descriptionEdit(d, "v4", "x".repeat(CAPS.descriptionLength + 1))).toEqual({
-      error: `Keep it under ${CAPS.descriptionLength} characters.`,
+      error: `Use at most ${CAPS.descriptionLength} characters.`,
     });
     expect(explanationEdit(d, "l4", "x".repeat(CAPS.explanationLength + 1))).toEqual({
-      error: `Keep it under ${CAPS.explanationLength} characters.`,
+      error: `Use at most ${CAPS.explanationLength} characters.`,
     });
   });
 
