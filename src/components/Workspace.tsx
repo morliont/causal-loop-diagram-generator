@@ -1,30 +1,86 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { applyBatch } from "@/commands/apply";
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Command } from "@/commands/schema";
 import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import { buildSampleDiagram } from "@/sample/supportOverload";
+import { editorReducer } from "@/store/editor";
+import { canRedo, canUndo, startHistory } from "@/store/history";
+import { historyShortcut } from "@/store/shortcuts";
 
-/** Holds the diagram being edited. Nothing is saved yet: a reload brings back the sample. */
+const noSubscribe = () => () => {};
+/** Apple keyboards show ⌘; the server renders Ctrl and the browser corrects it after hydration. */
+const useIsMac = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
+
+/** True while the user is typing, where Cmd/Ctrl+Z must undo text instead. */
+function isTextField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+/** Holds the diagram being edited and its undo history. Nothing is saved yet. */
 export function Workspace() {
-  const [diagram, setDiagram] = useState(buildSampleDiagram);
+  const [history, dispatch] = useReducer(editorReducer, undefined, () =>
+    startHistory(buildSampleDiagram()),
+  );
+  const diagram = history.present;
+  // Undo waits while a box is being dragged: the drop would otherwise land on the
+  // undone diagram and wipe out the redo step that was just created.
+  const [dragging, setDragging] = useState(false);
+  const undoable = canUndo(history) && !dragging;
+  const redoable = canRedo(history) && !dragging;
 
   const onCommands = useCallback((commands: Command[]) => {
-    setDiagram((d) => {
-      const result = applyBatch(d, commands, { source: "user", now: new Date().toISOString() });
-      return result.changed ? result.diagram : d;
-    });
+    dispatch({ type: "apply", commands, now: new Date().toISOString() });
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = historyShortcut(e);
+      if (!action || e.defaultPrevented || isTextField(e.target)) return;
+      e.preventDefault();
+      if (!dragging) dispatch({ type: action });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [dragging]);
+
+  const isMac = useIsMac();
+  const mod = isMac ? "⌘" : "Ctrl+";
   return (
     <main className="flex h-dvh flex-col">
       <header className="cld-header">
         <h1>{diagram.title}</h1>
-        <p>Sample diagram · drag the boxes to rearrange · changes are not saved yet</p>
+        <p>Sample diagram · changes are not saved yet</p>
+        {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
+        <div className="cld-toolbar" role="group" aria-label="History">
+          <button
+            type="button"
+            onClick={() => undoable && dispatch({ type: "undo" })}
+            aria-disabled={!undoable}
+            title={`Undo (${mod}Z)`}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => redoable && dispatch({ type: "redo" })}
+            aria-disabled={!redoable}
+            title={`Redo (${mod}${isMac ? "⇧Z" : "Shift+Z"})`}
+          >
+            Redo
+          </button>
+        </div>
       </header>
       <div className="min-h-0 flex-1">
-        <DiagramCanvas diagram={diagram} onCommands={onCommands} />
+        <DiagramCanvas diagram={diagram} onCommands={onCommands} onDraggingChange={setDragging} />
       </div>
     </main>
   );
