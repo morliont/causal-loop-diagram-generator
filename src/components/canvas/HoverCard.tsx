@@ -14,7 +14,7 @@ export function HoverCard({
   target: Rect;
   container: { width: number; height: number };
 }) {
-  const { x, y, above } = placeCard(target, container);
+  const { x, y, above, maxHeight } = placeCard(target, container);
   return (
     <div
       className="cld-hovercard"
@@ -23,6 +23,7 @@ export function HoverCard({
         left: x,
         top: y,
         width: CARD_WIDTH,
+        maxHeight,
         transform: `translate(-50%, ${above ? "-100%" : "0"})`,
       }}
     >

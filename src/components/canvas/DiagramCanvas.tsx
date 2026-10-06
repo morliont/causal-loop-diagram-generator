@@ -72,8 +72,11 @@ function VariableBox({ id, data }: NodeProps<VariableNode>) {
     >
       <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
       {data.lines.map((line, i) => (
-        <span key={i}>{line}</span>
+        <span key={i} aria-hidden>
+          {line}
+        </span>
       ))}
+      <span className="sr-only">{data.name}</span>
       <Handle
         type="source"
         position={Position.Bottom}
@@ -176,6 +179,9 @@ export function DiagramCanvas({
   /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
   const toggleLoop = (key: string) =>
     setSelection((s) => (s?.kind === "loop" && s.id === key ? null : { kind: "loop", id: key }));
+  // The Escape handler below also dismisses a hover card (WCAG 1.4.13); hideCard is
+  // defined further down, so the handler reaches it through this ref.
+  const hideCardRef = useRef<() => void>(() => {});
   // Closing the inspector hands focus back to the canvas instead of dropping it on <body>.
   const canvasRef = useRef<HTMLDivElement>(null);
   const closeInspector = useCallback(() => {
@@ -184,7 +190,9 @@ export function DiagramCanvas({
   }, []);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !isTextField(e.target)) closeInspector();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      hideCardRef.current();
+      if (!isTextField(e.target)) closeInspector();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -203,15 +211,20 @@ export function DiagramCanvas({
   } | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cardShown = useRef(false);
+  const moving = useRef(false);
   const hideCard = useCallback(() => {
     clearTimeout(openTimer.current);
     cardShown.current = false;
     setCard(null);
   }, []);
+  useEffect(() => {
+    hideCardRef.current = hideCard;
+  }, [hideCard]);
   const hoverHandlers = useMemo<HoverHandlers>(
     () => ({
       enter: (target, e) => {
-        if (e.pointerType !== "mouse") return;
+        // No cards on touch, while a button is held (drag starts) or while the view moves.
+        if (e.pointerType === "touch" || e.buttons !== 0 || moving.current) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const box = canvas.getBoundingClientRect();
@@ -239,6 +252,10 @@ export function DiagramCanvas({
     [],
   );
   useEffect(() => () => clearTimeout(openTimer.current), []);
+  // A hovered element that disappears (deleted, loop broken) sends no pointerleave:
+  // drop its card so an undo cannot bring it back at a stale spot.
+  const cardGone = card !== null && hoverCard(diagram, view.loops, card.target) === null;
+  if (cardGone) setCard(null);
   const cardContent =
     card &&
     !dragging &&
@@ -342,7 +359,12 @@ export function DiagramCanvas({
             } else setSelection({ kind: "link", id: edge.id });
           }}
           onPaneClick={() => setSelection(null)}
-          onMoveStart={hideCard}
+          onMoveStart={() => {
+            moving.current = true;
+            hideCard();
+          }}
+          onMoveEnd={() => (moving.current = false)}
+          onNodeDragStart={hideCard}
           nodesConnectable={false}
           nodesFocusable={false}
           edgesFocusable={false}
@@ -402,10 +424,11 @@ export function DiagramCanvas({
               />
             )}
           </Panel>
+          {/* Inside React Flow, so the inspector and legend panels stay on top of it. */}
+          {card && cardContent && (
+            <HoverCard content={cardContent} target={card.rect} container={card.container} />
+          )}
         </ReactFlow>
-        {card && cardContent && (
-          <HoverCard content={cardContent} target={card.rect} container={card.container} />
-        )}
       </div>
     </HoverContext.Provider>
   );
