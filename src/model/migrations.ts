@@ -11,11 +11,29 @@ type RawDiagram = Record<string, unknown>;
  */
 const migrations: Record<number, (raw: RawDiagram) => RawDiagram> = {};
 
-/** Upgrades and validates untrusted diagram data (storage or import). */
+/**
+ * True if any object inside `value` has an own "__proto__" key (JSON.parse creates
+ * those). zod would silently drop such keys, hiding a malformed file, so we reject it.
+ */
+function hasProtoKey(value: unknown): boolean {
+  const seen = new Set<object>();
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current !== "object" || current === null || seen.has(current)) continue;
+    seen.add(current);
+    if (Object.hasOwn(current, "__proto__")) return true;
+    for (const key of Object.keys(current)) stack.push((current as RawDiagram)[key]);
+  }
+  return false;
+}
+
+/** Upgrades and validates untrusted diagram data (storage or import). Never throws. */
 export function parseDiagram(raw: unknown): Result<Diagram> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return err("not a diagram object");
   }
+  if (hasProtoKey(raw)) return err('the diagram contains a forbidden "__proto__" key');
   let current = raw as RawDiagram;
   const declared = current.schemaVersion;
   if (typeof declared !== "number" || !Number.isInteger(declared) || declared < 1) {
