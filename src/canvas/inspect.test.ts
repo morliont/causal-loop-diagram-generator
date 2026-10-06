@@ -120,27 +120,28 @@ describe("loopWalk", () => {
   const loops = analyseView(d).loops;
   const byName = (name: string) => loops.find((l) => l.name === name)!;
 
-  it("walks a reinforcing loop: a rise comes back as a further rise", () => {
+  it("walks a reinforcing loop: the start rises further", () => {
     const walk = loopWalk(d, byName("Burnout spiral"));
-    expect(walk.steps.map((s) => `${s.name} ${s.up ? "↑" : "↓"}`)).toEqual([
-      "Wait time ↑",
-      "Agent stress ↑",
-      "Agent turnover ↑",
-      "Support capacity ↓",
-      "Wait time ↑",
+    expect(walk.steps.map((s) => `${s.id} ${s.name} ${s.up ? "↑" : "↓"}`)).toEqual([
+      "v3 Wait time ↑",
+      "v6 Agent stress ↑",
+      "v7 Agent turnover ↑",
+      "v8 Support capacity ↓",
     ]);
-    expect(walk.summary).toBe(
-      "A rise in Wait time comes back as a further rise: this loop reinforces itself. One link is delayed, so it takes a while to come round.",
+    expect(walk.returns).toEqual({ id: "v3", name: "Wait time", up: true });
+    expect(walk.verdict).toBe("If Wait time rises, it rises even further.");
+    expect(walk.detail).toBe(
+      "This loop reinforces itself. One link is delayed, so the effect takes a while to come round.",
     );
   });
 
-  it("walks a balancing loop: a rise comes back as a fall", () => {
+  it("walks a balancing loop: the start falls again", () => {
     const walk = loopWalk(d, byName("Customers walk away"));
-    expect(walk.steps.at(0)).toEqual({ name: "Customers", up: true });
-    expect(walk.steps.at(-1)).toEqual({ name: "Customers", up: false });
-    expect(walk.summary).toMatch(
-      /^A rise in Customers comes back as a fall: this loop pushes back against the change\./,
-    );
+    expect(walk.steps).toHaveLength(5);
+    expect(walk.steps.at(0)).toEqual({ id: "v1", name: "Customers", up: true });
+    expect(walk.returns).toEqual({ id: "v1", name: "Customers", up: false });
+    expect(walk.verdict).toBe("If Customers rises, it eventually falls again.");
+    expect(walk.detail).toMatch(/^This loop balances itself\./);
   });
 });
 
