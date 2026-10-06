@@ -165,6 +165,18 @@ describe("applyBatch — links", () => {
     expect(result.diagram.links.l1).toBeUndefined();
     expect(result.rejected).toEqual([{ index: 1, reason: "unknown link l1" }]);
   });
+  it("an AI sign flip without a new explanation removes the old one (spec §6)", () => {
+    const d = run(abc(), [{ op: "updateLink", link: "l1", explanation: "Old reason" }]).diagram;
+    const flip = { op: "updateLink", link: "l1", polarity: "-" };
+    expect(run(d, [flip], "ai").diagram.links.l1?.explanation).toBeUndefined();
+    expect(
+      run(d, [{ ...flip, explanation: "New reason" }], "ai").diagram.links.l1?.explanation,
+    ).toBe("New reason");
+    // Same sign: not a flip. A user flip keeps the text for the user to revise.
+    const same = { op: "updateLink", link: "l1", polarity: "+" };
+    expect(run(d, [same], "ai").diagram.links.l1?.explanation).toBe("Old reason");
+    expect(run(d, [flip], "user").diagram.links.l1?.explanation).toBe("Old reason");
+  });
 });
 
 describe("applyBatch — context, title and user-only commands", () => {
@@ -248,8 +260,8 @@ describe("applyBatch — batch semantics", () => {
   it("names an existing loop by its label and rejects unknown labels", () => {
     const start = run(abc(), [{ op: "addLink", from: "v2", to: "v1", polarity: "+" }]).diagram;
     const { diagram, rejected } = run(start, [
-      { op: "nameLoop", loop: "R1", name: "Momentum" },
-      { op: "nameLoop", loop: "B7", name: "Nope" },
+      { op: "updateLoop", loop: "R1", name: "Momentum" },
+      { op: "updateLoop", loop: "B7", name: "Nope" },
     ]);
     expect(diagram.loops["v1>v2"]?.name).toBe("Momentum");
     expect(rejected).toEqual([{ index: 1, reason: "unknown loop B7" }]);
@@ -276,7 +288,7 @@ describe("applyBatch — untrusted references", () => {
       { op: "addLink", from: ref, to: "v1", polarity: "+" },
       { op: "updateLink", link: ref, polarity: "-" },
       { op: "removeLink", link: ref },
-      { op: "nameLoop", loop: [ref, "v1"], name: "Loop" },
+      { op: "updateLoop", loop: [ref, "v1"], name: "Loop" },
       { op: "moveVariable", variable: ref, position: { col: 1, row: 1 } },
       { op: "setLinkBend", link: ref, bend: 0.5 },
     ];
@@ -297,8 +309,8 @@ describe("applyBatch — untrusted references", () => {
       { op: "addVariable", tempId: "t1", name: expanding },
       { op: "updateVariable", variable: "v1", name: expanding },
       { op: "setTitle", title: expanding.slice(0, CAPS.titleLength) },
-      { op: "nameLoop", loop: "R1", name: expanding.slice(0, CAPS.loopNameLength) },
-      { op: "nameLoop", loop: ["v1", "v2"], name: expanding.slice(0, CAPS.loopNameLength) },
+      { op: "updateLoop", loop: "R1", name: expanding.slice(0, CAPS.loopNameLength) },
+      { op: "updateLoop", loop: ["v1", "v2"], name: expanding.slice(0, CAPS.loopNameLength) },
     ]);
     expect(result.rejected).toEqual([
       { index: 0, reason: `name is too long (max ${CAPS.nameLength})` },

@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { applyBatch } from "@/commands/apply";
+import { CAPS } from "@/model/caps";
+import { normalizeName } from "@/model/names";
+import { buildSampleDiagram } from "@/sample/supportOverload";
+import {
+  descriptionEdit,
+  explanationEdit,
+  loopDescriptionEdit,
+  loopNameEdit,
+  loopWalk,
+  nameEdit,
+  signReading,
+} from "./inspect";
+import { analyseView } from "./view";
+
+const d = buildSampleDiagram();
+const applies = (command: unknown) =>
+  applyBatch(d, [command], { source: "user", now: d.updatedAt }).rejected.length === 0;
+
+describe("signReading", () => {
+  it("says what + and − mean in words, using the variable names", () => {
+    expect(signReading("+", false, "Customers", "Support tickets")).toBe(
+      "Same direction: when Customers rises, Support tickets rises; when it falls, Support tickets falls.",
+    );
+    expect(signReading("-", false, "Customer satisfaction", "Churn")).toBe(
+      "Opposite direction: when Customer satisfaction rises, Churn falls; when it falls, Churn rises.",
+    );
+  });
+
+  it("mentions a delay", () => {
+    expect(signReading("+", true, "A", "B")).toBe(
+      "Same direction: when A rises, B rises; when it falls, B falls — after a delay.",
+    );
+  });
+});
+
+describe("nameEdit", () => {
+  it("builds an updateVariable command with the tidied name", () => {
+    expect(nameEdit(d, "v1", "  Active   customers ")).toEqual({
+      command: { op: "updateVariable", variable: "v1", name: "Active customers" },
+    });
+  });
+
+  it("is a no-op for the same name, also when only spacing differs", () => {
+    expect(nameEdit(d, "v1", "Customers")).toEqual({ command: null });
+    expect(nameEdit(d, "v1", " Customers ")).toEqual({ command: null });
+  });
+
+  it("allows changing only the capitals of its own name", () => {
+    const edit = nameEdit(d, "v1", "customers");
+    expect(edit).toEqual({ command: { op: "updateVariable", variable: "v1", name: "customers" } });
+  });
+
+  it("explains empty, duplicate and too long names in plain words", () => {
+    expect(nameEdit(d, "v1", "   ")).toEqual({ error: "A variable needs a name." });
+    expect(nameEdit(d, "v1", "wait TIME")).toEqual({
+      error: "“Wait time” already exists. Variable names must be unique.",
+    });
+    expect(nameEdit(d, "v1", "x".repeat(CAPS.nameLength + 1))).toEqual({
+      error: `Names can be at most ${CAPS.nameLength} characters.`,
+    });
+  });
+
+  it("agrees with applyBatch both ways, after the same tidying", () => {
+    const cases = [
+      "New name",
+      "  New   name ",
+      "customers",
+      "   ",
+      "wait TIME",
+      " Wait  time ",
+      "x".repeat(81),
+      "é".repeat(80),
+      "e\u0301".repeat(80), // decomposed: 160 code units, 80 once normalised
+      "Cafe\u0301",
+    ];
+    for (const raw of cases) {
+      const edit = nameEdit(d, "v1", raw);
+      const accepted = applies({ op: "updateVariable", variable: "v1", name: normalizeName(raw) });
+      expect("error" in edit, raw).toBe(!accepted);
+      if (!("error" in edit) && edit.command) expect(applies(edit.command), raw).toBe(true);
+    }
+  });
+});
+
+describe("descriptionEdit and explanationEdit", () => {
+  it("trims, clears with an empty text, and skips unchanged text", () => {
+    expect(descriptionEdit(d, "v4", "  How happy customers are  ")).toEqual({
+      command: { op: "updateVariable", variable: "v4", description: "How happy customers are" },
+    });
+    const current = d.variables.v4!.description ?? "";
+    expect(descriptionEdit(d, "v4", current)).toEqual({ command: null });
+    expect(explanationEdit(d, "l4", "")).toEqual(
+      d.links.l4!.explanation
+        ? { command: { op: "updateLink", link: "l4", explanation: "" } }
+        : { command: null },
+    );
+  });
+
+  it("refuses text over the limit", () => {
+    expect(descriptionEdit(d, "v4", "x".repeat(CAPS.descriptionLength + 1))).toEqual({
+      error: `Use at most ${CAPS.descriptionLength} characters.`,
+    });
+    expect(explanationEdit(d, "l4", "x".repeat(CAPS.explanationLength + 1))).toEqual({
+      error: `Use at most ${CAPS.explanationLength} characters.`,
+    });
+  });
+
+  it("produces commands applyBatch accepts", () => {
+    const a = descriptionEdit(d, "v4", "Average score in the monthly survey");
+    const b = explanationEdit(d, "l4", "Disappointed customers switch to a competitor.");
+    if (!("command" in a) || !("command" in b)) throw new Error("expected commands");
+    expect(applies(a.command)).toBe(true);
+    expect(applies(b.command)).toBe(true);
+  });
+});
+
+describe("loopWalk", () => {
+  const loops = analyseView(d).loops;
+  const byName = (name: string) => loops.find((l) => l.name === name)!;
+
+  it("walks a reinforcing loop: a rise comes back as a further rise", () => {
+    const walk = loopWalk(d, byName("Burnout spiral"));
+    expect(walk.steps.map((s) => `${s.name} ${s.up ? "↑" : "↓"}`)).toEqual([
+      "Wait time ↑",
+      "Agent stress ↑",
+      "Agent turnover ↑",
+      "Support capacity ↓",
+      "Wait time ↑",
+    ]);
+    expect(walk.summary).toBe(
+      "A rise in Wait time comes back as a further rise: this loop reinforces itself. One link is delayed, so it takes a while to come round.",
+    );
+  });
+
+  it("walks a balancing loop: a rise comes back as a fall", () => {
+    const walk = loopWalk(d, byName("Customers walk away"));
+    expect(walk.steps.at(0)).toEqual({ name: "Customers", up: true });
+    expect(walk.steps.at(-1)).toEqual({ name: "Customers", up: false });
+    expect(walk.summary).toMatch(
+      /^A rise in Customers comes back as a fall: this loop pushes back against the change\./,
+    );
+  });
+});
+
+describe("loop edits", () => {
+  const loop = analyseView(d).loops.find((l) => l.name === "Hiring relief")!;
+
+  it("renames, clears and skips unchanged names, by the loop's variables", () => {
+    expect(loopNameEdit(loop, " Relief  valve ")).toEqual({
+      command: { op: "updateLoop", loop: loop.variables, name: "Relief valve" },
+    });
+    expect(loopNameEdit(loop, "Hiring relief")).toEqual({ command: null });
+    expect(loopNameEdit(loop, "")).toEqual({
+      command: { op: "updateLoop", loop: loop.variables, name: "" },
+    });
+  });
+
+  it("edits the description and the result applies", () => {
+    const edit = loopDescriptionEdit(loop, "When waits grow we hire, and waits shrink again.");
+    if (!("command" in edit) || !edit.command) throw new Error("expected a command");
+    expect(applies(edit.command)).toBe(true);
+    expect(loopDescriptionEdit(loop, "x".repeat(CAPS.descriptionLength + 1))).toEqual({
+      error: `Use at most ${CAPS.descriptionLength} characters.`,
+    });
+  });
+});

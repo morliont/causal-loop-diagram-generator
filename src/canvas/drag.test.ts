@@ -96,6 +96,6 @@ describe("structureKey", () => {
       structureKey(applyBatch(d, commands, { source: "user", now }).diagram);
     expect(changed([{ op: "updateLink", link: "l1", polarity: "-" }])).not.toBe(key);
     expect(changed([{ op: "removeLink", link: "l1" }])).not.toBe(key);
-    expect(changed([{ op: "nameLoop", loop: "R1", name: "Spiral" }])).not.toBe(key);
+    expect(changed([{ op: "updateLoop", loop: "R1", name: "Spiral" }])).not.toBe(key);
   });
 });
