@@ -1,6 +1,7 @@
 import type { LabelledLoop } from "@/analysis/numbering";
 import { getOwn } from "@/model/records";
 import type { Diagram } from "@/model/schema";
+import { DEFAULT_BEND } from "./arc";
 import { boxRect, boxSize, rectCenter, rectsOverlap, type Point, type Rect } from "./grid";
 
 /** With this many loops or fewer, every loop shows its marker on the canvas (spec §7). */
@@ -37,6 +38,20 @@ function insidePolygon(p: Point, poly: readonly Point[]): boolean {
       inside = !inside;
   }
   return inside;
+}
+
+/**
+ * For a two-variable loop: inside the lens its two arcs enclose, approximated as the
+ * band within DEFAULT_BEND × chord of the line between the two centres, between them.
+ */
+function betweenArcs(p: Point, [a, b]: readonly Point[]): boolean {
+  const dx = b!.x - a!.x;
+  const dy = b!.y - a!.y;
+  const chord = Math.hypot(dx, dy);
+  if (chord === 0) return false;
+  const along = ((p.x - a!.x) * dx + (p.y - a!.y) * dy) / chord;
+  const across = Math.abs((p.x - a!.x) * dy - (p.y - a!.y) * dx) / chord;
+  return along > 0 && along < chord && across <= DEFAULT_BEND * chord;
 }
 
 /** Candidate spots: the centroid, then rings of growing radius, in a fixed order. */
@@ -97,7 +112,7 @@ export function loopMarkers(
     const free = (p: Point) => {
       const r = markerRect(p, label);
       return (
-        (centers.length < 3 || insidePolygon(p, centers)) &&
+        (centers.length < 3 ? betweenArcs(p, centers) : insidePolygon(p, centers)) &&
         !obstacles!.boxes.some((b) => rectsOverlap(r, b, MARKER_MARGIN)) &&
         !placedRects.some((b) => rectsOverlap(r, b, MARKER_MARGIN)) &&
         !obstacles!.points.some(
