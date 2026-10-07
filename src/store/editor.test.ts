@@ -2,13 +2,21 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Command } from "@/commands/schema";
 import { analyseView, structureKey } from "@/canvas/view";
+import { findLoops } from "@/analysis/loops";
 import { boxRect, boxSize, rectsOverlap } from "@/layout/grid";
-import { OVERLAP_MARGIN } from "@/layout/tidy";
+import { OVERLAP_MARGIN, tidyDiagram } from "@/layout/tidy";
 import { createEmptyDiagram } from "@/model/diagram";
 import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { FIXED_ID } from "@/test/fixtures";
-import { appliedChangeSets, editorReducer, startEditor, type EditorAction } from "./editor";
+import {
+  editorReducer,
+  isLocked,
+  startEditor,
+  undoneChangeSets,
+  type EditorAction,
+  type EditorState,
+} from "./editor";
 
 const NOW = "2026-10-07T09:00:00.000Z";
 const apply = (...commands: Command[]): EditorAction => ({ type: "apply", commands, now: NOW });
@@ -150,20 +158,34 @@ describe("AI steps", () => {
     source: "ai",
     changeSetId,
   });
+  /** One AI reply: lock for its change set, apply its batch, unlock. */
+  const reply = (s: EditorState, changeSetId: string, ...commands: Command[]) =>
+    [
+      { type: "lock", changeSetId } as const,
+      ai(changeSetId, ...commands),
+      { type: "unlock" } as const,
+    ].reduce(editorReducer, s);
   const overlapping = (d: Diagram) => {
     const boxes = Object.values(d.variables).map((v) => boxRect(v.position, boxSize(v.name)));
     return boxes.some((a, i) => boxes.slice(i + 1).some((b) => rectsOverlap(a, b, OVERLAP_MARGIN)));
   };
+  const draft: Command[] = [
+    { op: "addVariable", tempId: "t1", name: "Workload" },
+    { op: "addVariable", tempId: "t2", name: "Stress" },
+    { op: "addVariable", tempId: "t3", name: "Productivity" },
+    { op: "addLink", from: "t1", to: "t2", polarity: "+" },
+    { op: "addLink", from: "t2", to: "t3", polarity: "-" },
+    { op: "addLink", from: "t3", to: "t1", polarity: "-" },
+  ];
+  const tidied = (d: Diagram) => tidyDiagram(d, findLoops(d));
 
   it("places the AI's new variables next to their neighbours, in one step", () => {
     const start = startEditor(buildSampleDiagram());
-    const next = editorReducer(
+    const next = reply(
       start,
-      ai(
-        "c1",
-        { op: "addVariable", tempId: "t1", name: "Overtime hours" },
-        { op: "addLink", from: "v6", to: "t1", polarity: "+" },
-      ),
+      "c1",
+      { op: "addVariable", tempId: "t1", name: "Overtime hours" },
+      { op: "addLink", from: "v6", to: "t1", polarity: "+" },
     );
     const d = next.history.present.diagram;
     expect(next.history.past).toHaveLength(1);
@@ -175,66 +197,88 @@ describe("AI steps", () => {
       );
     expect(next.history.present).toMatchObject({ source: "ai", changeSetId: "c1" });
     expect(next.history.present.summary?.variables.added).toEqual(["v10"]);
-    expect(next.note).toBeNull();
   });
 
-  it("lays out a first draft in an empty diagram", () => {
+  it("lays out a first draft in an empty diagram with Tidy up", () => {
     const empty = startEditor(createEmptyDiagram({ id: FIXED_ID, now: NOW }));
-    const draft = editorReducer(
-      empty,
-      ai(
-        "c1",
-        { op: "addVariable", tempId: "t1", name: "Workload" },
-        { op: "addVariable", tempId: "t2", name: "Stress" },
-        { op: "addVariable", tempId: "t3", name: "Productivity" },
-        { op: "addLink", from: "t1", to: "t2", polarity: "+" },
-        { op: "addLink", from: "t2", to: "t3", polarity: "-" },
-        { op: "addLink", from: "t3", to: "t1", polarity: "-" },
-      ),
-    ).history.present.diagram;
-    expect(overlapping(draft)).toBe(false);
-    expect(
-      new Set(Object.values(draft.variables).map((v) => JSON.stringify(v.position))).size,
-    ).toBe(3);
+    const d = reply(empty, "c1", ...draft).history.present.diagram;
+    expect(d).toEqual(tidied(d));
+  });
+
+  it("also tidies a draft that replaces every existing variable", () => {
+    const sample = buildSampleDiagram();
+    const removeAll: Command[] = Object.keys(sample.variables).map((variable) => ({
+      op: "removeVariable",
+      variable,
+    }));
+    const d = reply(startEditor(sample), "c1", ...removeAll, ...draft).history.present.diagram;
+    expect(Object.keys(d.variables)).toHaveLength(3);
+    expect(d).toEqual(tidied(d));
   });
 
   it("applies the valid part of an AI batch", () => {
-    const next = editorReducer(
+    const next = reply(
       startEditor(buildSampleDiagram()),
-      ai(
-        "c1",
-        { op: "setTitle", title: "Support team" },
-        { op: "removeVariable", variable: "v99" },
-      ),
+      "c1",
+      { op: "setTitle", title: "Support team" },
+      { op: "removeVariable", variable: "v99" },
     );
     expect(next.history.present.diagram.title).toBe("Support team");
   });
 
-  it("knows which AI change sets are applied after undo and redo", () => {
-    let s = startEditor(buildSampleDiagram());
-    s = editorReducer(s, ai("c1", { op: "setContext", text: "A support team" }));
+  it("keeps an existing note when the AI changes the diagram", () => {
+    const start = startEditor(buildSampleDiagram(), "Could not read it.");
+    expect(reply(start, "c1", { op: "setTitle", title: "X" }).note).toBe(start.note);
+  });
+
+  it("knows which AI change sets are undone, and which were thrown away for good", () => {
+    let s = reply(startEditor(buildSampleDiagram()), "c1", { op: "setContext", text: "Support" });
     s = editorReducer(
       s,
       apply({ op: "moveVariable", variable: "v1", position: { col: 1, row: 1 } }),
     );
-    expect(appliedChangeSets(s.history)).toEqual(new Set(["c1"]));
+    expect(undoneChangeSets(s.history)).toEqual(new Set());
     s = editorReducer(editorReducer(s, { type: "undo" }), { type: "undo" });
-    expect(appliedChangeSets(s.history)).toEqual(new Set());
+    expect(undoneChangeSets(s.history)).toEqual(new Set(["c1"]));
     s = editorReducer(s, { type: "redo" });
-    expect(appliedChangeSets(s.history)).toEqual(new Set(["c1"]));
+    expect(undoneChangeSets(s.history)).toEqual(new Set());
+    s = editorReducer(editorReducer(s, { type: "undo" }), apply({ op: "setTitle", title: "Mine" }));
+    expect(undoneChangeSets(s.history)).toEqual(new Set());
+    expect(s.discarded).toEqual(["c1"]);
   });
 
-  it("while locked, ignores manual edits, undo and redo but applies the AI's batch", () => {
+  it("does not count an AI change as undone when old steps fall off the history", () => {
+    let s = reply(startEditor(buildSampleDiagram()), "c1", { op: "setContext", text: "Support" });
+    for (let i = 0; i < 120; i++)
+      s = editorReducer(
+        s,
+        apply({ op: "moveVariable", variable: "v1", position: { col: i, row: 0 } }),
+      );
+    expect(undoneChangeSets(s.history)).toEqual(new Set());
+    expect(s.discarded).toEqual([]);
+  });
+
+  it("while locked, ignores manual edits, undo and redo but applies the awaited batch", () => {
     const move = apply({ op: "moveVariable", variable: "v1", position: { col: 1, row: 1 } });
-    let s = editorReducer(startEditor(buildSampleDiagram()), move);
-    s = editorReducer(s, { type: "lock" });
+    let s = editorReducer(editorReducer(startEditor(buildSampleDiagram()), move), { type: "undo" });
+    s = editorReducer(s, { type: "lock", changeSetId: "c1" });
+    expect(isLocked(s)).toBe(true);
     expect(editorReducer(s, move)).toBe(s);
     expect(editorReducer(s, { type: "undo" })).toBe(s);
+    expect(editorReducer(s, { type: "redo" })).toBe(s);
     s = editorReducer(s, ai("c1", { op: "setTitle", title: "Locked edit" }));
     expect(s.history.present.diagram.title).toBe("Locked edit");
     s = editorReducer(s, { type: "unlock" });
     expect(editorReducer(s, { type: "undo" }).history.present.diagram.title).not.toBe(
       "Locked edit",
     );
+  });
+
+  it("drops an AI batch that is not the one awaited (e.g. after Stop)", () => {
+    const start = startEditor(buildSampleDiagram());
+    const title = { op: "setTitle", title: "Late" } as const;
+    expect(editorReducer(start, ai("c1", title))).toBe(start);
+    const locked = editorReducer(start, { type: "lock", changeSetId: "c2" });
+    expect(editorReducer(locked, ai("c1", title))).toBe(locked);
   });
 });

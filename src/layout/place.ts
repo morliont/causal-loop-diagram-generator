@@ -3,36 +3,43 @@ import type { Diagram, Position } from "@/model/schema";
 import { boxRect, boxSize, GRID, rectCenter, rectsOverlap, type Point, type Rect } from "./grid";
 import { OVERLAP_MARGIN } from "./tidy";
 
-/** Rings searched around the anchor, in cells; far enough for any realistic diagram. */
+/** Rings searched around the anchor, in cells; beyond it, the box goes right of everything. */
 const MAX_RING = 80;
-/** Rings past the first free one still considered, so a crossing-free spot can win. */
-const RING_SLACK = 3;
 /** One link crossing weighs as much as this many pixels of extra distance. */
 const CROSSING_COST = 6 * GRID;
 
 /**
- * Spec §7 placement of new variables in an existing diagram: each one, in id order,
- * goes on the nearest rings around the variables it links to (or to the right of the
- * diagram when it links to none). Candidates that break the overlap rule are skipped;
- * the rest are scored on distance plus link crossings, ties broken by row, then
- * column. Existing variables never move. Same input → same output.
+ * Spec §7 placement of new variables in an existing diagram. They are placed one at a
+ * time: next is the one with the most already-placed neighbours (ties by id), so a
+ * chain of new variables grows out from the existing diagram. Each goes on the nearest
+ * rings around its placed neighbours (or right of the diagram when it has none);
+ * candidates that break the overlap rule are skipped, the rest are scored on distance
+ * plus link crossings, ties broken by row, then column. Existing variables never move.
+ * Same input → same output.
  */
 export function placeNew(d: Diagram, ids: readonly string[]): Diagram {
-  const toPlace = new Set(ids.filter((id) => Object.hasOwn(d.variables, id)));
-  if (toPlace.size === 0) return d;
+  const waiting = new Set(ids.filter((id) => Object.hasOwn(d.variables, id)));
+  if (waiting.size === 0) return d;
   const rects = new Map<string, Rect>();
   for (const v of Object.values(d.variables))
-    if (!toPlace.has(v.id)) rects.set(v.id, boxRect(v.position, boxSize(v.name)));
+    if (!waiting.has(v.id)) rects.set(v.id, boxRect(v.position, boxSize(v.name)));
+  const neighboursOf = (id: string) => [
+    ...new Set(
+      Object.values(d.links)
+        .flatMap((l) => (l.from === id ? [l.to] : l.to === id ? [l.from] : []))
+        .filter((n) => n !== id && rects.has(n)),
+    ),
+  ];
 
   const positions: Record<string, Position> = {};
-  for (const id of [...toPlace].sort(compareIds)) {
-    const variable = d.variables[id]!;
-    const size = boxSize(variable.name);
-    const neighbours = Object.values(d.links)
-      .flatMap((l) => (l.from === id ? [l.to] : l.to === id ? [l.from] : []))
-      .filter((n) => n !== id && rects.has(n));
-    const anchor = anchorFor(neighbours, rects);
-    const position = bestSpot(d, rects, anchor, size, neighbours);
+  while (waiting.size > 0) {
+    const [id, neighbours] = [...waiting]
+      .sort(compareIds)
+      .map((w) => [w, neighboursOf(w)] as const)
+      .reduce((best, next) => (next[1].length > best[1].length ? next : best));
+    waiting.delete(id);
+    const size = boxSize(d.variables[id]!.name);
+    const position = bestSpot(d, rects, anchorFor(neighbours, rects), size, neighbours);
     positions[id] = position;
     rects.set(id, boxRect(position, size));
   }
@@ -81,8 +88,10 @@ function bestSpot(
   const targets = neighbours.map((n) => rectCenter(rects.get(n)!));
 
   let best: { position: Position; score: number } | null = null;
-  let lastRing = MAX_RING;
-  for (let ring = 0; ring <= lastRing; ring++) {
+  for (let ring = 0; ring <= MAX_RING; ring++) {
+    // Every cell on this ring is at least (ring - 1) cells from the anchor (the origin
+    // is rounded to the grid), so once that exceeds the best score, nothing beats it.
+    if (best && (ring - 1) * GRID > best.score) break;
     for (const position of ringCells(origin, ring)) {
       const rect = boxRect(position, { cols: size.cols, rows: size.rows, lines: [] });
       if (others.some((r) => rectsOverlap(rect, r, OVERLAP_MARGIN))) continue;
@@ -96,10 +105,12 @@ function bestSpot(
       if (!best || score < best.score || (score === best.score && before(position, best.position)))
         best = { position, score };
     }
-    if (best && lastRing === MAX_RING) lastRing = Math.min(MAX_RING, ring + RING_SLACK);
   }
-  // Unreachable for realistic diagrams; the origin keeps the function total.
-  return best?.position ?? origin;
+  if (best) return best.position;
+  // Nothing free nearby: right of every box is always free.
+  const right = Math.max(...others.map((r) => r.x + r.width));
+  const top = Math.min(...others.map((r) => r.y));
+  return { col: Math.ceil(right / GRID) + 2, row: Math.floor(top / GRID) };
 }
 
 const before = (a: Position, b: Position) => a.row < b.row || (a.row === b.row && a.col < b.col);
