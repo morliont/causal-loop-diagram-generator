@@ -123,6 +123,37 @@ describe("placeNew", () => {
     expect(placed.variables.v4!.position).toEqual({ col: 16, row: 10 });
   });
 
+  it("grows a chain of new variables out from the diagram, whatever their id order", () => {
+    // v10 links only to v11, which links to v3: v11 must be placed first, then v10 by it.
+    const d = withNew(
+      sample,
+      ["Burnout", "Overtime"],
+      [
+        ["v3", "Overtime", "+"],
+        ["Overtime", "Burnout", "+"],
+      ],
+    );
+    const placed = placeNew(d, ["v10", "v11"]);
+    expect(distance(placed, "v11", "v3")).toBeLessThan(10 * GRID);
+    expect(distance(placed, "v10", "v11")).toBeLessThan(10 * GRID);
+    expect(overlapsWith(placed, ["v10", "v11"])).toEqual([]);
+  });
+
+  it("counts a neighbour linked both ways once", () => {
+    const one = withNew(sample, ["X"], [["v3", "X", "+"]]);
+    const both = withNew(
+      sample,
+      ["X"],
+      [
+        ["v3", "X", "+"],
+        ["X", "v3", "-"],
+      ],
+    );
+    expect(placeNew(both, ["v10"]).variables.v10!.position).toEqual(
+      placeNew(one, ["v10"]).variables.v10!.position,
+    );
+  });
+
   it("is deterministic and ignores ids that are not variables", () => {
     const d = withNew(sample, ["X"], [["v2", "X", "+"]]);
     expect(placeNew(d, ["v10"])).toEqual(placeNew(d, ["v10"]));
@@ -141,9 +172,11 @@ describe("placeNew", () => {
         ),
         (added) => {
           const names = added.map((a, i) => `${a.name} ${i}`);
-          const links = added.map(
-            (a, i) => [`v${a.to}`, names[i]!, "+"] as [string, string, Polarity],
-          );
+          // Odd targets link to the previous new variable instead of an existing one.
+          const links = added.map((a, i) => {
+            const target = i > 0 && a.to % 2 === 1 ? names[i - 1]! : `v${a.to}`;
+            return [target, names[i]!, "+"] as [string, string, Polarity];
+          });
           const d = withNew(sample, names, links);
           const ids = names.map((_, i) => `v${10 + i}`);
           expect(overlapsWith(placeNew(d, ids), ids)).toEqual([]);

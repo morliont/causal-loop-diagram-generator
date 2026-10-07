@@ -197,8 +197,9 @@ Enumeration is deterministic: an ordered depth-first search that finds each loop
 - Snapshot-based (immutable diagram copies), max 100 steps, chat excluded.
 - One AI batch, one manual command, or one completed drag = one step.
 - Undoing an AI step marks its chat entries (`changeSetId`) as `undone`; redo clears the mark.
-  - Each undo step stores the diagram, its source (`user`/`ai`), the AI's `changeSetId` and the batch's change summary (for highlights). A chat entry is undone when its `changeSetId` is not among the steps up to the present one, so the mark is derived, never stored twice.
-  - While the editor is locked (AI reply in flight), manual edits, undo and redo are ignored by the editor state itself, not only by disabled buttons.
+  - Each undo step stores the diagram, its source (`user`/`ai`), the AI's `changeSetId` and the batch's change summary (for highlights).
+  - A chat entry shows as undone while its change set is in the redo part of the history. When a new edit clears redo, those change sets are undone for good: the editor lists them (`discarded`) and the chat stores the `undone` mark, because history is not saved and a reload must not revive or lose the mark. Steps that fall off the 100-step limit are still applied, not undone.
+  - Locking names the change set the reply will produce. While locked, manual edits, undo and redo are ignored by the editor state itself (not only by disabled buttons), and only that change set's batch is applied; a reply arriving after Stop is dropped.
 - History is per tab, in memory only, and cleared when switching diagrams or reloading. Accepted for v1.
 
 ## 6. AI conversation
@@ -368,8 +369,8 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 - **First draft** (AI fills an empty diagram): full Tidy up.
 - **New variables in an existing diagram:** candidate positions on rings around the variables they connect to are scored on distance, overlap (per the overlap rule) and link crossings; ties broken by row, then column. Existing elements never move.
-  - Implemented in `layout/place.ts`: the rings are centred on the linked variables' average centre (a variable linking to nothing goes right of the diagram); candidates that break the overlap rule are skipped; one crossing (straight lines between box centres) costs as much as 6 cells of distance; new variables are placed in id order, each one counting as placed for the next.
-  - Only AI batches are placed: the AI cannot position variables, while a manual add carries the position where the user double-clicked. Placement happens inside the same undo step.
+  - Implemented in `layout/place.ts`: new variables are placed one at a time, the one with the most already-placed neighbours first (ties by id), so chains of new variables grow out from the diagram. Rings are centred on the placed neighbours' average centre (none: right of the diagram); candidates that break the overlap rule are skipped; one crossing (straight lines between box centres) costs as much as 6 cells of distance. If nothing within 80 rings is free, the box goes right of everything.
+  - Only AI batches are placed: the AI cannot position variables, while a manual add carries the position where the user double-clicked. Placement happens inside the same undo step. When every variable after the batch is new (a first draft, or one replacing the whole diagram), the batch gets a full Tidy up instead.
 - **Tidy up** ("loop circle + force", chosen by the layout spike, §12):
   1. Place the longest loop's variables evenly on a circle, in loop order.
   2. Place each further loop, longest first, as its own smaller circle attached to the variables it shares with already-placed loops, on the side facing away from the main circle's centre.
@@ -388,7 +389,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
   - Inspector text not yet committed (Enter or leaving the field) is not part of the diagram: closing the page then shows the browser's "Leave site?" prompt.
   - Holding the Web Lock keeps the page out of the back/forward cache; accepted.
 - **Opening:** the most recently changed diagram that can be read; the id breaks ties. A first visit starts from the sample diagram with a new id (until "New diagram" exists, Plan 2b).
-- **Migrations:** every load and import passes through versioned migrations, then loops are numbered (`analysis/load.ts`), so a file without loop numbers never shows unlabelled loops.
+- **Migrations:** every load and import passes through versioned migrations, then loops are numbered (`analysis/load.ts`, used for loading; import must use it too), so a file without loop numbers never shows unlabelled loops.
 - **Tab ownership:** a tab opening a diagram requests a Web Lock (`navigator.locks`) named after the diagram ID. If another tab holds it, the diagram opens **read-only** with a notice and reloads its content whenever the owning tab announces a save (BroadcastChannel). Locks are released automatically when a tab closes or crashes.
   - _Interim (slice 4a):_ a tab without the lock does not save and says so in the header ("Open in another tab · changes here are not saved"); read-only editing and reloading on the owner's saves follow in slice 4b.
 - **Durability:**
