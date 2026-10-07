@@ -1,12 +1,55 @@
 import type { LabelledLoop } from "@/analysis/numbering";
 import { getOwn } from "@/model/records";
 import type { Diagram } from "@/model/schema";
-import { boxRect, boxSize, rectCenter, type Point } from "./grid";
+import { boxRect, boxSize, rectCenter, rectsOverlap, type Point, type Rect } from "./grid";
 
 /** With this many loops or fewer, every loop shows its marker on the canvas (spec §7). */
 export const ALWAYS_SHOW_MARKERS = 8;
 const MARKER_SPACING = 36;
 const MARKER_NUDGE = 28;
+/** Search steps around the centroid, in pixels, and how far out to look. */
+const SEARCH_STEP = 8;
+const SEARCH_RADIUS = 160;
+/** Room a marker keeps from boxes, arcs, signs and other markers, in pixels. */
+const MARKER_MARGIN = 6;
+
+/** What a marker must not cover. */
+export interface MarkerObstacles {
+  boxes: readonly Rect[];
+  /** Points along every arc, and every sign. */
+  points: readonly Point[];
+}
+
+/** The marker's on-screen box ("R1 ⟳" in a 13px pill), centred on `at`. */
+function markerRect(at: Point, label: string): Rect {
+  const width = 26 + 8 * (label.length + 2);
+  const height = 24;
+  return { x: at.x - width / 2, y: at.y - height / 2, width, height };
+}
+
+/** Even-odd test: is `p` inside the polygon through `poly`? */
+function insidePolygon(p: Point, poly: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+
+/** Candidate spots: the centroid, then rings of growing radius, in a fixed order. */
+function* around(c: Point): Generator<Point> {
+  yield c;
+  for (let r = SEARCH_STEP; r <= SEARCH_RADIUS; r += SEARCH_STEP) {
+    const steps = Math.max(8, Math.round((2 * Math.PI * r) / SEARCH_STEP));
+    for (let i = 0; i < steps; i++) {
+      const a = (2 * Math.PI * i) / steps;
+      yield { x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) };
+    }
+  }
+}
 
 export interface LoopMarker {
   key: string;
@@ -29,12 +72,18 @@ function signedArea(points: Point[]): number {
 }
 
 /**
- * One marker per labelled loop at the centroid of its variables' box centres, nudged
- * down when it would sit on top of an earlier marker (loops sharing variables often
- * have nearly the same centroid).
+ * One marker per labelled loop, as close to the centroid of its variables' box centres
+ * as possible: the nearest spot inside the loop (for three or more variables) where the
+ * marker covers no box, arc, sign or earlier marker. Without `obstacles`, or when no
+ * spot is free, the centroid is used, nudged down off earlier markers.
  */
-export function loopMarkers(d: Diagram, loops: readonly LabelledLoop[]): LoopMarker[] {
+export function loopMarkers(
+  d: Diagram,
+  loops: readonly LabelledLoop[],
+  obstacles?: MarkerObstacles,
+): LoopMarker[] {
   const placed: Point[] = [];
+  const placedRects: Rect[] = [];
   return loops.map((loop) => {
     const centers = loop.variables.map((id) => {
       const v = getOwn(d.variables, id)!;
@@ -44,10 +93,37 @@ export function loopMarkers(d: Diagram, loops: readonly LabelledLoop[]): LoopMar
       x: centers.reduce((s, p) => s + p.x, 0) / centers.length,
       y: centers.reduce((s, p) => s + p.y, 0) / centers.length,
     };
-    while (placed.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < MARKER_SPACING)) {
-      at.y += MARKER_NUDGE;
-    }
+    const label = loop.label || "Balancing";
+    const free = (p: Point) => {
+      const r = markerRect(p, label);
+      return (
+        (centers.length < 3 || insidePolygon(p, centers)) &&
+        !obstacles!.boxes.some((b) => rectsOverlap(r, b, MARKER_MARGIN)) &&
+        !placedRects.some((b) => rectsOverlap(r, b, MARKER_MARGIN)) &&
+        !obstacles!.points.some(
+          (q) =>
+            q.x > r.x - MARKER_MARGIN &&
+            q.x < r.x + r.width + MARKER_MARGIN &&
+            q.y > r.y - MARKER_MARGIN &&
+            q.y < r.y + r.height + MARKER_MARGIN,
+        )
+      );
+    };
+    // Searching is for the few markers on show (spec §7); beyond that, centroids do.
+    let spot: Point | undefined;
+    if (obstacles && loops.length <= ALWAYS_SHOW_MARKERS)
+      for (const p of around(at))
+        if (free(p)) {
+          spot = p;
+          break;
+        }
+    if (spot) Object.assign(at, spot);
+    else
+      while (placed.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < MARKER_SPACING)) {
+        at.y += MARKER_NUDGE;
+      }
     placed.push({ ...at });
+    placedRects.push(markerRect(at, label));
     return {
       key: loop.key,
       label: loop.label,
@@ -55,7 +131,7 @@ export function loopMarkers(d: Diagram, loops: readonly LabelledLoop[]): LoopMar
       ...(loop.name ? { name: loop.name } : {}),
       at,
       // Zero-area loops (two-variable or collinear) report clockwise: that is correct,
-      // because every link bulges to the left of travel, which reads as clockwise.
+      // because their links bulge to the left of travel, which reads as clockwise.
       clockwise: signedArea(centers) >= 0,
     };
   });

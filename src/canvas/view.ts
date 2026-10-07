@@ -1,8 +1,9 @@
 import { findLoops } from "@/analysis/loops";
 import { labelLoops, type LabelledLoop } from "@/analysis/numbering";
 import { loopBends } from "@/layout/bends";
+import { clearBends, placeSigns } from "@/layout/clearance";
 import { arcGeometry, type ArcGeometry } from "@/layout/arc";
-import { boxRect, boxSize, type Rect } from "@/layout/grid";
+import { boxRect, boxSize, type Point, type Rect } from "@/layout/grid";
 import { loopMarkers, type LoopMarker } from "@/layout/markers";
 import { compareIds } from "@/model/ids";
 import type { Diagram, Polarity } from "@/model/schema";
@@ -77,15 +78,27 @@ export function buildView(d: Diagram, analysis: ViewAnalysis = analyseView(d)): 
     });
   const rects = new Map(variables.map((v) => [v.id, v.rect]));
   const sorted = Object.values(d.links).sort((a, b) => compareIds(a.id, b.id));
-  const bends = loopBends(sorted, loops, rects);
-  const links = sorted.map((l) => ({
+  const bends = clearBends(sorted, loopBends(sorted, loops, rects), rects);
+  const arcs = sorted.map((l) => ({
+    id: l.id,
+    geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend ?? bends.get(l.id)),
+  }));
+  const signs = placeSigns(arcs, rects.values());
+  const links = sorted.map((l, i) => ({
     id: l.id,
     from: l.from,
     to: l.to,
     polarity: l.polarity,
     delay: l.delay,
-    geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend ?? bends.get(l.id)),
+    geometry: withSign(arcs[i]!.geometry, signs.get(l.id)),
     loopKeys: loops.filter((loop) => loop.links.includes(l.id)).map((loop) => loop.key),
   }));
-  return { variables, links, loops, markers: loopMarkers(d, loops), complete };
+  const obstacles = {
+    boxes: variables.map((v) => v.rect),
+    points: [...arcs.flatMap((a) => a.geometry?.samples ?? []), ...signs.values()],
+  };
+  return { variables, links, loops, markers: loopMarkers(d, loops, obstacles), complete };
 }
+
+const withSign = (g: ArcGeometry | null, signAt: Point | undefined): ArcGeometry | null =>
+  g && signAt ? { ...g, signAt } : g;

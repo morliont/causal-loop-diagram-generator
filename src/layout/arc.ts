@@ -17,6 +17,31 @@ export interface ArcGeometry {
   /** Midpoint of the visible arc and the tangent angle there (radians), for the delay mark. */
   mid: Point;
   midAngle: number;
+  /** Points along the visible arc, for checking what it passes (layout/clearance.ts). */
+  samples: Point[];
+  /** +1 when the arc bulges to the left of travel, −1 to the right. */
+  side: 1 | -1;
+}
+
+/** How far a sign sits from its arc, in pixels. */
+export const SIGN_OFFSET = 12;
+
+/**
+ * Where a sign goes: `fraction` of the way along the arc, `SIGN_OFFSET` to one side
+ * (+1 = the bulge side, the outside of the curve).
+ */
+export function signPosition(
+  g: Pick<ArcGeometry, "samples" | "side">,
+  fraction: number,
+  outside: 1 | -1,
+): Point {
+  const s = g.samples;
+  const i = Math.min(s.length - 2, Math.max(0, Math.round((s.length - 1) * fraction)));
+  const p = s[i]!;
+  const q = s[i + 1]!;
+  const angle = Math.atan2(q.y - p.y, q.x - p.x);
+  const k = SIGN_OFFSET * g.side * outside;
+  return { x: p.x + Math.sin(angle) * k, y: p.y - Math.cos(angle) * k };
 }
 
 const inside = (p: Point, r: Rect, pad: number) =>
@@ -101,14 +126,11 @@ export function arcGeometry(from: Rect, to: Rect, bend: number = DEFAULT_BEND): 
     const q = visible[i + 1]!;
     return { p, angle: Math.atan2(q.y - p.y, q.x - p.x) };
   };
-  const sign = at(0.8);
-  // Outside of the curve = the bulge side (left of travel for a positive bend).
   const side = bend >= 0 ? 1 : -1;
-  const signAt = {
-    x: sign.p.x + Math.sin(sign.angle) * 12 * side,
-    y: sign.p.y - Math.cos(sign.angle) * 12 * side,
-  };
+  const samples = visible.filter((_, i) => i % 4 === 0 || i === visible.length - 1);
+  // Near the arrowhead, on the outside of the curve; clearance.ts may move it.
+  const signAt = signPosition({ samples: visible, side }, 0.8, 1);
   const mid = at(0.5);
 
-  return { path, start, end, signAt, mid: mid.p, midAngle: mid.angle };
+  return { path, start, end, signAt, mid: mid.p, midAngle: mid.angle, samples, side };
 }
