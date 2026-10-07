@@ -15,6 +15,8 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 
 - 2026-10-07, money and models: only the owner uses the app for now. Anthropic API directly (no OpenRouter yet), chat on Sonnet 5.5 at most (Haiku 4.5 if the evals allow), never Opus or Fable. The access code ships with the AI chat, since the site's URL is public. Daily token budget 300,000 plus a monthly limit in the Anthropic console. Revisit OpenRouter when other people should pay for their own use.
 
+- 2026-10-07, AI chat on hold: the API account will be set up under Thijs's own company once it has a bank account (not the Peripass account). Until then, work continues on steps that need no AI.
+
 ## Postponed (decided 2026-10-07; revisit when the reason no longer holds)
 
 | Item                                                                                                     | Why postponed                                                                                                                |
