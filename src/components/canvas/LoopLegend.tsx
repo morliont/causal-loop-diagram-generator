@@ -11,6 +11,8 @@ interface Props {
   pinned: string | null;
   onHover: (key: string | null) => void;
   onTogglePin: (key: string) => void;
+  /** Starts folded, e.g. on a narrow canvas where the open list would cover the diagram. */
+  startCollapsed?: boolean;
 }
 
 /** Collapsible list of all loops; hover highlights a loop, click keeps it highlighted. */
@@ -22,8 +24,9 @@ export function LoopLegend({
   pinned,
   onHover,
   onTogglePin,
+  startCollapsed = false,
 }: Props) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!startCollapsed);
   return (
     <aside className="cld-legend" aria-label="Loops">
       <button

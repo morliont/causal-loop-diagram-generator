@@ -172,7 +172,8 @@ const WIDE_CANVAS = 900;
  * the legend, never zoomed in past 125% so text keeps about the same size everywhere.
  */
 function fitOptions(canvasWidth: number): FitViewOptions {
-  const edge = "40px";
+  // Room for arcs bulging past the boxes and for the signs beside them.
+  const edge = "56px";
   const right = canvasWidth >= WIDE_CANVAS ? `${LEGEND_ROOM + 16}px` : edge;
   return { padding: { top: edge, bottom: edge, left: edge, right }, maxZoom: 1.25 };
 }
@@ -204,6 +205,8 @@ export function DiagramCanvas({
   // Chosen once: the canvas only renders in the browser (the page opens the saved
   // diagram first), and the first view is fitted once.
   const [fitViewOptions] = useState(() => fitOptions(window.innerWidth));
+  // On a narrow canvas the open legend would cover the diagram; it starts folded.
+  const [narrow] = useState(() => window.innerWidth < WIDE_CANVAS);
   // Loops depend on structure only: drags, moves and their undo re-draw geometry
   // without re-finding loops. The key stands in for `diagram` on purpose.
   const structure = structureKey(diagram);
@@ -607,6 +610,7 @@ export function DiagramCanvas({
               />
             ) : (
               <LoopLegend
+                startCollapsed={narrow}
                 loops={view.loops}
                 complete={view.complete}
                 names={names}
