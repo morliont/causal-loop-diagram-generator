@@ -1,0 +1,112 @@
+{
+  "caseId": "03-deer-herd",
+  "model": "haiku",
+  "reply": "I drew how births grow the herd and how overgrazing creates a second cycle. When more deer eat more grass, forage declines and animals weaken, leading to more winter deaths. This models the dynamics the ranger sees as the herd approaches its limits.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Deer herd growth and limits"
+    },
+    {
+      "op": "setContext",
+      "text": "Whether the deer herd will continue growing as grazing pressure increases."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Herd size",
+      "description": "Total number of deer in the reserve"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Births",
+      "description": "Fawns born each spring"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Grazing pressure",
+      "description": "How much forage the herd consumes annually"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Grass available",
+      "description": "Amount of vegetation available for grazing"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Animal condition",
+      "description": "Average health and body weight of the herd"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Starvation deaths",
+      "description": "Annual deaths from malnutrition and winter hardship"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More deer means more breeding females, so more fawns are born each spring."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Births add animals to the population."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A larger herd consumes more forage."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Grazing removes vegetation, reducing the available supply."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "More available grass means better nutrition and condition."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "-",
+      "explanation": "Deer in poor condition are more likely to starve in winter."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Deaths reduce the total population."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Growth cycle",
+      "description": "More deer produce more fawns each spring, which grows the herd."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t3", "t4", "t5", "t6"],
+      "name": "Starvation limit",
+      "description": "More deer graze more, overusing grass and weakening the herd, which increases winter deaths."
+    }
+  ]
+}

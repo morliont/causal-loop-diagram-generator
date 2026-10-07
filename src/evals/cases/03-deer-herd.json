@@ -1,0 +1,106 @@
+{
+  "id": "03-deer-herd",
+  "title": "Deer herd in a fenced reserve",
+  "source": "Meadows-inspired: population with births and deaths",
+  "difficulty": "easy",
+  "description": "I'm a ranger at a fenced nature reserve, and I need to explain to the board what's happening with our deer. Twelve years ago we released about 30 animals. Every spring the does give birth, and since more deer means more does, the number of fawns each year has grown along with the herd. At the same time some deer die every year from old age, disease and accidents, and naturally the more deer we have, the more of them die. For years the births easily outran the deaths and the herd roughly doubled every few years; it's now around 400. Lately the grass and shrubs are visibly overgrazed and we find more thin animals dead in late winter, so I suspect the deaths are catching up. The board wants to know whether the herd will keep growing.",
+  "expected": {
+    "variables": [
+      {
+        "key": "pop",
+        "name": "Deer population",
+        "synonyms": ["deer", "herd size", "number of deer", "population", "herd"],
+        "core": true
+      },
+      {
+        "key": "births",
+        "name": "Births",
+        "synonyms": ["fawns born", "birth rate", "new fawns", "number of births", "reproduction"],
+        "core": true
+      },
+      {
+        "key": "deaths",
+        "name": "Deaths",
+        "synonyms": ["deer deaths", "death rate", "mortality", "number of deaths", "deer dying"],
+        "core": true
+      },
+      {
+        "key": "food",
+        "name": "Food per deer",
+        "synonyms": [
+          "food availability",
+          "grazing per deer",
+          "vegetation",
+          "available food",
+          "forage per animal"
+        ],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "pop",
+        "to": "births",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "births",
+        "to": "pop",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "pop",
+        "to": "deaths",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "deaths",
+        "to": "pop",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "pop",
+        "to": "food",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "food",
+        "to": "deaths",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["pop", "births"],
+        "type": "R",
+        "core": true,
+        "story": "More deer produce more fawns, which makes the herd bigger still."
+      },
+      {
+        "variables": ["pop", "deaths"],
+        "type": "B",
+        "core": true,
+        "story": "More deer means more deaths each year, which pulls the herd size down."
+      },
+      {
+        "variables": ["pop", "food", "deaths"],
+        "type": "B",
+        "core": false,
+        "story": "A bigger herd leaves less food per deer, more deer starve, and the herd shrinks."
+      }
+    ]
+  },
+  "notes": "The core is the textbook pair: births reinforcing, deaths balancing, both driven by the population. The commonest mistake is deaths -> population drawn as plus (because 'more deaths go with more deer') which wrongly makes the death loop reinforcing. The overgrazing hint invites a food-per-deer structure (population -> food per deer -, food per deer -> deaths -), giving a second balancing loop that explains why growth is levelling off; reward it but do not require it. Food per deer could also lower births; that is a reasonable extra."
+}

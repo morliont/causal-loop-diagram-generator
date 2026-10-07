@@ -1,0 +1,164 @@
+{
+  "caseId": "10-oncall-burnout",
+  "model": "sonnet",
+  "reply": "I drew three loops: tired engineers make mistakes that cause more incidents, incidents crowd out the root-cause fixes that would reduce them, and the on-call load drives burnout and resignations, which leave fewer people to share the rota. Together they feed each other, so the load keeps rising.",
+  "commands": [
+    { "op": "setTitle", "title": "On-call burnout" },
+    {
+      "op": "setContext",
+      "text": "Why production incidents and night pages keep rising and the platform team is heading towards more resignations."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Incidents",
+      "description": "How many production incidents we have per month"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "On-call load",
+      "description": "How many pages each engineer gets, including at night"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Fatigue",
+      "description": "How tired the engineers are"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Mistakes",
+      "description": "How many rushed deploys and missed review comments slip through"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Firefighting time",
+      "description": "How much of the team's time goes into handling incidents"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Root-cause fixes",
+      "description": "How many post-incident fixes actually get finished and shipped"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Burnout",
+      "description": "How many engineers are worn out to the point of wanting to leave"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t8",
+      "name": "Resignations",
+      "description": "How many engineers quit per year"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t9",
+      "name": "Engineers on rota",
+      "description": "How many engineers share the on-call rota"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Every incident triggers pages that someone on call has to answer."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Night pages and frequent on-call shifts cut into rest."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Tired people rush deploys and overlook things in review."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Some mistakes reach production and become new incidents."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Each incident has to be investigated and handled before anything else."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "-",
+      "explanation": "Engineers busy firefighting have no time left to finish the fixes."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t1",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "Fixing root causes removes the sources of incidents, but only once the fixes have landed."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t7",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Months of tiredness without relief turn into burnout."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t8",
+      "polarity": "+",
+      "explanation": "Burned-out engineers decide to quit."
+    },
+    {
+      "op": "addLink",
+      "from": "t8",
+      "to": "t9",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "Every resignation removes a person from the rota, and replacing them takes a long time."
+    },
+    {
+      "op": "addLink",
+      "from": "t9",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "With fewer people the same pages are spread over fewer shoulders."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4"],
+      "name": "Tired engineers",
+      "description": "Incidents wear engineers out, and tired engineers cause new incidents."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t5", "t6"],
+      "name": "Fixes that never land",
+      "description": "Incidents eat the time needed to finish the fixes that would prevent them."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t3", "t7", "t8", "t9"],
+      "name": "Burnout spiral",
+      "description": "A heavy on-call load burns people out, they quit, and the remaining engineers carry an even heavier load."
+    }
+  ]
+}

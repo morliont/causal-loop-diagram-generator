@@ -1,0 +1,97 @@
+{
+  "caseId": "02-discount-war",
+  "model": "sonnet",
+  "reply": "I drew the discount race between you and your competitor: each side's deeper discount wins deals from the other, and losing deals makes the other side discount even more. I also added the margin you give up with every deeper discount.",
+  "commands": [
+    { "op": "setTitle", "title": "Discount war" },
+    {
+      "op": "setContext",
+      "text": "Why discounts against our main competitor keep getting deeper and margins keep shrinking."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Our discount",
+      "description": "How far below list price our reps quote to close a deal"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Competitor discount",
+      "description": "How far below list price the competitor quotes to close a deal"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Deals we lose",
+      "description": "How many deals we lose to the competitor per quarter"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Deals competitor loses",
+      "description": "How many deals the competitor loses to us per quarter"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Our margin",
+      "description": "How much profit we keep on each deal we close"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "A cheaper quote makes buyers more likely to choose us."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A cheaper competitor quote pulls buyers away from us."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Reps who lose deals push for deeper discounts to avoid losing the quarter."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "A cheaper quote from us pulls buyers away from the competitor."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "A cheaper competitor quote keeps its buyers from choosing us."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Competitor reps who lose deals push for deeper discounts too."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t5",
+      "polarity": "-",
+      "explanation": "Every extra point of discount comes straight off the price we keep."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4", "t2", "t3"],
+      "name": "Discount race",
+      "description": "Each side's deeper discount takes deals from the other, which makes the other side discount even more."
+    }
+  ]
+}

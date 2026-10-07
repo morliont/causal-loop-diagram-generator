@@ -1,0 +1,162 @@
+{
+  "id": "05-referrals-onboarding",
+  "title": "Referral growth stalls on onboarding capacity",
+  "source": "SaaS: limits to growth (word of mouth vs onboarding capacity)",
+  "difficulty": "medium",
+  "description": "We sell a B2B analytics tool and almost all our new customers come from referrals: happy customers tell other companies about us. That worked brilliantly; we went from 40 to 300 customers in about eighteen months. But every new customer needs a hands-on onboarding session with our onboarding team, which is just three people, and they can only handle so many a week. Right now new customers wait four to five weeks before someone sets them up. Those customers are much less happy than the early ones, who were up and running within days, and they barely recommend us to anyone. Signups have flattened even though we have more customers than ever. Hiring and training onboarding specialists takes months. I want to see what's going on before I pitch a plan to the founders.",
+  "expected": {
+    "variables": [
+      {
+        "key": "customers",
+        "name": "Number of customers",
+        "synonyms": ["customers", "customer base", "active customers", "installed base", "users"],
+        "core": true
+      },
+      {
+        "key": "referrals",
+        "name": "Referrals",
+        "synonyms": [
+          "word of mouth",
+          "recommendations",
+          "referral rate",
+          "customer referrals",
+          "recommending us"
+        ],
+        "core": true
+      },
+      {
+        "key": "signups",
+        "name": "New signups",
+        "synonyms": [
+          "new customers",
+          "signups",
+          "customer acquisition",
+          "sign-up rate",
+          "new accounts"
+        ],
+        "core": true
+      },
+      {
+        "key": "backlog",
+        "name": "Onboarding backlog",
+        "synonyms": [
+          "onboarding queue",
+          "customers waiting for onboarding",
+          "onboarding demand",
+          "queue",
+          "waiting list"
+        ],
+        "core": true
+      },
+      {
+        "key": "wait",
+        "name": "Wait time for onboarding",
+        "synonyms": [
+          "onboarding wait",
+          "time to onboard",
+          "wait time",
+          "time to value",
+          "onboarding delay"
+        ],
+        "core": true
+      },
+      {
+        "key": "satisfaction",
+        "name": "Customer satisfaction",
+        "synonyms": [
+          "satisfaction",
+          "happiness",
+          "new customer satisfaction",
+          "customer experience",
+          "NPS"
+        ],
+        "core": true
+      },
+      {
+        "key": "capacity",
+        "name": "Onboarding capacity",
+        "synonyms": [
+          "onboarding team size",
+          "onboarding team capacity",
+          "onboarding staff",
+          "sessions per week",
+          "onboarding specialists"
+        ],
+        "core": true
+      }
+    ],
+    "links": [
+      {
+        "from": "customers",
+        "to": "referrals",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "referrals",
+        "to": "signups",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "signups",
+        "to": "customers",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "signups",
+        "to": "backlog",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "backlog",
+        "to": "wait",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "capacity",
+        "to": "wait",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "wait",
+        "to": "satisfaction",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "satisfaction",
+        "to": "referrals",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["customers", "referrals", "signups"],
+        "type": "R",
+        "core": true,
+        "story": "More customers make more referrals, which bring more signups and an even bigger customer base."
+      },
+      {
+        "variables": ["signups", "backlog", "wait", "satisfaction", "referrals"],
+        "type": "B",
+        "core": true,
+        "story": "More signups swell the onboarding queue, waits grow, satisfaction drops, and fewer referrals mean fewer signups."
+      }
+    ]
+  },
+  "notes": "Limits to growth: a reinforcing referral engine meets a balancing loop through the fixed onboarding capacity. The balancing loop must run through satisfaction (or an equivalent like 'willingness to recommend') back into referrals; drafts that stop at 'wait time' without closing the loop miss the limit. Watch wait -> satisfaction (minus) and capacity -> wait (minus). Merging backlog and wait into one node is a minor simplification. Capacity is the limiting resource and should appear; hiring as a slow lever on capacity (with a delay) is a good extra. Churn driven by low satisfaction is a reasonable extra."
+}

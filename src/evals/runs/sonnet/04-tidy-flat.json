@@ -1,0 +1,84 @@
+{
+  "caseId": "04-tidy-flat",
+  "model": "sonnet",
+  "reply": "I drew how the mess in your flat pushes you to clean, and how the mess you see every day slowly shifts what feels acceptable. That shifting standard lowers your cleaning, which lets the mess grow, so you drift without ever feeling the change.",
+  "commands": [
+    { "op": "setTitle", "title": "Drifting cleaning standards" },
+    {
+      "op": "setContext",
+      "text": "Why my idea of an acceptable level of mess in my flat has slowly dropped without me noticing."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Messiness",
+      "description": "How messy the flat actually is"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Cleaning effort",
+      "description": "How much cleaning I do per week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Acceptable messiness",
+      "description": "How much mess feels normal to me"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Workload",
+      "description": "How busy my job keeps me"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "When the flat looks messier than I am used to, I do a big cleanup."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Cleaning removes mess."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Whatever I see every day gradually becomes my idea of normal."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "The more mess feels normal, the less I feel the need to clean."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "A busy job leaves less time and energy for cleaning."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t3", "t2"],
+      "name": "Sliding standards",
+      "description": "More mess makes mess feel normal, so I clean less and the mess grows even more."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Cleanup when it looks bad",
+      "description": "When the flat looks messier than usual, I clean it up again."
+    }
+  ]
+}

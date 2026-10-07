@@ -1,0 +1,125 @@
+{
+  "id": "07-coffee-sleep",
+  "title": "Running on coffee instead of sleep",
+  "source": "Meadows-inspired: shifting the burden / addiction",
+  "difficulty": "hard",
+  "description": "I've been tired for most of this year. Work deadlines mean I often stay up late finishing things, so I average maybe six hours of sleep. To get through the day I drink coffee, and it works: one cup and I'm sharp again for a few hours. The trouble is I've gone from two cups a day to five or six, including one around four in the afternoon. When I do get to bed, I lie awake for ages and wake up feeling unrested, which makes me reach for coffee even earlier the next morning. I know the real fix is more sleep. When I feel really wiped out I do force myself into a week of early nights, and that genuinely helps, but it takes several days before I notice a difference, whereas coffee works in twenty minutes.",
+  "expected": {
+    "variables": [
+      {
+        "key": "tired",
+        "name": "Tiredness",
+        "synonyms": ["fatigue", "exhaustion", "feeling tired", "sleepiness", "energy deficit"],
+        "core": true
+      },
+      {
+        "key": "coffee",
+        "name": "Coffee intake",
+        "synonyms": [
+          "coffee",
+          "cups of coffee",
+          "caffeine",
+          "caffeine intake",
+          "coffee consumption"
+        ],
+        "core": true
+      },
+      {
+        "key": "quality",
+        "name": "Sleep quality",
+        "synonyms": [
+          "quality of sleep",
+          "restful sleep",
+          "how well I sleep",
+          "sleep depth",
+          "restedness"
+        ],
+        "core": true
+      },
+      {
+        "key": "hours",
+        "name": "Hours of sleep",
+        "synonyms": ["sleep", "sleep duration", "amount of sleep", "early nights", "time in bed"],
+        "core": true
+      },
+      {
+        "key": "work",
+        "name": "Work deadlines",
+        "synonyms": ["workload", "deadlines", "work pressure", "late nights working", "work hours"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "tired",
+        "to": "coffee",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "coffee",
+        "to": "tired",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "coffee",
+        "to": "quality",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "quality",
+        "to": "tired",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "tired",
+        "to": "hours",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "hours",
+        "to": "tired",
+        "polarity": "-",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "work",
+        "to": "hours",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["tired", "coffee"],
+        "type": "B",
+        "core": true,
+        "story": "Feeling tired, I drink coffee, which quickly makes me feel less tired."
+      },
+      {
+        "variables": ["tired", "hours"],
+        "type": "B",
+        "core": true,
+        "story": "When I'm wiped out I force early nights, and after several days the extra sleep reduces my tiredness."
+      },
+      {
+        "variables": ["tired", "coffee", "quality"],
+        "type": "R",
+        "core": true,
+        "story": "More coffee ruins my sleep quality, which leaves me more tired and drinking even more coffee."
+      }
+    ]
+  },
+  "notes": "Shifting the burden: a fast symptomatic fix (coffee, balancing), a slow fundamental fix (more sleep, balancing with a delay), and a side effect of the quick fix that worsens the problem (coffee -> sleep quality -, sleep quality -> tiredness -, giving a reinforcing loop). Signs people get backwards: coffee -> tiredness is minus; sleep quality -> tiredness is minus. If a draft uses 'Alertness' or 'Energy' instead of tiredness, every sign touching it flips but loop types stay the same. The delay belongs on hours of sleep -> tiredness. Work deadlines are an external pressure on sleep. A tolerance effect (coffee becoming less effective) is a reasonable extra."
+}

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "eval:report": "vitest run --config vitest.evals.config.ts"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",
