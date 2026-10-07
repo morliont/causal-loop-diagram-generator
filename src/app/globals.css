@@ -107,9 +107,48 @@ body {
   cursor: grabbing;
   border-color: var(--foreground);
 }
-.cld-handle {
+/* Link drawing (spec §7): a connector dot on hover; the whole box is the drop target. */
+.react-flow__handle.cld-handle-source {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  background: var(--accent);
   opacity: 0;
-  pointer-events: none;
+  transition: opacity 120ms;
+  cursor: crosshair;
+}
+.react-flow__handle.cld-handle-source::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.react-flow__node:hover .cld-handle-source,
+.cld-handle-source.connectingfrom {
+  opacity: 1;
+}
+.react-flow__handle.cld-handle-target {
+  /* Above the box, which a dimmed state (opacity) lifts into its own layer. */
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  transform: none;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+}
+.react-flow__handle.cld-handle-target.connectingto {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (hover: none) {
+  .react-flow__handle.cld-handle-source {
+    opacity: 1;
+  }
 }
 
 .cld-link .react-flow__edge-path {
@@ -492,4 +531,79 @@ body {
 .cld-walk li:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* Loop notes (spec §7) */
+.cld-note-region {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 32px));
+}
+.cld-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.cld-note[data-tone="error"] {
+  border-color: var(--danger);
+}
+.cld-note button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.cld-note button:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+.cld-note button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cld-note .cld-note-close {
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* New variable name field (spec §7) */
+.cld-new-variable {
+  position: absolute;
+  z-index: 6;
+  width: 220px;
+  transform: translate(-50%, -50%);
+}
+.cld-new-variable input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.cld-new-variable input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cld-new-variable .cld-field-error {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  text-align: center;
 }
