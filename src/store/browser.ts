@@ -5,28 +5,68 @@ import { openLatest, type KeyValueStore } from "./storage";
 const DB_NAME = "cld-generator";
 const STORE_NAME = "records";
 
+/** Opening a database can hang (e.g. blocked by an old tab); give up after this. */
+const OPEN_TIMEOUT_MS = 5000;
+
+function openDatabase(): Promise<IDBDatabase> {
+  const request = indexedDB.open(DB_NAME);
+  request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
+  return Promise.race([
+    promisifyRequest(request),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("IndexedDB did not open")), OPEN_TIMEOUT_MS),
+    ),
+  ]);
+}
+
 /**
  * IndexedDB through idb-keyval (spec §8), in a database of its own. The connection is
  * kept open and every write transaction is committed as soon as its requests are made:
  * measured in Chromium, only such a write survives when it is made as the page closes.
- * (idb-keyval's own store waits a tick for its connection, which is too late.)
+ * (idb-keyval's own store waits a tick for its connection, which is too late.) When the
+ * browser closes the connection (Safari does), the next call reopens it.
  */
 async function browserStore(): Promise<KeyValueStore> {
-  const request = indexedDB.open(DB_NAME);
-  request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
-  const db = await promisifyRequest(request);
-  // Never block a future version of the app from upgrading the database.
-  db.onversionchange = () => db.close();
+  let db: IDBDatabase | null = null;
+  const connect = async () => {
+    const opened = await openDatabase();
+    const drop = () => {
+      if (db === opened) db = null;
+    };
+    opened.onclose = drop;
+    // Never block a future version of the app from upgrading the database.
+    opened.onversionchange = () => {
+      drop();
+      opened.close();
+    };
+    db = opened;
+    return opened;
+  };
+  await connect();
+
+  const inTransaction = <T>(
+    connection: IDBDatabase,
+    mode: IDBTransactionMode,
+    callback: (store: IDBObjectStore) => T | PromiseLike<T>,
+  ) => {
+    const tx = connection.transaction(STORE_NAME, mode);
+    const result = callback(tx.objectStore(STORE_NAME));
+    // Older browsers lack commit(); their writes still commit, just not as early.
+    if (mode === "readwrite") tx.commit?.();
+    return result;
+  };
   // Only for idb-keyval calls that make all their requests at once (get, keys, setMany).
-  const store: UseStore = (mode, callback) => {
-    try {
-      const tx = db.transaction(STORE_NAME, mode);
-      const result = callback(tx.objectStore(STORE_NAME));
-      if (mode === "readwrite") tx.commit();
-      return Promise.resolve(result);
-    } catch (error) {
-      return Promise.reject(error);
+  const store: UseStore = async (mode, callback) => {
+    const current = db;
+    if (current) {
+      try {
+        return await inTransaction(current, mode, callback);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "InvalidStateError")) throw error;
+        if (db === current) db = null;
+      }
     }
+    return inTransaction(await connect(), mode, callback);
   };
   return {
     get: (key) => get(key, store),
@@ -71,21 +111,24 @@ export interface OpenedWorkspace {
 
 export const CANNOT_SAVE = "This browser can't save diagrams, so changes are lost on reload.";
 
-/** Opens the latest saved diagram, or `makeNew` when there is none or storage is unavailable. */
+/**
+ * Opens the latest saved diagram, or a new one when there is none. Never rejects: when
+ * storage fails, the new diagram opens without saving and says so.
+ */
 export async function openWorkspace(makeNew: () => Diagram): Promise<OpenedWorkspace> {
-  let store: KeyValueStore;
-  let opened: Awaited<ReturnType<typeof openLatest>>;
+  let fallback: Diagram | null = null;
+  const fresh = () => (fallback ??= makeNew());
   try {
-    store = await browserStore();
-    opened = await openLatest(store, makeNew);
+    const store = await browserStore();
+    const opened = await openLatest(store, fresh);
+    return {
+      diagram: opened.diagram,
+      store,
+      owner: await claimDiagram(opened.diagram.id),
+      isNew: opened.kind === "new",
+      ...(opened.problem ? { problem: opened.problem } : {}),
+    };
   } catch {
-    return { diagram: makeNew(), store: null, owner: true, isNew: true, problem: CANNOT_SAVE };
+    return { diagram: fresh(), store: null, owner: true, isNew: true, problem: CANNOT_SAVE };
   }
-  return {
-    diagram: opened.diagram,
-    store,
-    owner: await claimDiagram(opened.diagram.id),
-    isNew: opened.kind === "new",
-    ...(opened.problem ? { problem: opened.problem } : {}),
-  };
 }

@@ -12,8 +12,11 @@ export interface Autosaver {
 }
 
 /**
- * Spec §8 autosave: debounced, and one save at a time, so an older diagram never
- * lands after a newer one. A failed save is retried with the next change.
+ * Spec §8 autosave: debounced, and every save starts at once, even while an older one
+ * is still running: a save begun as the page closes is lost if it waits. IndexedDB runs
+ * write transactions in the order they start, so an older diagram never lands after a
+ * newer one; only the newest save reports its result. A failed save waits to be
+ * retried by the next flush or change.
  */
 export function createAutosaver(
   save: (d: Diagram) => Promise<void>,
@@ -22,32 +25,28 @@ export function createAutosaver(
 ): Autosaver {
   let waiting: Diagram | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let running: Promise<void> = Promise.resolve();
-  let inFlight = 0;
-
-  const attempt = async (d: Diagram) => {
-    try {
-      await save(d);
-      // A newer change may be waiting; it reports its own result.
-      if (!waiting) onStatus("saved");
-    } catch {
-      onStatus("failed");
-    }
-  };
+  let newest = 0;
+  let last: Promise<void> = Promise.resolve();
 
   const run = (): Promise<void> => {
     if (timer) clearTimeout(timer);
     timer = null;
     const d = waiting;
-    if (!d) return running;
+    if (!d) return last;
     waiting = null;
-    // When idle the save starts right now, not a tick later: on pagehide a tick is too late.
-    const started = inFlight === 0 ? attempt(d) : running.then(() => attempt(d));
-    inFlight += 1;
-    running = started.finally(() => {
-      inFlight -= 1;
-    });
-    return running;
+    const seq = ++newest;
+    const attempt = async () => {
+      try {
+        await save(d);
+        if (seq === newest && !waiting) onStatus("saved");
+      } catch {
+        if (seq !== newest) return;
+        waiting ??= d;
+        onStatus("failed");
+      }
+    };
+    last = attempt();
+    return last;
   };
 
   return {

@@ -21,10 +21,20 @@ const useIsMac = () =>
     () => false,
   );
 
+/** A version-4 UUID; randomUUID only exists on https and localhost. */
+function newUuid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** Until there is a "New diagram" button, a first visit starts from the sample. */
 const newDiagram = (): Diagram => {
   const now = new Date().toISOString();
-  return { ...buildSampleDiagram(), id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+  return { ...buildSampleDiagram(), id: newUuid(), createdAt: now, updatedAt: now };
 };
 
 /** Opens the saved diagram (spec §8), then hands it to the editor. */
@@ -69,14 +79,16 @@ function askPersistence() {
 function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | null {
   const { store, owner, isNew } = opened;
   const canSave = store !== null && owner;
-  const [status, setStatus] = useState<SaveStatus | null>(canSave ? "saved" : null);
+  const [status, setStatus] = useState<SaveStatus | null>(
+    canSave ? (isNew ? "saving" : "saved") : null,
+  );
   const saver = useRef<Autosaver | null>(null);
   const scheduled = useRef(isNew ? null : opened.diagram);
 
   useEffect(() => {
     if (!canSave) return;
     const s = createAutosaver(
-      (d) => saveDiagram(store, d),
+      (d) => saveDiagram(store, d, new Date().toISOString()),
       (next) => {
         setStatus(next);
         if (next === "saved") askPersistence();
@@ -85,10 +97,17 @@ function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | nu
     saver.current = s;
     const flush = () => void s.flush();
     const onVisibility = () => document.visibilityState === "hidden" && flush();
+    // Inspector text is only a change once committed (Enter or leaving the field), and
+    // a closing page does not reliably commit it, so the browser asks first.
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedText(document.activeElement)) e.preventDefault();
+    };
     window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibility);
       void s.flush();
       saver.current = null;
@@ -117,6 +136,7 @@ function Editor({ opened }: { opened: OpenedWorkspace }) {
       : !opened.owner
         ? "Open in another tab · changes here are not saved"
         : status && STATUS_TEXT[status];
+  const warning = opened.store === null || !opened.owner || status === "failed";
   // Undo waits while a box is being dragged: the drop would otherwise land on the
   // undone diagram and wipe out the redo step that was just created.
   const [dragging, setDragging] = useState(false);
@@ -147,7 +167,11 @@ function Editor({ opened }: { opened: OpenedWorkspace }) {
     <main className="flex h-dvh flex-col">
       <header className="cld-header">
         <h1>{diagram.title}</h1>
-        <p data-tone={status === "failed" || !opened.owner ? "warning" : undefined}>{saveText}</p>
+        <p data-tone={warning ? "warning" : undefined}>{saveText}</p>
+        {/* Only warnings are announced; "Saving…" after every edit would be noise. */}
+        <span className="sr-only" role="status">
+          {warning ? saveText : ""}
+        </span>
         {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
         <div className="cld-toolbar" role="group" aria-label="History">
           <button
