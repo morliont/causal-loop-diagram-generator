@@ -1,5 +1,6 @@
 import { findLoops } from "@/analysis/loops";
 import { labelLoops, type LabelledLoop } from "@/analysis/numbering";
+import { loopBends } from "@/layout/bends";
 import { arcGeometry, type ArcGeometry } from "@/layout/arc";
 import { boxRect, boxSize, type Rect } from "@/layout/grid";
 import { loopMarkers, type LoopMarker } from "@/layout/markers";
@@ -75,16 +76,16 @@ export function buildView(d: Diagram, analysis: ViewAnalysis = analyseView(d)): 
       return { id: v.id, name: v.name, lines: size.lines, rect: boxRect(v.position, size) };
     });
   const rects = new Map(variables.map((v) => [v.id, v.rect]));
-  const links = Object.values(d.links)
-    .sort((a, b) => compareIds(a.id, b.id))
-    .map((l) => ({
-      id: l.id,
-      from: l.from,
-      to: l.to,
-      polarity: l.polarity,
-      delay: l.delay,
-      geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend),
-      loopKeys: loops.filter((loop) => loop.links.includes(l.id)).map((loop) => loop.key),
-    }));
+  const sorted = Object.values(d.links).sort((a, b) => compareIds(a.id, b.id));
+  const bends = loopBends(sorted, loops, rects);
+  const links = sorted.map((l) => ({
+    id: l.id,
+    from: l.from,
+    to: l.to,
+    polarity: l.polarity,
+    delay: l.delay,
+    geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend ?? bends.get(l.id)),
+    loopKeys: loops.filter((loop) => loop.links.includes(l.id)).map((loop) => loop.key),
+  }));
   return { variables, links, loops, markers: loopMarkers(d, loops), complete };
 }

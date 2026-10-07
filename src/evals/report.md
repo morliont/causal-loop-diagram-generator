@@ -6,35 +6,35 @@ Case links open the draft in the app; they need `pnpm dev` running (development 
 
 ## Per model
 
-Model | Valid batches | Core variables | Core links | Signs | Delays | Core loops | Loop types
---- | --- | --- | --- | --- | --- | --- | ---
-haiku | 7/10 | 72% | 45% | 100% | 84% | 20% | 100%
-sonnet | 10/10 | 83% | 70% | 99% | 90% | 62% | 97%
+| Model  | Valid batches | Core variables | Core links | Signs | Delays | Core loops | Loop types |
+| ------ | ------------- | -------------- | ---------- | ----- | ------ | ---------- | ---------- |
+| haiku  | 7/10          | 72%            | 45%        | 100%  | 84%    | 20%        | 100%       |
+| sonnet | 10/10         | 83%            | 70%        | 99%   | 90%    | 62%        | 97%        |
 
 ## Per case
 
-Model | Case | Valid | Variables | Core variables | Core links | Signs | Delays | Core loops | Loop types
---- | --- | --- | --- | --- | --- | --- | --- | --- | ---
-haiku | [01-thermostat](http://localhost:3000/?eval=haiku/01-thermostat) | **no** | 3 | 50% | 25% | 100% | 100% | 0% | 100%
-haiku | [02-discount-war](http://localhost:3000/?eval=haiku/02-discount-war) | yes | 4 | 50% | 0% | 100% | 100% | 0% | 100%
-haiku | [03-deer-herd](http://localhost:3000/?eval=haiku/03-deer-herd) | yes | 6 | 100% | 100% | 100% | 100% | 100% | 100%
-haiku | [04-tidy-flat](http://localhost:3000/?eval=haiku/04-tidy-flat) | **no** | 5 | 75% | 40% | 100% | 100% | 0% | 100%
-haiku | [05-referrals-onboarding](http://localhost:3000/?eval=haiku/05-referrals-onboarding) | yes | 5 | 71% | 38% | 100% | 100% | 0% | 100%
-haiku | [06-car-dealer](http://localhost:3000/?eval=haiku/06-car-dealer) | yes | 6 | 71% | 50% | 100% | 100% | 0% | 100%
-haiku | [07-coffee-sleep](http://localhost:3000/?eval=haiku/07-coffee-sleep) | yes | 5 | 100% | 67% | 100% | 80% | 33% | 100%
-haiku | [08-fishing-fleet](http://localhost:3000/?eval=haiku/08-fishing-fleet) | **no** | 6 | 67% | 25% | 100% | 100% | 0% | 100%
-haiku | [09-tech-debt](http://localhost:3000/?eval=haiku/09-tech-debt) | yes | 5 | 33% | 13% | 100% | 0% | 0% | 100%
-haiku | [10-oncall-burnout](http://localhost:3000/?eval=haiku/10-oncall-burnout) | yes | 8 | 100% | 89% | 100% | 63% | 67% | 100%
-sonnet | [01-thermostat](http://localhost:3000/?eval=sonnet/01-thermostat) | yes | 5 | 75% | 25% | 100% | 75% | 0% | 100%
-sonnet | [02-discount-war](http://localhost:3000/?eval=sonnet/02-discount-war) | yes | 5 | 100% | 100% | 100% | 100% | 100% | 100%
-sonnet | [03-deer-herd](http://localhost:3000/?eval=sonnet/03-deer-herd) | yes | 5 | 100% | 100% | 100% | 83% | 100% | 100%
-sonnet | [04-tidy-flat](http://localhost:3000/?eval=sonnet/04-tidy-flat) | yes | 4 | 25% | 0% | 100% | 100% | 0% | 100%
-sonnet | [05-referrals-onboarding](http://localhost:3000/?eval=sonnet/05-referrals-onboarding) | yes | 7 | 100% | 100% | 100% | 88% | 100% | 100%
-sonnet | [06-car-dealer](http://localhost:3000/?eval=sonnet/06-car-dealer) | yes | 9 | 100% | 100% | 100% | 100% | 100% | 100%
-sonnet | [07-coffee-sleep](http://localhost:3000/?eval=sonnet/07-coffee-sleep) | yes | 4 | 100% | 83% | 100% | 100% | 67% | 100%
-sonnet | [08-fishing-fleet](http://localhost:3000/?eval=sonnet/08-fishing-fleet) | yes | 7 | 67% | 50% | 100% | 100% | 50% | 100%
-sonnet | [09-tech-debt](http://localhost:3000/?eval=sonnet/09-tech-debt) | yes | 6 | 67% | 38% | 100% | 67% | 0% | 100%
-sonnet | [10-oncall-burnout](http://localhost:3000/?eval=sonnet/10-oncall-burnout) | yes | 9 | 100% | 100% | 89% | 89% | 100% | 67%
+| Model  | Case                                                                                  | Valid  | Variables | Core variables | Core links | Signs | Delays | Core loops | Loop types |
+| ------ | ------------------------------------------------------------------------------------- | ------ | --------- | -------------- | ---------- | ----- | ------ | ---------- | ---------- |
+| haiku  | [01-thermostat](http://localhost:3000/?eval=haiku/01-thermostat)                      | **no** | 3         | 50%            | 25%        | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [02-discount-war](http://localhost:3000/?eval=haiku/02-discount-war)                  | yes    | 4         | 50%            | 0%         | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [03-deer-herd](http://localhost:3000/?eval=haiku/03-deer-herd)                        | yes    | 6         | 100%           | 100%       | 100%  | 100%   | 100%       | 100%       |
+| haiku  | [04-tidy-flat](http://localhost:3000/?eval=haiku/04-tidy-flat)                        | **no** | 5         | 75%            | 40%        | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [05-referrals-onboarding](http://localhost:3000/?eval=haiku/05-referrals-onboarding)  | yes    | 5         | 71%            | 38%        | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [06-car-dealer](http://localhost:3000/?eval=haiku/06-car-dealer)                      | yes    | 6         | 71%            | 50%        | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [07-coffee-sleep](http://localhost:3000/?eval=haiku/07-coffee-sleep)                  | yes    | 5         | 100%           | 67%        | 100%  | 80%    | 33%        | 100%       |
+| haiku  | [08-fishing-fleet](http://localhost:3000/?eval=haiku/08-fishing-fleet)                | **no** | 6         | 67%            | 25%        | 100%  | 100%   | 0%         | 100%       |
+| haiku  | [09-tech-debt](http://localhost:3000/?eval=haiku/09-tech-debt)                        | yes    | 5         | 33%            | 13%        | 100%  | 0%     | 0%         | 100%       |
+| haiku  | [10-oncall-burnout](http://localhost:3000/?eval=haiku/10-oncall-burnout)              | yes    | 8         | 100%           | 89%        | 100%  | 63%    | 67%        | 100%       |
+| sonnet | [01-thermostat](http://localhost:3000/?eval=sonnet/01-thermostat)                     | yes    | 5         | 75%            | 25%        | 100%  | 75%    | 0%         | 100%       |
+| sonnet | [02-discount-war](http://localhost:3000/?eval=sonnet/02-discount-war)                 | yes    | 5         | 100%           | 100%       | 100%  | 100%   | 100%       | 100%       |
+| sonnet | [03-deer-herd](http://localhost:3000/?eval=sonnet/03-deer-herd)                       | yes    | 5         | 100%           | 100%       | 100%  | 83%    | 100%       | 100%       |
+| sonnet | [04-tidy-flat](http://localhost:3000/?eval=sonnet/04-tidy-flat)                       | yes    | 4         | 25%            | 0%         | 100%  | 100%   | 0%         | 100%       |
+| sonnet | [05-referrals-onboarding](http://localhost:3000/?eval=sonnet/05-referrals-onboarding) | yes    | 7         | 100%           | 100%       | 100%  | 88%    | 100%       | 100%       |
+| sonnet | [06-car-dealer](http://localhost:3000/?eval=sonnet/06-car-dealer)                     | yes    | 9         | 100%           | 100%       | 100%  | 100%   | 100%       | 100%       |
+| sonnet | [07-coffee-sleep](http://localhost:3000/?eval=sonnet/07-coffee-sleep)                 | yes    | 4         | 100%           | 83%        | 100%  | 100%   | 67%        | 100%       |
+| sonnet | [08-fishing-fleet](http://localhost:3000/?eval=sonnet/08-fishing-fleet)               | yes    | 7         | 67%            | 50%        | 100%  | 100%   | 50%        | 100%       |
+| sonnet | [09-tech-debt](http://localhost:3000/?eval=sonnet/09-tech-debt)                       | yes    | 6         | 67%            | 38%        | 100%  | 67%    | 0%         | 100%       |
+| sonnet | [10-oncall-burnout](http://localhost:3000/?eval=sonnet/10-oncall-burnout)             | yes    | 9         | 100%           | 100%       | 89%   | 89%    | 100%       | 67%        |
 
 ## Details
 
