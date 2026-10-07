@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Command } from "@/commands/schema";
 import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
+import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
+import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
+import { openWorkspace, type OpenedWorkspace } from "@/store/browser";
 import { editorReducer, startEditor, type EditorNote } from "@/store/editor";
 import { canRedo, canUndo } from "@/store/history";
 import { hasUnsavedText, historyShortcut } from "@/store/shortcuts";
+import { saveDiagram } from "@/store/storage";
 
 const noSubscribe = () => () => {};
 /** Apple keyboards show ⌘; the server renders Ctrl and the browser corrects it after hydration. */
@@ -17,12 +21,102 @@ const useIsMac = () =>
     () => false,
   );
 
-/** Holds the diagram being edited and its undo history. Nothing is saved yet. */
+/** Until there is a "New diagram" button, a first visit starts from the sample. */
+const newDiagram = (): Diagram => {
+  const now = new Date().toISOString();
+  return { ...buildSampleDiagram(), id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+};
+
+/** Opens the saved diagram (spec §8), then hands it to the editor. */
 export function Workspace() {
-  const [{ history, note }, dispatch] = useReducer(editorReducer, undefined, () =>
-    startEditor(buildSampleDiagram()),
+  const [opened, setOpened] = useState<OpenedWorkspace | null>(null);
+  useEffect(() => {
+    let live = true;
+    void openWorkspace(newDiagram).then((o) => live && setOpened(o));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!opened)
+    return (
+      <main className="flex h-dvh flex-col">
+        <header className="cld-header">
+          <p>Opening…</p>
+        </header>
+      </main>
+    );
+  return <Editor key={opened.diagram.id} opened={opened} />;
+}
+
+const STATUS_TEXT: Record<SaveStatus, string> = {
+  saved: "Saved in this browser",
+  saving: "Saving…",
+  failed: "Changes can't be saved right now",
+};
+
+/** Asks once per page; the browser may keep the data even if it is evicting others. */
+let persistAsked = false;
+function askPersistence() {
+  if (persistAsked) return;
+  persistAsked = true;
+  void navigator.storage?.persist?.().catch(() => {});
+}
+
+/**
+ * Saves every change after a short pause (spec §8 autosave), and at once when the
+ * page is hidden or closed. Only the tab that owns the diagram saves.
+ */
+function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | null {
+  const { store, owner, isNew } = opened;
+  const canSave = store !== null && owner;
+  const [status, setStatus] = useState<SaveStatus | null>(canSave ? "saved" : null);
+  const saver = useRef<Autosaver | null>(null);
+  const scheduled = useRef(isNew ? null : opened.diagram);
+
+  useEffect(() => {
+    if (!canSave) return;
+    const s = createAutosaver(
+      (d) => saveDiagram(store, d),
+      (next) => {
+        setStatus(next);
+        if (next === "saved") askPersistence();
+      },
+    );
+    saver.current = s;
+    const flush = () => void s.flush();
+    const onVisibility = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void s.flush();
+      saver.current = null;
+    };
+  }, [canSave, store]);
+
+  useEffect(() => {
+    if (diagram === scheduled.current) return;
+    scheduled.current = diagram;
+    saver.current?.schedule(diagram);
+  }, [diagram]);
+
+  return status;
+}
+
+/** Holds the diagram being edited and its undo history. */
+function Editor({ opened }: { opened: OpenedWorkspace }) {
+  const [{ history, note }, dispatch] = useReducer(editorReducer, opened, (o) =>
+    startEditor(o.diagram, o.problem),
   );
   const diagram = history.present;
+  const status = useAutosave(diagram, opened);
+  const saveText =
+    opened.store === null
+      ? "Not saved"
+      : !opened.owner
+        ? "Open in another tab · changes here are not saved"
+        : status && STATUS_TEXT[status];
   // Undo waits while a box is being dragged: the drop would otherwise land on the
   // undone diagram and wipe out the redo step that was just created.
   const [dragging, setDragging] = useState(false);
@@ -53,7 +147,7 @@ export function Workspace() {
     <main className="flex h-dvh flex-col">
       <header className="cld-header">
         <h1>{diagram.title}</h1>
-        <p>Sample diagram · changes are not saved yet</p>
+        <p data-tone={status === "failed" || !opened.owner ? "warning" : undefined}>{saveText}</p>
         {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
         <div className="cld-toolbar" role="group" aria-label="History">
           <button

@@ -120,4 +120,13 @@ describe("editorReducer", () => {
       }),
     );
   });
+
+  it("starts with an error note when opening found a problem", () => {
+    expect(startEditor(buildSampleDiagram(), "Could not read it.").note).toEqual({
+      id: 1,
+      text: "Could not read it.",
+      tone: "error",
+    });
+    expect(startEditor(buildSampleDiagram()).note).toBeNull();
+  });
 });
