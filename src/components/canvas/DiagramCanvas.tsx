@@ -6,6 +6,7 @@ import {
   BaseEdge,
   Controls,
   Handle,
+  useConnection,
   MarkerType,
   Panel,
   Position,
@@ -31,16 +32,18 @@ import {
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
-import { GRID, type Rect } from "@/layout/grid";
+import { GRID, type Point, type Rect } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
 import { getOwn } from "@/model/records";
 import { isTextField } from "@/store/shortcuts";
 import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
+import { NewVariableField } from "./NewVariableField";
 import { LoopLegend } from "./LoopLegend";
 import { hoverCard, type HoverTarget } from "@/canvas/hover";
 import type { WalkStep } from "@/canvas/inspect";
+import { newLink, newVariable } from "@/canvas/create";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
@@ -66,29 +69,41 @@ const HoverContext = createContext<HoverHandlers>({ enter: () => {}, leave: () =
 
 function VariableBox({ id, data }: NodeProps<VariableNode>) {
   const hover = useContext(HoverContext);
+  const connecting = useConnection((c) => c.inProgress);
+  // Handles sit beside the box, not in it: the box clips its content (overflow hidden).
   return (
-    <div
-      className="cld-variable"
-      data-dimmed={data.dimmed || undefined}
-      data-selected={data.selected || undefined}
-      data-walk-focus={data.walkFocus || undefined}
-      onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
-      onPointerLeave={hover.leave}
-    >
-      <Handle type="target" position={Position.Top} className="cld-handle" isConnectable={false} />
-      {data.lines.map((line, i) => (
-        <span key={i} aria-hidden>
-          {line}
-        </span>
-      ))}
-      <span className="sr-only">{data.name}</span>
+    <>
+      {/* While a link is being drawn the whole box is a drop target (spec §7). */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="cld-handle-target"
+        isConnectableStart={false}
+        style={{ pointerEvents: connecting ? "all" : "none" }}
+      />
+      <div
+        className="cld-variable"
+        data-dimmed={data.dimmed || undefined}
+        data-selected={data.selected || undefined}
+        data-walk-focus={data.walkFocus || undefined}
+        onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
+        onPointerLeave={hover.leave}
+      >
+        {data.lines.map((line, i) => (
+          <span key={i} aria-hidden>
+            {line}
+          </span>
+        ))}
+        <span className="sr-only">{data.name}</span>
+      </div>
+      {/* The connector dot: drag it to another box to draw a link. */}
       <Handle
         type="source"
-        position={Position.Bottom}
-        className="cld-handle"
-        isConnectable={false}
+        position={Position.Right}
+        className="cld-handle-source"
+        title="Drag to another variable to add a link"
       />
-    </div>
+    </>
   );
 }
 
@@ -162,10 +177,13 @@ const edgeTypes = { arc: ArcLink };
 export function DiagramCanvas({
   diagram,
   onCommands,
+  onNote,
   onDraggingChange,
 }: {
   diagram: Diagram;
   onCommands: (commands: Command[]) => void;
+  /** Shows a short message under the canvas, e.g. why a link cannot be drawn. */
+  onNote: (text: string, tone: "info" | "error") => void;
   /** Told when a drag starts and ends, so undo can wait until the box is dropped. */
   onDraggingChange?: (dragging: boolean) => void;
 }) {
@@ -193,6 +211,46 @@ export function DiagramCanvas({
         : view.loops.some((l) => l.key === s.id);
   const selected = selection && exists(selection) ? selection : null;
   const selectedLoop = selected?.kind === "loop" ? selected.id : null;
+  // Spec §7: double-click empty canvas to add a variable; double-click a box to rename.
+  // The draft lives in flow coordinates, so it stays on its spot when the view moves.
+  const [draft, setDraft] = useState<{ id: number; flow: Point } | null>(null);
+  // A rename request names its variable, so it never focuses another box's field.
+  const [focusName, setFocusName] = useState<{ id: string; n: number } | null>(null);
+  const startDraft = (e: React.MouseEvent) => {
+    if (!flow.current) return;
+    if (!(e.target as Element).classList.contains("react-flow__pane")) return;
+    setSelection(null);
+    setDraft((d) => ({
+      id: (d?.id ?? 0) + 1,
+      flow: flow.current!.screenToFlowPosition({ x: e.clientX, y: e.clientY }),
+    }));
+  };
+  const submitDraft = (raw: string): string | null => {
+    if (!draft) return null;
+    const created = newVariable(diagram, raw, draft.flow);
+    if ("error" in created) return created.error;
+    setDraft(null);
+    if ("commands" in created) {
+      onCommands(created.commands);
+      selectNew({ kind: "variable", id: created.id });
+    }
+    return null;
+  };
+
+  // Read by the keyboard handler below, which is set up once.
+  const deleteSelectedRef = useRef<() => boolean>(() => false);
+  const deleteSelected = () => {
+    if (selected?.kind === "variable")
+      onCommands([{ op: "removeVariable", variable: selected.id }]);
+    else if (selected?.kind === "link") onCommands([{ op: "removeLink", link: selected.id }]);
+    else return false;
+    // The inspector closes with its element: keep focus on the canvas, not <body>.
+    canvasRef.current?.focus({ preventScroll: true });
+    return true;
+  };
+  useEffect(() => {
+    deleteSelectedRef.current = deleteSelected;
+  });
   /** Clicking a loop (marker or legend) selects it; clicking it again closes the inspector. */
   const toggleLoop = (key: string) =>
     selected?.kind === "loop" && selected.id === key
@@ -202,8 +260,10 @@ export function DiagramCanvas({
   // Selecting opens the inspector over the canvas's right side; move the selection
   // into the free area if the panel would cover it (spec §7).
   const flow = useRef<ReactFlowInstance<VariableNode, ArcEdge> | null>(null);
-  const select = (next: NonNullable<Selection>) => {
-    setSelection(next);
+  const onInit = useCallback((instance: ReactFlowInstance<VariableNode, ArcEdge>) => {
+    flow.current = instance;
+  }, []);
+  const reveal = (next: NonNullable<Selection>) => {
     const canvas = canvasRef.current;
     const ids =
       next.kind === "variable"
@@ -234,6 +294,24 @@ export function DiagramCanvas({
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (target) void flow.current.setViewport(target, { duration: still ? 0 : 300 });
   };
+  const select = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    setFocusName(null);
+    reveal(next);
+  };
+  // A just-created element is not in `view` yet: reveal it after the next render.
+  const pendingReveal = useRef<NonNullable<Selection> | null>(null);
+  const selectNew = (next: NonNullable<Selection>) => {
+    setSelection(next);
+    pendingReveal.current = next;
+  };
+  useEffect(() => {
+    const next = pendingReveal.current;
+    if (next && exists(next)) {
+      pendingReveal.current = null;
+      reveal(next);
+    }
+  });
   // The Escape handler below also dismisses a hover card (WCAG 1.4.13); hideCard is
   // defined further down, so the handler reaches it through this ref.
   const hideCardRef = useRef<() => void>(() => {});
@@ -245,9 +323,15 @@ export function DiagramCanvas({
   }, []);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      hideCardRef.current();
-      if (!isTextField(e.target)) closeInspector();
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        hideCardRef.current();
+        if (!isTextField(e.target)) closeInspector();
+      }
+      // Spec §7: Delete (or Backspace) removes the selected box or link.
+      if ((e.key === "Delete" || e.key === "Backspace") && !isTextField(e.target)) {
+        if (deleteSelectedRef.current()) e.preventDefault();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -330,6 +414,9 @@ export function DiagramCanvas({
       position: { x: v.rect.x, y: v.rect.y },
       width: v.rect.width,
       height: v.rect.height,
+      // Sizes are known up front. Passing them keeps React Flow from treating rebuilt
+      // nodes as unmeasured, which would unmount every link until it measured again.
+      measured: { width: v.rect.width, height: v.rect.height },
       selectable: false,
       data: {
         name: v.name,
@@ -373,6 +460,7 @@ export function DiagramCanvas({
         className="cld-canvas"
         role="region"
         aria-label="Diagram canvas"
+        onDoubleClick={startDraft}
       >
         <ReactFlow
           nodes={nodes}
@@ -408,6 +496,10 @@ export function DiagramCanvas({
             if (command) onCommands([command]);
           }}
           onNodeClick={(_, node) => select({ kind: "variable", id: node.id })}
+          onNodeDoubleClick={(_, node) => {
+            select({ kind: "variable", id: node.id });
+            setFocusName((f) => ({ id: node.id, n: (f?.n ?? 0) + 1 }));
+          }}
           onEdgeClick={(event, edge) => {
             const onSign = (event.target as Element).closest(".cld-sign-hit, .cld-sign");
             const link = getOwn(diagram.links, edge.id);
@@ -426,13 +518,26 @@ export function DiagramCanvas({
           }}
           onMoveEnd={() => (moving.current = false)}
           onNodeDragStart={hideCard}
-          nodesConnectable={false}
+          connectionRadius={24}
+          // Links are drawn by dragging; a click on the dot must not start a half-made link.
+          connectOnClick={false}
+          isValidConnection={(c) => c.source !== c.target}
+          connectionLineStyle={{ stroke: "var(--accent)", strokeWidth: 2, strokeDasharray: "5 4" }}
+          onConnectStart={hideCard}
+          onConnect={({ source, target }) => {
+            const created = newLink(diagram, source, target);
+            if ("error" in created) onNote(created.error, "error");
+            else {
+              onCommands(created.commands);
+              selectNew({ kind: "link", id: created.id });
+            }
+          }}
           nodesFocusable={false}
           edgesFocusable={false}
           elementsSelectable={false}
           // Double-click is reserved for creating and renaming variables (spec §7), not zoom.
           zoomOnDoubleClick={false}
-          onInit={(instance) => (flow.current = instance)}
+          onInit={onInit}
           fitView
           fitViewOptions={{ padding: 0.15 }}
           minZoom={MIN_ZOOM}
@@ -474,6 +579,7 @@ export function DiagramCanvas({
                 onCommands={onCommands}
                 onClose={closeInspector}
                 onWalkFocus={setWalkFocus}
+                focusName={focusName}
               />
             ) : (
               <LoopLegend
@@ -487,6 +593,14 @@ export function DiagramCanvas({
               />
             )}
           </Panel>
+          {draft && (
+            <NewVariableField
+              key={draft.id}
+              at={draft.flow}
+              onSubmit={submitDraft}
+              onCancel={() => setDraft(null)}
+            />
+          )}
           {/* Inside React Flow, so the inspector and legend panels stay on top of it. */}
           {card && cardContent && (
             <HoverCard content={cardContent} target={card.rect} container={card.container} />

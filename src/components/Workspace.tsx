@@ -4,8 +4,8 @@ import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } fr
 import type { Command } from "@/commands/schema";
 import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { editorReducer } from "@/store/editor";
-import { canRedo, canUndo, startHistory } from "@/store/history";
+import { editorReducer, startEditor, type EditorNote } from "@/store/editor";
+import { canRedo, canUndo } from "@/store/history";
 import { hasUnsavedText, historyShortcut } from "@/store/shortcuts";
 
 const noSubscribe = () => () => {};
@@ -19,8 +19,8 @@ const useIsMac = () =>
 
 /** Holds the diagram being edited and its undo history. Nothing is saved yet. */
 export function Workspace() {
-  const [history, dispatch] = useReducer(editorReducer, undefined, () =>
-    startHistory(buildSampleDiagram()),
+  const [{ history, note }, dispatch] = useReducer(editorReducer, undefined, () =>
+    startEditor(buildSampleDiagram()),
   );
   const diagram = history.present;
   // Undo waits while a box is being dragged: the drop would otherwise land on the
@@ -31,6 +31,9 @@ export function Workspace() {
 
   const onCommands = useCallback((commands: Command[]) => {
     dispatch({ type: "apply", commands, now: new Date().toISOString() });
+  }, []);
+  const onNote = useCallback((text: string, tone: EditorNote["tone"]) => {
+    dispatch({ type: "note", text, tone });
   }, []);
 
   useEffect(() => {
@@ -75,8 +78,38 @@ export function Workspace() {
           </button>
         </div>
       </header>
-      <div className="min-h-0 flex-1">
-        <DiagramCanvas diagram={diagram} onCommands={onCommands} onDraggingChange={setDragging} />
+      <div className="relative min-h-0 flex-1">
+        <DiagramCanvas
+          diagram={diagram}
+          onCommands={onCommands}
+          onNote={onNote}
+          onDraggingChange={setDragging}
+        />
+        {/* Spec §7 loop notes: what the last edit did to the loops, or why it failed. */}
+        <div className="cld-note-region" role="status" aria-live="polite">
+          {note && (
+            <div key={note.id} className="cld-note" data-tone={note.tone}>
+              <span>{note.text}</span>
+              {note.tone === "info" && undoable && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => dispatch({ type: "undo" })}
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                type="button"
+                className="cld-note-close"
+                onClick={() => dispatch({ type: "dismissNote" })}
+                aria-label="Dismiss"
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );

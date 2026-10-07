@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Command } from "@/commands/schema";
 import { analyseView, structureKey } from "@/canvas/view";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { editorReducer, type EditorAction } from "./editor";
-import { startHistory } from "./history";
+import { editorReducer, startEditor, type EditorAction } from "./editor";
 
 const NOW = "2026-10-07T09:00:00.000Z";
 const apply = (...commands: Command[]): EditorAction => ({ type: "apply", commands, now: NOW });
@@ -48,39 +47,58 @@ const command = fc.oneof(
 
 describe("editorReducer", () => {
   it("applies a command as one undoable step", () => {
-    const start = startHistory(buildSampleDiagram());
+    const start = startEditor(buildSampleDiagram());
     const moved = editorReducer(
       start,
       apply({ op: "moveVariable", variable: "v1", position: { col: 70, row: 70 } }),
     );
-    expect(moved.present.variables.v1!.position).toEqual({ col: 70, row: 70 });
-    expect(moved.present.updatedAt).toBe(NOW);
+    expect(moved.history.present.variables.v1!.position).toEqual({ col: 70, row: 70 });
+    expect(moved.history.present.updatedAt).toBe(NOW);
     const undone = editorReducer(moved, { type: "undo" });
-    expect(undone.present).toBe(start.present);
-    expect(editorReducer(undone, { type: "redo" }).present).toBe(moved.present);
+    expect(undone.history.present).toBe(start.history.present);
+    expect(editorReducer(undone, { type: "redo" }).history.present).toBe(moved.history.present);
   });
 
   it("a command that changes nothing or is rejected adds no step", () => {
-    const start = startHistory(buildSampleDiagram());
-    const { col, row } = start.present.variables.v1!.position;
+    const start = startEditor(buildSampleDiagram());
+    const { col, row } = start.history.present.variables.v1!.position;
     expect(
       editorReducer(start, apply({ op: "moveVariable", variable: "v1", position: { col, row } })),
     ).toBe(start);
-    expect(
-      editorReducer(start, apply({ op: "moveVariable", variable: "v99", position: { col, row } })),
-    ).toBe(start);
+    const rejected = editorReducer(
+      start,
+      apply({ op: "moveVariable", variable: "v99", position: { col, row } }),
+    );
+    expect(rejected.history).toBe(start.history);
+    expect(rejected.note).toMatchObject({ tone: "error" });
+  });
+
+  it("leaves a note when an edit changes the loops; undo clears it", () => {
+    const start = startEditor(buildSampleDiagram());
+    const link = Object.values(start.history.present.links).find(
+      (l) => l.from === "v6" && l.to === "v7",
+    )!;
+    const broken = editorReducer(start, apply({ op: "removeLink", link: link.id }));
+    expect(broken.note).toMatchObject({ text: "Loop R1 Burnout spiral is broken.", tone: "info" });
+    expect(editorReducer(broken, { type: "undo" }).note).toBeNull();
+    expect(editorReducer(broken, { type: "dismissNote" }).note).toBeNull();
+    const moved = editorReducer(
+      broken,
+      apply({ op: "moveVariable", variable: "v1", position: { col: 90, row: 90 } }),
+    );
+    expect(moved.note).toBeNull(); // an edit without loop changes clears the old note
   });
 
   it("undoing every step restores the original diagram, redoing restores the last", () => {
     fc.assert(
       fc.property(fc.array(command, { maxLength: 20 }), (commands) => {
-        const original = startHistory(buildSampleDiagram());
+        const original = startEditor(buildSampleDiagram());
         const end = commands.reduce((h, c) => editorReducer(h, apply(c)), original);
         let h = end;
-        for (let i = 0; i < end.past.length; i++) h = editorReducer(h, { type: "undo" });
-        expect(h.present).toBe(original.present);
-        for (let i = 0; i < end.past.length; i++) h = editorReducer(h, { type: "redo" });
-        expect(h.present).toBe(end.present);
+        for (let i = 0; i < end.history.past.length; i++) h = editorReducer(h, { type: "undo" });
+        expect(h.history.present).toBe(original.history.present);
+        for (let i = 0; i < end.history.past.length; i++) h = editorReducer(h, { type: "redo" });
+        expect(h.history.present).toBe(end.history.present);
       }),
     );
   });
@@ -90,10 +108,10 @@ describe("editorReducer", () => {
       fc.property(fc.array(command, { maxLength: 20 }), (commands) => {
         const end = commands.reduce(
           (h, c) => editorReducer(h, apply(c)),
-          startHistory(buildSampleDiagram()),
+          startEditor(buildSampleDiagram()),
         );
         const seen = new Map<string, ReturnType<typeof analyseView>>();
-        for (const d of [...end.past, end.present, ...end.future]) {
+        for (const d of [...end.history.past, end.history.present, ...end.history.future]) {
           const key = structureKey(d);
           const analysis = analyseView(d);
           if (seen.has(key)) expect(analysis).toEqual(seen.get(key));

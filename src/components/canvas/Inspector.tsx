@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { LabelledLoop } from "@/analysis/numbering";
 import {
   descriptionEdit,
@@ -29,10 +29,20 @@ interface Props {
   onClose: () => void;
   /** A step of the loop walk is hovered or focused (null when it no longer is). */
   onWalkFocus: (step: WalkStep | null) => void;
+  /** A rename request for a variable (double-click): focus and select its name. */
+  focusName: { id: string; n: number } | null;
 }
 
 /** Spec §7 inspector: edits the selected variable or link. Each commit is one undo step. */
-export function Inspector({ diagram, selection, loops, onCommands, onClose, onWalkFocus }: Props) {
+export function Inspector({
+  diagram,
+  selection,
+  loops,
+  onCommands,
+  onClose,
+  onWalkFocus,
+  focusName,
+}: Props) {
   const commit = (edit: Edit): string | null => {
     if ("error" in edit) return edit.error;
     if (edit.command) onCommands([edit.command]);
@@ -45,7 +55,7 @@ export function Inspector({ diagram, selection, loops, onCommands, onClose, onWa
         ×
       </button>
       {selection.kind === "variable" && (
-        <VariableFields diagram={diagram} id={selection.id} commit={commit} />
+        <VariableFields diagram={diagram} id={selection.id} commit={commit} focusName={focusName} />
       )}
       {selection.kind === "link" && (
         <LinkFields diagram={diagram} id={selection.id} commit={commit} onCommands={onCommands} />
@@ -64,7 +74,17 @@ export function Inspector({ diagram, selection, loops, onCommands, onClose, onWa
 
 type Commit = (edit: Edit) => string | null;
 
-function VariableFields({ diagram, id, commit }: { diagram: Diagram; id: string; commit: Commit }) {
+function VariableFields({
+  diagram,
+  id,
+  commit,
+  focusName,
+}: {
+  diagram: Diagram;
+  id: string;
+  commit: Commit;
+  focusName: { id: string; n: number } | null;
+}) {
   const variable = getOwn(diagram.variables, id);
   if (!variable) return null;
   return (
@@ -75,6 +95,7 @@ function VariableFields({ diagram, id, commit }: { diagram: Diagram; id: string;
         label="Name"
         value={variable.name}
         maxLength={CAPS.nameLength}
+        focusRequest={focusName?.id === id ? focusName.n : 0}
         onCommit={(raw) => commit(nameEdit(diagram, id, raw))}
       />
       <TextField
@@ -260,6 +281,7 @@ function TextField({
   placeholder,
   maxLength,
   multiline = false,
+  focusRequest = 0,
   onCommit,
 }: {
   label: string;
@@ -268,9 +290,17 @@ function TextField({
   placeholder?: string;
   maxLength: number;
   multiline?: boolean;
+  /** Each new value moves focus into the field and selects its text. */
+  focusRequest?: number;
   onCommit: (raw: string) => string | null;
 }) {
   const fieldId = useId();
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [focusRequest]);
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [error, setError] = useState<string | null>(null);
@@ -324,7 +354,11 @@ function TextField({
   return (
     <div className="cld-field">
       <label htmlFor={fieldId}>{label}</label>
-      {multiline ? <textarea rows={3} {...shared} /> : <input type="text" {...shared} />}
+      {multiline ? (
+        <textarea ref={inputRef} rows={3} {...shared} />
+      ) : (
+        <input ref={inputRef} type="text" {...shared} />
+      )}
       {error ? (
         <p id={`${fieldId}-error`} className="cld-field-error" role="alert">
           {error}
