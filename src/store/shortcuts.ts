@@ -6,15 +6,20 @@ export type ShortcutKeys = Pick<
 
 /**
  * Spec §7: Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes; Ctrl+Y also redoes, as on
- * Windows. `code` is the physical key, so the shortcut works on any keyboard layout.
+ * Windows. The printed letter decides on Latin layouts (on AZERTY the Z key sits where
+ * QWERTY has W, so Cmd+W must stay "close tab"). Only on other scripts, e.g. Cyrillic,
+ * does the physical key position (`code`) decide.
  */
 export function historyShortcut(e: ShortcutKeys): "undo" | "redo" | null {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return null;
-  const key = e.key.toLowerCase();
-  if (key === "z" || e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
-  if (e.ctrlKey && !e.shiftKey && (key === "y" || e.code === "KeyY")) return "redo";
+  const key = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : codeLetter(e.code);
+  if (key === "z") return e.shiftKey ? "redo" : "undo";
+  if (key === "y" && e.ctrlKey && !e.shiftKey) return "redo";
   return null;
 }
+
+/** "KeyZ" → "z"; anything else → null. */
+const codeLetter = (code: string) => (/^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : null);
 
 /** True while the user is typing, where Cmd/Ctrl+Z must undo text instead. */
 export function isTextField(target: EventTarget | null): boolean {
