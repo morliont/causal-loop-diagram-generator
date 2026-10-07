@@ -63,6 +63,11 @@ export function findLoops(d: Diagram, limits: LoopLimits = DEFAULT_LIMITS): Loop
           return;
         }
         if (link.to === start) {
+          // Only a loop beyond the cap makes the result partial; exactly maxLoops is complete.
+          if (loops.length >= limits.maxLoops) {
+            stopped = true;
+            return;
+          }
           const links = [...pathLinks, link];
           loops.push({
             key: pathVars.join(">"),
@@ -70,10 +75,6 @@ export function findLoops(d: Diagram, limits: LoopLimits = DEFAULT_LIMITS): Loop
             links: links.map((l) => l.id),
             type: loopType(links.map((l) => l.polarity)),
           });
-          if (loops.length >= limits.maxLoops) {
-            stopped = true;
-            return;
-          }
           continue;
         }
         if (idNumber(link.to) < startNumber || onPath.has(link.to)) continue;
