@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadDiagram } from "@/analysis/load";
 import { parseDiagram } from "@/model/migrations";
 import type { Diagram } from "@/model/schema";
 
@@ -73,7 +74,7 @@ export async function openLatest(kv: KeyValueStore, makeNew: () => Diagram): Pro
   // Newest first; the id breaks ties, so every tab picks the same diagram.
   list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
   for (const meta of list) {
-    const parsed = parseDiagram(await kv.get(diagramKey(meta.id)));
+    const parsed = loadDiagram(await kv.get(diagramKey(meta.id)));
     if (parsed.ok && parsed.value.id === meta.id)
       return { kind: "saved", diagram: parsed.value, ...(problem ? { problem } : {}) };
     problem = SKIPPED;
