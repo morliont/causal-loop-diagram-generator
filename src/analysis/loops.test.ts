@@ -68,6 +68,13 @@ describe("findLoops", () => {
     expect(result.complete).toBe(false);
   });
 
+  it("is complete when there are exactly as many loops as the cap", () => {
+    const result = findLoops(complete(4), { maxLoops: 20, maxSteps: 100_000 }); // 20 loops
+    expect(result.loops).toHaveLength(20);
+    expect(result.complete).toBe(true);
+    expect(findLoops(complete(4), { maxLoops: 19, maxSteps: 100_000 }).complete).toBe(false);
+  });
+
   it("stops at the step cap", () => {
     const result = findLoops(complete(4), { maxLoops: 200, maxSteps: 5 });
     expect(result.complete).toBe(false);

@@ -28,6 +28,15 @@ describe("historyShortcut", () => {
     expect(historyShortcut(press({ key: "я", code: "KeyZ", ctrlKey: true }))).toBe("undo");
   });
 
+  it("follows the printed letter on Latin layouts", () => {
+    // AZERTY: the key printed W sits where QWERTY has Z. Cmd+W must stay "close tab".
+    expect(historyShortcut(press({ key: "w", code: "KeyZ", metaKey: true }))).toBeNull();
+    expect(historyShortcut(press({ key: "z", code: "KeyW", metaKey: true }))).toBe("undo");
+    // QWERTZ: Z and Y are swapped.
+    expect(historyShortcut(press({ key: "y", code: "KeyZ", ctrlKey: true }))).toBe("redo");
+    expect(historyShortcut(press({ key: "z", code: "KeyY", ctrlKey: true }))).toBe("undo");
+  });
+
   it("ignores plain keys, AltGr combinations and other shortcuts", () => {
     expect(historyShortcut(press({ key: "z", code: "KeyZ" }))).toBeNull();
     expect(
