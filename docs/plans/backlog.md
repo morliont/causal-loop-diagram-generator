@@ -4,8 +4,8 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 
 ## Next, in this order
 
-1. **Bug fixes** (with the saving PR): undo/redo shortcuts on AZERTY and QWERTZ, Backspace deleting while focus is on a button or checkbox, new diagrams marked as titled by the user, an ARIA label, "partially analysed" at exactly 200 loops.
-2. **Groundwork for the AI** (nothing visible): place new variables near their neighbours (spec §7), give history steps a source and change-set id so AI steps can be undone and highlighted, a lock and read-only flag in the editor state, number loops when a diagram is loaded or imported.
+1. ~~**Bug fixes** (with the saving PR)~~ done, PR #10:: undo/redo shortcuts on AZERTY and QWERTZ, Backspace deleting while focus is on a button or checkbox, new diagrams marked as titled by the user, an ARIA label, "partially analysed" at exactly 200 loops.
+2. ~~**Groundwork for the AI**~~ done (nothing visible): place new variables near their neighbours (spec §7), give history steps a source and change-set id so AI steps can be undone and highlighted, a lock and read-only flag in the editor state, number loops when a diagram is loaded or imported.
 3. **AI chat, first version**, with an evaluation set of about 10 real descriptions. Proves the product's core promise before more polish.
 4. **First-run screen**: "Describe your situation" next to "Explore the example", one line of gesture hints (double-click to add, drag the dot to link), a Delete button in the inspector.
 5. **"New diagram" and PNG export**, and nothing more from the drawer yet.
