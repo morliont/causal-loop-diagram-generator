@@ -1,0 +1,153 @@
+{
+  "caseId": "10-oncall-burnout",
+  "model": "haiku",
+  "reply": "I drew two reinforcing feedback loops that trap your team: one where incidents tire engineers who make mistakes that create new incidents, and another where on-call burden burns people out, causing resignations that shrink the team and increase the burden for those remaining. Root cause fixes would break the cycle, but constant firefighting prevents their implementation.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "On-call burnout spiral"
+    },
+    {
+      "op": "setContext",
+      "text": "How incident growth and staffing loss create reinforcing cycles of fatigue and burnout in a small platform team."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Production incidents",
+      "description": "How many incidents occur each week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "On-call burden per engineer",
+      "description": "How much disruption and workload each engineer experiences from on-call duties"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Engineer tiredness",
+      "description": "Average fatigue level of the team from sleep disruption and overwork"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Mistakes in code",
+      "description": "How many bugs and errors make it into production from rushed work"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Burnout",
+      "description": "Emotional exhaustion and stress from sustained on-call pressure"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Engineer resignations",
+      "description": "How many engineers leave the team citing burnout"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Team size",
+      "description": "Number of engineers available on the platform team"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t8",
+      "name": "Root causes fixed",
+      "description": "How many incident prevention fixes have been implemented"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More incidents generate more pages and on-call disruptions."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "A larger team spreads on-call coverage across more people."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Night pages disrupt sleep and cause chronic fatigue."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Fatigued engineers make rushed mistakes in code and deploys."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Mistakes introduce bugs that cause production incidents."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Relentless on-call disruptions exhaust people emotionally."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Chronic sleep deprivation accelerates burnout."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "Burned out engineers resign to escape the stress."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t7",
+      "polarity": "-",
+      "explanation": "Resignations shrink the pool of available engineers."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t8",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Incidents trigger root cause analysis and fix planning."
+    },
+    {
+      "op": "addLink",
+      "from": "t8",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Implemented fixes prevent those incidents from recurring."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4"],
+      "name": "Incident fatigue loop",
+      "description": "More incidents tire engineers and cause mistakes that create new incidents."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t5", "t6", "t7"],
+      "name": "Burnout drain loop",
+      "description": "On-call burden drives burnout and resignations, shrinking the team and increasing burden for survivors."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "caseId": "01-thermostat",
+  "model": "haiku",
+  "reply": "I've drawn the two feedback loops at work: the thermostat trying to hold 20°C by adjusting the boiler, and heat loss fighting against it by escaping through the walls. On very cold nights, these loops reach equilibrium at a lower temperature because heat loss is simply too high for the boiler to overcome.",
+  "commands": [
+    { "op": "setTitle", "title": "Thermostat on cold nights" },
+    {
+      "op": "setContext",
+      "text": "Why the heating system settles below 20°C on very cold winter nights."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Room temperature",
+      "description": "The current temperature inside the living room"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Boiler output",
+      "description": "How hard the boiler works to generate heat for the radiators"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Heat loss",
+      "description": "How much heat escapes through the walls and windows per unit time"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "When the room is colder than the target, the boiler works harder; as it warms up, the boiler eases off"
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "The boiler generates heat that flows through radiators and warms the room"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "The warmer the room is compared to the cold outside, the more heat escapes through walls and windows"
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Heat loss cools down the room as energy escapes to the outside"
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t1"],
+      "name": "Thermostat stabilization",
+      "description": "When the room cools, the boiler kicks in and warms it; as it approaches the target, the boiler eases off, creating a balancing effect"
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t3", "t1"],
+      "name": "Heat loss cooling",
+      "description": "When the room is warmer, it loses more heat to the cold outside, which cools it back down, also creating a balancing effect"
+    }
+  ]
+}

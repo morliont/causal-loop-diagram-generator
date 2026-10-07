@@ -1,0 +1,181 @@
+{
+  "id": "09-tech-debt",
+  "title": "Shortcuts to hit the roadmap",
+  "source": "SaaS: shifting the burden (tech debt vs feature pressure)",
+  "difficulty": "hard",
+  "description": "I lead engineering at a 30-person SaaS startup. Sales has promised customers a long list of features, and the gap between what's promised and what's shipped keeps the pressure on. When we fall behind, the quickest way to catch up is to cut corners: skip tests, copy and paste instead of designing things properly, postpone upgrades. It works, and we ship faster for a sprint or two. But the shortcuts pile up, and some months later every change touches fragile code, takes twice as long and breaks something else, so we fall behind again and cut even more corners. Everyone knows we should set time aside to clean up the codebase, and when we did that for a month last year things really were faster afterwards, but whenever we're behind schedule, cleanup is the first thing that gets cancelled. The roadmap keeps slipping and the team is frustrated.",
+  "expected": {
+    "variables": [
+      {
+        "key": "gap",
+        "name": "Delivery gap",
+        "synonyms": [
+          "schedule gap",
+          "features behind schedule",
+          "backlog of promised features",
+          "delivery pressure",
+          "how far behind"
+        ],
+        "core": true
+      },
+      {
+        "key": "shortcuts",
+        "name": "Shortcuts taken",
+        "synonyms": ["cutting corners", "shortcuts", "quick fixes", "hacks", "skipped tests"],
+        "core": true
+      },
+      {
+        "key": "delivered",
+        "name": "Feature delivery rate",
+        "synonyms": ["features shipped", "shipping speed", "delivery rate", "output", "throughput"],
+        "core": true
+      },
+      {
+        "key": "debt",
+        "name": "Technical debt",
+        "synonyms": [
+          "tech debt",
+          "code quality problems",
+          "fragile code",
+          "messy codebase",
+          "code fragility"
+        ],
+        "core": true
+      },
+      {
+        "key": "speed",
+        "name": "Development speed",
+        "synonyms": [
+          "velocity",
+          "productivity",
+          "engineering speed",
+          "team speed",
+          "ease of change"
+        ],
+        "core": true
+      },
+      {
+        "key": "cleanup",
+        "name": "Time spent on cleanup",
+        "synonyms": [
+          "refactoring",
+          "cleanup",
+          "refactoring time",
+          "code cleanup",
+          "maintenance work"
+        ],
+        "core": true
+      },
+      {
+        "key": "promises",
+        "name": "Features promised",
+        "synonyms": [
+          "sales commitments",
+          "promised features",
+          "roadmap commitments",
+          "customer promises"
+        ],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "promises",
+        "to": "gap",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "gap",
+        "to": "shortcuts",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "shortcuts",
+        "to": "delivered",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "delivered",
+        "to": "gap",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "shortcuts",
+        "to": "debt",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "debt",
+        "to": "speed",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "speed",
+        "to": "delivered",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "gap",
+        "to": "cleanup",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "cleanup",
+        "to": "debt",
+        "polarity": "-",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "cleanup",
+        "to": "delivered",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["gap", "shortcuts", "delivered"],
+        "type": "B",
+        "core": true,
+        "story": "Falling behind leads to shortcuts, which speed up shipping and close the gap for a while."
+      },
+      {
+        "variables": ["gap", "shortcuts", "debt", "speed", "delivered"],
+        "type": "R",
+        "core": true,
+        "story": "Shortcuts pile up as debt that slows development months later, so we fall further behind and take more shortcuts."
+      },
+      {
+        "variables": ["gap", "cleanup", "debt", "speed", "delivered"],
+        "type": "R",
+        "core": true,
+        "story": "Being behind cancels cleanup, debt grows, development slows, and we fall even further behind."
+      },
+      {
+        "variables": ["gap", "cleanup", "delivered"],
+        "type": "B",
+        "core": false,
+        "story": "Cancelling cleanup frees time for features, which briefly closes the gap."
+      }
+    ]
+  },
+  "notes": "Shifting the burden with an eroded fundamental fix. Must-haves: the quick fix (shortcuts close the gap: balancing), the delayed side effect (shortcuts -> tech debt + with delay, debt -> speed -, giving a reinforcing loop), and cleanup being crowded out by the gap (gap -> cleanup -, cleanup -> debt -, delayed). Check sign counts: the shortcuts/debt loop has two minus links (debt -> speed, delivered -> gap) and is reinforcing; the cleanup loop has four and is also reinforcing. Common mistakes: debt -> speed drawn as plus, no delay on debt building up, or cleanup drawn as a fixed input rather than something the pressure suppresses. Using 'Bugs' or 'Rework' between debt and speed is fine."
+}

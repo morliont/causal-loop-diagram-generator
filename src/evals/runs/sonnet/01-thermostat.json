@@ -1,0 +1,97 @@
+{
+  "caseId": "01-thermostat",
+  "model": "sonnet",
+  "reply": "I drew two loops pulling on the room temperature: the boiler heating it up when it is below the thermostat setting, and heat leaking out through windows and walls. The room settles where the two balance, which on freezing nights is a bit below 20 because the leak is bigger and the boiler needs a gap to work harder.",
+  "commands": [
+    { "op": "setTitle", "title": "Thermostat and heat loss" },
+    {
+      "op": "setContext",
+      "text": "Why the living room settles slightly below the thermostat setting on very cold nights."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Room temperature",
+      "description": "How warm the living room is"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Gap to thermostat setting",
+      "description": "How many degrees the room is below the 20 degrees on the thermostat"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Boiler output",
+      "description": "How much heat the boiler sends to the radiators"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Heat loss",
+      "description": "How much heat leaks out through windows and walls"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Outside temperature",
+      "description": "How warm it is outside"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "The warmer the room gets, the closer it is to the temperature you asked for."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "The thermostat makes the boiler work harder the further the room is from the setting."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "The radiators give off the boiler's heat to the room, but warming the air takes a while."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Heat flows out faster the bigger the difference between inside and outside."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Heat that leaks out is no longer warming the room."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "The colder it is outside, the bigger the difference with the room, so more heat escapes."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3"],
+      "name": "Thermostat control",
+      "description": "A cold room makes the boiler work harder until the room is warm enough and the boiler eases off."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4"],
+      "name": "Leaking heat",
+      "description": "A warmer room leaks more heat to the outside, which cools it down again."
+    }
+  ]
+}

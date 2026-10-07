@@ -42,6 +42,17 @@ export function Workspace() {
   const [opened, setOpened] = useState<OpenedWorkspace | null>(null);
   useEffect(() => {
     let live = true;
+    // Development only: ?eval=<model>/<case> opens an eval draft (src/evals), unsaved.
+    const draft = new URLSearchParams(location.search).get("eval");
+    if (process.env.NODE_ENV === "development" && draft) {
+      void import("@/evals/drafts.json").then(({ default: drafts }) => {
+        const diagram = (drafts as Record<string, Diagram>)[draft];
+        if (live && diagram) setOpened({ diagram, store: null, owner: true, isNew: false });
+      });
+      return () => {
+        live = false;
+      };
+    }
     void openWorkspace(newDiagram).then((o) => live && setOpened(o));
     return () => {
       live = false;
