@@ -131,7 +131,8 @@ function LinkFields({
     <>
       <h2 className="cld-inspector-kind">Link</h2>
       <p className="cld-inspector-title">
-        {cause} <span aria-label="affects">→</span> {effect}
+        {cause} <span aria-hidden="true">→</span>
+        <span className="sr-only">affects</span> {effect}
       </p>
       <div className="cld-polarity" role="group" aria-label="Sign">
         {(["+", "-"] as const).map((p) => (

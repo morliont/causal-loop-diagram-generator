@@ -322,14 +322,21 @@ export function DiagramCanvas({
     canvasRef.current?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
+    const onCanvas = (target: EventTarget | null) =>
+      target === document.body ||
+      (target instanceof Element &&
+        !!canvasRef.current?.contains(target) &&
+        !target.closest("button, input, select, textarea, [contenteditable]"));
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         hideCardRef.current();
         if (!isTextField(e.target)) closeInspector();
       }
-      // Spec §7: Delete (or Backspace) removes the selected box or link.
-      if ((e.key === "Delete" || e.key === "Backspace") && !isTextField(e.target)) {
+      // Spec §7: Delete (or Backspace) removes the selected box or link, but only when
+      // focus is on the canvas itself: on a checkbox or button it would be a surprise.
+      const modified = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
+      if ((e.key === "Delete" || e.key === "Backspace") && !modified && onCanvas(e.target)) {
         if (deleteSelectedRef.current()) e.preventDefault();
       }
     };

@@ -167,7 +167,7 @@ export const SAMPLE_COMMANDS = [
   },
 ];
 
-/** The sample diagram shown on the home page until editing arrives (Plan 2b). */
+/** The example diagram a first visit starts from. */
 export function buildSampleDiagram(): Diagram {
   const empty = createEmptyDiagram({ id: SAMPLE_ID, now: SAMPLE_TIME });
   const { diagram, rejected } = applyBatch(empty, SAMPLE_COMMANDS, {
