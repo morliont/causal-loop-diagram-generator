@@ -28,8 +28,12 @@ export type EditorAction =
   | { type: "note"; text: string; tone: EditorNote["tone"] }
   | { type: "dismissNote" };
 
-export function startEditor(d: Diagram): EditorState {
-  return { history: startHistory(d), note: null };
+/** A problem found while opening (e.g. an unreadable saved diagram) starts as an error note. */
+export function startEditor(d: Diagram, problem?: string): EditorState {
+  return {
+    history: startHistory(d),
+    note: problem ? { id: 1, text: problem, tone: "error" } : null,
+  };
 }
 
 const withNote = (s: EditorState, text: string, tone: EditorNote["tone"]): EditorNote => ({

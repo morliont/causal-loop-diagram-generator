@@ -376,10 +376,15 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## 8. Storage, export and import
 
-- **IndexedDB** via `idb-keyval`: `index` (id, title, updatedAt), `diagram:{id}`, `chat:{id}`.
-- **Autosave:** debounced 500 ms after a change, and on `pagehide`.
+- **IndexedDB** via `idb-keyval`, database `cld-generator`: `diagram:{id}`, `meta:{id}` (id, title, updatedAt) and `chat:{id}`.
+  - Each diagram has its own `meta` record, written in the same transaction as the diagram. There is no shared index: a save never reads first, and two tabs never overwrite each other's list. A missing or unreadable `meta` is rebuilt from its diagram.
+- **Autosave:** debounced 500 ms after a change, and at once on `pagehide` and when the page becomes hidden. Status in the header: "Saving…", "Saved in this browser", or a warning.
+  - A save is one write-only transaction, started and committed (`IDBTransaction.commit()`) straight away over a connection kept open. Measured in Chromium: a write made as the page closes is lost if it waits for a read or a later tick.
+  - One save at a time, so an older version never lands after a newer one. A failed save is retried with the next change.
+- **Opening:** the most recently changed diagram that can be read; the id breaks ties. A first visit starts from the sample diagram with a new id (until "New diagram" exists, Plan 2b).
 - **Migrations:** every load and import passes through versioned migrations.
 - **Tab ownership:** a tab opening a diagram requests a Web Lock (`navigator.locks`) named after the diagram ID. If another tab holds it, the diagram opens **read-only** with a notice and reloads its content whenever the owning tab announces a save (BroadcastChannel). Locks are released automatically when a tab closes or crashes.
+  - _Interim (slice 4a):_ a tab without the lock does not save and says so in the header ("Open in another tab · changes here are not saved"); read-only editing and reloading on the owner's saves follow in slice 4b.
 - **Durability:**
   - Request `navigator.storage.persist()` on first save.
   - Banner when a changed diagram hasn't been exported for 7 days (Safari can delete website storage after 7 days without a visit).
