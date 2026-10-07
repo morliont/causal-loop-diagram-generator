@@ -416,11 +416,13 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
   - Unlock: 5 attempts per minute per IP.
   - Chat: 30 messages per hour per `visitorId`, and 100 per hour per IP.
   - Suggest: 60 suggestions per hour per `visitorId`.
-- **Global daily token budget** (`DAILY_TOKEN_BUDGET`, default 1,000,000; Redis key per UTC day):
+- **Global daily token budget** (`DAILY_TOKEN_BUDGET`, default 300,000 while the owner is the only user — about $1 a day with Sonnet 5.5; Redis key per UTC day):
   1. Before each model call: reserve estimated input tokens (request characters ÷ 3) plus the output limit, with an atomic increment. If that exceeds the budget, release it and refuse with a friendly message.
   2. After the call: replace the reservation with actual usage (input + output + cache writes + cache reads).
 - Request caps (§4) and per-turn limits (§6).
 - Monthly spending limit in the Anthropic console.
+- **Provider and models (decided 2026-10-07):** the Anthropic API directly, not a router such as OpenRouter (5.5% fee on credits, one more party seeing diagram text, a translated API). The model call lives in one small server module so a switch stays cheap. Revisit when other users should pay for their own use (OpenRouter's OAuth lets them connect their own account) or evals favour another provider's model.
+- **No top-tier models:** chat uses Sonnet 5.5 at most and Haiku 4.5 when the evals show it is good enough; Opus and Fable are not used.
 - **Preview deployments:** Vercel Deployment Protection enabled; a separate Anthropic key with a low spending limit.
 
 ### Security
@@ -472,18 +474,18 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 
 ## 13. Configuration
 
-| Variable                                                                           | Purpose                                               |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                                                                | Claude API (separate keys for preview and production) |
-| `ACCESS_CODE`                                                                      | Shared access code                                    |
-| `COOKIE_SECRET`                                                                    | HMAC key for cookies (≥ 32 random bytes)              |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                               | Rate limits and token budget                          |
-| `DAILY_TOKEN_BUDGET`                                                               | Default 1,000,000                                     |
-| `RATE_CHAT_PER_VISITOR_HOUR`, `RATE_CHAT_PER_IP_HOUR`, `RATE_UNLOCK_PER_IP_MINUTE` | Defaults 30, 100, 5                                   |
-| `CLAUDE_MODEL`                                                                     | Model ID chosen by evals                              |
-| `SUGGEST_MODEL`                                                                    | Small model for text suggestions (default Haiku 4.5)  |
-| `RATE_SUGGEST_PER_VISITOR_HOUR`                                                    | Default 60                                            |
-| `NEXT_PUBLIC_SENTRY_DSN`                                                           | Browser error reporting                               |
+| Variable                                                                           | Purpose                                                    |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                                                | Claude API (separate keys for preview and production)      |
+| `ACCESS_CODE`                                                                      | Shared access code                                         |
+| `COOKIE_SECRET`                                                                    | HMAC key for cookies (≥ 32 random bytes)                   |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                               | Rate limits and token budget                               |
+| `DAILY_TOKEN_BUDGET`                                                               | Default 300,000 (single-user phase)                        |
+| `RATE_CHAT_PER_VISITOR_HOUR`, `RATE_CHAT_PER_IP_HOUR`, `RATE_UNLOCK_PER_IP_MINUTE` | Defaults 30, 100, 5                                        |
+| `CLAUDE_MODEL`                                                                     | Sonnet 5.5 or Haiku 4.5, chosen by evals; never Opus/Fable |
+| `SUGGEST_MODEL`                                                                    | Small model for text suggestions (default Haiku 4.5)       |
+| `RATE_SUGGEST_PER_VISITOR_HOUR`                                                    | Default 60                                                 |
+| `NEXT_PUBLIC_SENTRY_DSN`                                                           | Browser error reporting                                    |
 
 ## Appendix A — Tooling
 
