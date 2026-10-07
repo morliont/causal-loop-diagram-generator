@@ -29,6 +29,7 @@ const withId = (id: keyof typeof ids, updatedAt = sample.updatedAt) => ({
   updatedAt,
 });
 const fresh = () => withId("new");
+const T = "2026-10-07T09:00:00.000Z";
 
 describe("openLatest", () => {
   it("starts a new diagram when nothing is saved", async () => {
@@ -42,21 +43,21 @@ describe("openLatest", () => {
       source: "user",
       now: "2026-10-07T10:00:00.000Z",
     }).diagram;
-    await saveDiagram(kv, renamed);
+    await saveDiagram(kv, renamed, "2026-10-07T12:00:00.000Z");
     expect(await openLatest(kv, fresh)).toEqual({ kind: "saved", diagram: renamed });
   });
 
   it("opens the most recently changed diagram", async () => {
     const { kv } = memoryStore();
-    await saveDiagram(kv, withId("b", "2026-10-07T10:00:00.000Z"));
-    await saveDiagram(kv, withId("a", "2026-10-05T10:00:00.000Z"));
+    await saveDiagram(kv, withId("b"), "2026-10-07T10:00:00.000Z");
+    await saveDiagram(kv, withId("a"), "2026-10-05T10:00:00.000Z");
     expect((await openLatest(kv, fresh)).diagram.id).toBe(ids.b);
   });
 
   it("skips an unreadable diagram, says so, and leaves it as it is", async () => {
     const { kv, map } = memoryStore();
-    await saveDiagram(kv, withId("old", "2026-10-01T10:00:00.000Z"));
-    await saveDiagram(kv, withId("bad", "2026-10-07T10:00:00.000Z"));
+    await saveDiagram(kv, withId("old"), "2026-10-01T10:00:00.000Z");
+    await saveDiagram(kv, withId("bad"), "2026-10-07T10:00:00.000Z");
     map.set(`diagram:${ids.bad}`, { schemaVersion: 1, nonsense: true });
     const opened = await openLatest(kv, fresh);
     expect(opened.diagram.id).toBe(ids.old);
@@ -66,7 +67,7 @@ describe("openLatest", () => {
 
   it("starts a new diagram when the only one is unreadable", async () => {
     const { kv, map } = memoryStore();
-    await saveDiagram(kv, withId("bad"));
+    await saveDiagram(kv, withId("bad"), T);
     map.set(`diagram:${ids.bad}`, "garbage");
     const opened = await openLatest(kv, fresh);
     expect(opened.kind).toBe("new");
@@ -75,7 +76,7 @@ describe("openLatest", () => {
 
   it("rebuilds a missing or unreadable summary from the diagram", async () => {
     const { kv, map } = memoryStore();
-    await saveDiagram(kv, withId("a"));
+    await saveDiagram(kv, withId("a"), T);
     map.set(`meta:${ids.a}`, "garbage");
     expect((await openLatest(kv, fresh)).diagram.id).toBe(ids.a);
     map.delete(`meta:${ids.a}`);
@@ -87,7 +88,7 @@ describe("saveDiagram", () => {
   it("writes the diagram and its summary together", async () => {
     const { kv, map } = memoryStore();
     const renamed = { ...withId("a", "2026-10-07T12:00:00.000Z"), title: "Renamed" };
-    await saveDiagram(kv, renamed);
+    await saveDiagram(kv, renamed, "2026-10-07T12:00:00.000Z");
     expect(map.get(`diagram:${ids.a}`)).toEqual(renamed);
     expect(map.get(`meta:${ids.a}`)).toEqual({
       id: ids.a,
@@ -104,7 +105,7 @@ describe("saveDiagram", () => {
       setMany: (e) => (calls.push("setMany"), kv.setMany(e)),
       keys: () => (calls.push("keys"), kv.keys()),
     };
-    void saveDiagram(spy, withId("a"));
+    void saveDiagram(spy, withId("a"), T);
     expect(calls).toEqual(["setMany"]);
   });
 });

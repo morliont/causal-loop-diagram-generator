@@ -38,32 +38,40 @@ describe("createAutosaver", () => {
     expect(saved).toEqual(["1"]);
   });
 
-  it("never lets an older save finish after a newer one", async () => {
-    const finished: string[] = [];
+  it("starts a newer save at once, even while an older one is still running", async () => {
+    const started: string[] = [];
+    const statuses: SaveStatus[] = [];
     let release!: () => void;
     const slow = new Promise<void>((r) => (release = r));
     const saver = createAutosaver(
       async (d) => {
+        started.push(d.title);
         if (d.title === "1") await slow;
-        finished.push(d.title);
       },
-      () => {},
+      (s) => statuses.push(s),
     );
     saver.schedule(version(1));
     const first = saver.flush();
     saver.schedule(version(2));
-    const second = saver.flush();
+    void saver.flush();
+    expect(started).toEqual(["1", "2"]);
+    await Promise.resolve();
+    // The newest save finished first and reported; the older one stays silent.
+    expect(statuses.at(-1)).toBe("saved");
+    const count = statuses.length;
     release();
-    await Promise.all([first, second]);
-    expect(finished).toEqual(["1", "2"]);
+    await first;
+    expect(statuses.length).toBe(count);
   });
 
-  it("reports a failed save and recovers with the next change", async () => {
+  it("keeps a failed change and retries it on the next flush", async () => {
     const statuses: SaveStatus[] = [];
+    const saved: string[] = [];
     let fail = true;
     const saver = createAutosaver(
-      async () => {
+      async (d) => {
         if (fail) throw new Error("quota");
+        saved.push(d.title);
       },
       (s) => statuses.push(s),
     );
@@ -71,9 +79,33 @@ describe("createAutosaver", () => {
     await saver.flush();
     expect(statuses.at(-1)).toBe("failed");
     fail = false;
+    await saver.flush();
+    expect(saved).toEqual(["1"]);
+    expect(statuses.at(-1)).toBe("saved");
+  });
+
+  it("does not retry an older failed change once a newer one was saved", async () => {
+    const saved: string[] = [];
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const saver = createAutosaver(
+      async (d) => {
+        if (d.title === "1") {
+          await slow;
+          throw new Error("quota");
+        }
+        saved.push(d.title);
+      },
+      () => {},
+    );
+    saver.schedule(version(1));
+    const first = saver.flush();
     saver.schedule(version(2));
     await saver.flush();
-    expect(statuses.at(-1)).toBe("saved");
+    release();
+    await first;
+    await saver.flush();
+    expect(saved).toEqual(["2"]);
   });
 
   it("drops a waiting change when disposed", async () => {

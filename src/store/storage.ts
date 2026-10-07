@@ -17,6 +17,10 @@ export interface KeyValueStore {
 export interface DiagramMeta {
   id: string;
   title: string;
+  /**
+   * When it was last saved. Not the diagram's own updatedAt, which undo turns back:
+   * the diagram worked on last must still open first.
+   */
   updatedAt: string;
 }
 
@@ -82,8 +86,8 @@ export async function openLatest(kv: KeyValueStore, makeNew: () => Diagram): Pro
  * nothing: only then does a save begun as the page closes (spec §8: on pagehide)
  * survive. Measured in Chromium: a write that waits for a read or a later tick is lost.
  */
-export function saveDiagram(kv: KeyValueStore, d: Diagram): Promise<void> {
-  const meta: DiagramMeta = { id: d.id, title: d.title, updatedAt: d.updatedAt };
+export function saveDiagram(kv: KeyValueStore, d: Diagram, savedAt: string): Promise<void> {
+  const meta: DiagramMeta = { id: d.id, title: d.title, updatedAt: savedAt };
   return kv.setMany([
     [diagramKey(d.id), d],
     [metaKey(d.id), meta],
