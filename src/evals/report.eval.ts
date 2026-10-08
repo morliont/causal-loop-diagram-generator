@@ -8,11 +8,13 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** Where `pnpm dev` serves the app; the draft opens unsaved (development only). */
 const draftUrl = (s: Score) => `http://localhost:3000/?eval=${s.model}/${s.caseId}`;
+/** The run whose drafts the app offers as examples (src/sample/examples.json). */
+const EXAMPLES_MODEL = "sonnet-v2";
 
 /**
  * Scores every stored run against its case and writes report.md (for reading) and
  * drafts.json (the drafts as diagrams, opened in the app in development with
- * ?eval=<model>/<case>).
+ * ?eval=<model>/<case>), plus the examples the app offers in the Diagrams menu.
  */
 it("writes the eval report", () => {
   const cases = readdirSync(join(dir, "cases"))
@@ -101,5 +103,10 @@ it("writes the eval report", () => {
   writeFileSync(
     join(dir, "drafts.json"),
     JSON.stringify(Object.fromEntries(scores.map((s) => [`${s.model}/${s.caseId}`, s.diagram]))),
+  );
+  const examples = scores.filter((s) => s.model === EXAMPLES_MODEL && s.valid);
+  writeFileSync(
+    join(process.cwd(), "src/sample/examples.json"),
+    JSON.stringify(Object.fromEntries(examples.map((s) => [s.caseId, s.diagram]))),
   );
 });
