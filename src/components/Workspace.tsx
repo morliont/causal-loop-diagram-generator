@@ -7,6 +7,7 @@ import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
 import { DiagramMenu, type DeleteResult, type MenuState } from "@/components/DiagramMenu";
+import { ExportMenu } from "@/components/ExportMenu";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
 import { CAPS } from "@/model/caps";
@@ -342,6 +343,7 @@ function Editor({
         <span className="sr-only" role="status">
           {warning ? saveText : ""}
         </span>
+        <ExportMenu diagram={diagram} />
         <DiagramMenu
           current={{ id: diagram.id, title: diagram.title }}
           canSave={opened.store !== null}
