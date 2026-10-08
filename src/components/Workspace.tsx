@@ -34,14 +34,7 @@ function newUuid(): string {
 /** Until there is a "New diagram" button, a first visit starts from the sample. */
 const newDiagram = (): Diagram => {
   const now = new Date().toISOString();
-  // The sample's title is not the user's choice, so the AI may still rename it (spec §5).
-  return {
-    ...buildSampleDiagram(),
-    id: newUuid(),
-    titleSetByUser: false,
-    createdAt: now,
-    updatedAt: now,
-  };
+  return { ...buildSampleDiagram(), id: newUuid(), createdAt: now, updatedAt: now };
 };
 
 /** Opens the saved diagram (spec §8), then hands it to the editor. */
@@ -135,7 +128,7 @@ function Editor({ opened }: { opened: OpenedWorkspace }) {
   const [{ history, note }, dispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
   );
-  const diagram = history.present;
+  const diagram = history.present.diagram;
   const status = useAutosave(diagram, opened);
   const saveText =
     opened.store === null
