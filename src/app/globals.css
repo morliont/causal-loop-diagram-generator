@@ -195,9 +195,22 @@ p.cld-menu-meta {
   gap: 2px;
   opacity: 0;
 }
+.cld-menu-actions {
+  pointer-events: none;
+}
 .cld-menu-row:hover .cld-menu-actions,
 .cld-menu-row:focus-within .cld-menu-actions {
   opacity: 1;
+  pointer-events: auto;
+}
+/* Touch screens have no hover: show the actions, so nothing invisible can be tapped. */
+@media (hover: none) {
+  .cld-menu-actions {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    padding: 0 10px 8px;
+  }
 }
 .cld-menu-actions button {
   padding: 2px 6px;

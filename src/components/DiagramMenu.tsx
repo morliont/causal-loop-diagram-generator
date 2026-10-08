@@ -61,6 +61,13 @@ export function DiagramMenu({
   const [saved, setSaved] = useState<DiagramMeta[] | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // While an action runs, every other button waits (no opening a diagram being deleted).
+  const [busy, setBusy] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  // The confirmation replaces the row, and with it the focused Delete button.
+  useEffect(() => {
+    if (confirming) cancelButton.current?.focus();
+  }, [confirming]);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -83,29 +90,50 @@ export function DiagramMenu({
     setConfirming(null);
     if (refocus) toggle.current?.focus();
   };
-  const run = async (action: () => Promise<string | null>) => {
-    const problem = await action();
-    // On success the editor is replaced and the workspace moves focus to this button.
-    if (problem) setMessage({ text: problem, tone: "error" });
+  /** Runs one action at a time, so nothing else happens to the diagrams meanwhile. */
+  const exclusive = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
   };
-  const remove = async (id: string, title: string) => {
+  const run = (action: () => Promise<string | null>) =>
+    exclusive(async () => {
+      const problem = await action();
+      // On success the editor is replaced and the workspace moves focus to the toggle.
+      if (problem) setMessage({ text: problem, tone: "error" });
+    });
+  const remove = (id: string, title: string) =>
+    exclusive(async () => {
+      const result = await onDelete(id);
+      setConfirming(null);
+      if ("problem" in result) setMessage({ text: result.problem, tone: "error" });
+      else
+        setMessage({
+          text: `Deleted “${title}”.`,
+          tone: "info",
+          ...(result.removed ? { undo: result.removed } : {}),
+        });
+      setReload((n) => n + 1);
+      toggle.current?.focus();
+    });
+  const undoDelete = (d: Diagram) =>
+    exclusive(async () => {
+      const problem = await onRestore(d);
+      setMessage(
+        problem
+          ? { text: problem, tone: "error" }
+          : { text: `Restored “${d.title}”.`, tone: "info" },
+      );
+      setReload((n) => n + 1);
+      toggle.current?.focus();
+    });
+  const cancelDelete = () => {
     setConfirming(null);
-    const result = await onDelete(id);
-    if ("problem" in result) setMessage({ text: result.problem, tone: "error" });
-    else
-      setMessage({
-        text: `Deleted “${title}”.`,
-        tone: "info",
-        ...(result.removed ? { undo: result.removed } : {}),
-      });
-    setReload((n) => n + 1);
-  };
-  const undoDelete = async (d: Diagram) => {
-    const problem = await onRestore(d);
-    setMessage(
-      problem ? { text: problem, tone: "error" } : { text: `Restored “${d.title}”.`, tone: "info" },
-    );
-    setReload((n) => n + 1);
+    toggle.current?.focus();
   };
 
   const listed = saved ?? [];
@@ -117,11 +145,16 @@ export function DiagramMenu({
   const row = (id: string, title: string, meta: string, isCurrent: boolean, manageable: boolean) =>
     confirming === id ? (
       <li key={id} className="cld-menu-confirm">
-        <span>Delete “{title}”?</span>
-        <button type="button" className="cld-menu-danger" onClick={() => void remove(id, title)}>
+        <span>{busy ? `Deleting “${title}”…` : `Delete “${title}”?`}</span>
+        <button
+          type="button"
+          className="cld-menu-danger"
+          aria-disabled={busy}
+          onClick={() => void remove(id, title)}
+        >
           Delete
         </button>
-        <button type="button" onClick={() => setConfirming(null)}>
+        <button ref={cancelButton} type="button" aria-disabled={busy} onClick={cancelDelete}>
           Cancel
         </button>
       </li>
@@ -131,13 +164,13 @@ export function DiagramMenu({
           type="button"
           className="cld-menu-open"
           aria-current={isCurrent ? "true" : undefined}
-          aria-disabled={!isCurrent && blocked !== null}
+          aria-disabled={!isCurrent && (blocked !== null || busy)}
           onClick={() => (isCurrent ? close(true) : blocked === null && void run(() => onOpen(id)))}
         >
           <span className="cld-menu-title">{title}</span>
           <span className="cld-menu-meta">{meta}</span>
         </button>
-        {manageable && blocked === null && (
+        {manageable && blocked === null && !busy && (
           <span className="cld-menu-actions">
             <button
               type="button"
@@ -165,11 +198,14 @@ export function DiagramMenu({
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         e.preventDefault();
-        if (confirming) setConfirming(null);
+        if (confirming) cancelDelete();
         else close(true);
       }}
       onBlur={(e) => {
-        if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(false);
+        // Only when focus moves somewhere else: a focused button that disappears (the row
+        // swapped for its confirmation, the editor replaced) must not close the menu.
+        const to = e.relatedTarget as Node | null;
+        if (open && to && !root.current?.contains(to)) close(false);
       }}
     >
       <button
@@ -190,7 +226,7 @@ export function DiagramMenu({
           <button
             type="button"
             className="cld-menu-new"
-            aria-disabled={newBlocked !== null}
+            aria-disabled={newBlocked !== null || busy}
             aria-describedby={newBlocked ? "cld-menu-new-why" : undefined}
             onClick={() => newBlocked === null && void run(onNew)}
           >
@@ -202,7 +238,11 @@ export function DiagramMenu({
             )}
           </button>
           {message && (
-            <p className="cld-menu-message" data-tone={message.tone} role="status">
+            <p
+              className="cld-menu-message"
+              data-tone={message.tone}
+              role={message.tone === "error" ? "alert" : "status"}
+            >
               {message.text}
               {message.undo && (
                 <button type="button" onClick={() => void undoDelete(message.undo!)}>

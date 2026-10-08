@@ -130,4 +130,20 @@ describe("createAutosaver", () => {
     void saver.flush();
     expect(saved).toEqual(["1"]);
   });
+
+  it("holds every save while paused, and saves the waiting change after resuming", async () => {
+    const saved: string[] = [];
+    const saver = createAutosaver(
+      async (d) => void saved.push(d.title),
+      () => {},
+    );
+    const resume = saver.pause();
+    saver.schedule(version(1));
+    await saver.flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(saved).toEqual([]);
+    resume();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(saved).toEqual(["1"]);
+  });
 });

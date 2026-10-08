@@ -106,17 +106,22 @@ export function Workspace() {
   const onDelete = useCallback(
     async (id: string): Promise<DeleteResult> => {
       if (!opened || switching.current) return { problem: "Please try again." };
-      if (id !== opened.diagram.id) return deleteDiagram(id, false);
       switching.current = true;
       try {
+        if (id !== opened.diagram.id) return await deleteDiagram(id, false);
         await saver.current?.flush();
+        // From here on nothing of this diagram may be written again (a change, the save
+        // timer, pagehide), or the deleted diagram would come back.
+        const resume = saver.current?.pause();
         const result = await deleteDiagram(id, true);
-        if ("problem" in result) return result;
+        if ("problem" in result) {
+          resume?.();
+          return result;
+        }
+        saver.current?.dispose();
         const rest = await savedDiagrams();
         const next =
           (rest[0] ? await openExisting(rest[0].id) : null) ?? (await openBlankDiagram());
-        // A change made while deleting must not bring the diagram back.
-        saver.current?.dispose();
         focusMenu.current = true;
         setOpened(next);
         return result;
@@ -130,12 +135,19 @@ export function Workspace() {
   /** Saves a copy of a diagram (the open one with its latest change) and opens it. */
   const onDuplicate = useCallback(
     async (id: string): Promise<string | null> => {
-      if (!opened) return null;
-      if (id === opened.diagram.id && (await saver.current?.flush()) === false)
-        return "This diagram could not be saved, so it was not copied.";
-      const copy = await duplicateDiagram(id);
+      if (!opened || switching.current) return null;
+      switching.current = true;
+      let copy: string | null;
+      try {
+        if (id === opened.diagram.id && (await saver.current?.flush()) === false)
+          return "This diagram could not be saved, so it was not copied.";
+        copy = await duplicateDiagram(id);
+      } finally {
+        switching.current = false;
+      }
       if (!copy) return "That diagram could not be copied.";
-      return switchTo(() => openExisting(copy));
+      const created = copy;
+      return switchTo(() => openExisting(created));
     },
     [opened, switchTo],
   );
@@ -335,7 +347,7 @@ function Editor({
           canSave={opened.store !== null}
           locked={locked}
           // A blank new diagram is not stored yet, so it cannot be copied or deleted.
-          currentSaved={status !== null}
+          currentSaved={!opened.unsaved || status !== null}
           onOpen={onOpen}
           onNew={onNew}
           onDelete={onDelete}
