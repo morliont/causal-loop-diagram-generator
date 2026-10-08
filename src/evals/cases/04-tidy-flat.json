@@ -1,0 +1,119 @@
+{
+  "id": "04-tidy-flat",
+  "title": "My flat slowly got messier without me noticing",
+  "source": "Meadows-inspired: drift to low performance (eroding goals)",
+  "difficulty": "medium",
+  "description": "When I moved into my flat three years ago I kept it spotless: dishes done every evening, floors vacuumed twice a week. Since then my job got busier and I let things slip a bit here and there. What bothers me is that I never feel bad about it. I look around, think 'that's about normal', and do roughly enough cleaning to keep it looking the way it usually does. When it looks messier than I'm used to, I'll do a big cleanup. But what I'm used to has quietly crept down over the months, so my idea of 'acceptable' is now much lower than it was. A friend visited last week and was shocked, and honestly, looking at old photos, so was I. How did I end up here without noticing?",
+  "expected": {
+    "variables": [
+      {
+        "key": "tidy",
+        "name": "Tidiness of the flat",
+        "synonyms": [
+          "tidiness",
+          "cleanliness",
+          "how clean the flat is",
+          "state of the flat",
+          "perceived tidiness"
+        ],
+        "core": true
+      },
+      {
+        "key": "standard",
+        "name": "Tidiness standard",
+        "synonyms": [
+          "standard",
+          "what I consider acceptable",
+          "expectations",
+          "desired tidiness",
+          "goal",
+          "acceptable level"
+        ],
+        "core": true
+      },
+      {
+        "key": "gap",
+        "name": "Gap between standard and tidiness",
+        "synonyms": [
+          "gap",
+          "how far below standard",
+          "discrepancy",
+          "mess beyond acceptable",
+          "shortfall"
+        ],
+        "core": true
+      },
+      {
+        "key": "effort",
+        "name": "Cleaning effort",
+        "synonyms": ["cleaning", "time spent cleaning", "housework", "cleanup effort", "tidying"],
+        "core": true
+      },
+      {
+        "key": "work",
+        "name": "Job workload",
+        "synonyms": ["busyness", "work pressure", "workload", "time available", "busy job"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "tidy",
+        "to": "gap",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "standard",
+        "to": "gap",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "gap",
+        "to": "effort",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "effort",
+        "to": "tidy",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "tidy",
+        "to": "standard",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "work",
+        "to": "effort",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["tidy", "gap", "effort"],
+        "type": "B",
+        "core": true,
+        "story": "When the flat looks messier than my standard, the gap prompts more cleaning, which brings tidiness back up."
+      },
+      {
+        "variables": ["tidy", "standard", "gap", "effort"],
+        "type": "R",
+        "core": true,
+        "story": "As the flat gets messier my standard slowly drops to match it, the gap shrinks, I clean less, and it gets messier still."
+      }
+    ]
+  },
+  "notes": "The key insight is that the standard is not fixed: it is pulled toward the current state (tidiness -> standard +, with a delay, since it 'crept down over the months'). Drafts that treat the standard as an external constant miss the whole story. Signs to check: tidiness -> gap is minus, standard -> gap is plus. If a draft uses 'Mess' instead of tidiness, all signs touching it flip; judge loop types, not the raw signs. A separate 'perceived tidiness' node between tidiness and the gap/standard is fine. Workload is the external push that started the slide, not part of either loop."
+}

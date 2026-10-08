@@ -1,0 +1,108 @@
+{
+  "caseId": "06-car-dealer",
+  "model": "haiku",
+  "reply": "I mapped the inventory swing you're trapped in: a month-long delivery delay combined with your smoothed sales forecast creates an oscillation. When you notice demand climbing, you order more, but nothing arrives for a month, so you order even more—then everything hits at once and you overcorrect.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Inventory oscillation"
+    },
+    {
+      "op": "setContext",
+      "text": "Why inventory swings between shortage and surplus after sales jumped 10% and stayed high."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Weekly sales",
+      "description": "How many cars are sold each week."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Perceived sales",
+      "description": "The dealer's running average of recent sales, updated with a lag."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Inventory",
+      "description": "Cars on the lot available for sale."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Inventory gap",
+      "description": "How far below the 3-week target inventory the lot currently is."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Orders",
+      "description": "Cars ordered from the manufacturer per week."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Supply in transit",
+      "description": "Cars in the delivery pipeline from orders, waiting to arrive."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Actual sales gradually update the dealer's running average over a few weeks."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Each car sold removes inventory from the lot."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Higher perceived sales raise the target inventory, widening the gap if stock stays flat."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "More cars on the lot shrink the shortage gap."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "A bigger shortage triggers larger orders."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Orders enter a month-long delivery pipeline."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Cars arrive from the pipeline and replenish the lot."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t4", "t5", "t6", "t3"],
+      "name": "Ordering whipsaw",
+      "description": "A shortage gap triggers orders, but the month-long delivery delay makes you keep ordering while waiting. When cars finally arrive in a pile, inventory overshoots, you slash orders, and shortage returns a month later."
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "id": "08-fishing-fleet",
+  "title": "Harbour fleet outgrowing the fish",
+  "source": "Meadows-inspired: renewable resource (fishery with a growing fleet)",
+  "difficulty": "hard",
+  "description": "I fish out of a small harbour town. Twenty years ago there were a dozen boats and the catch was steady. Good years meant good money, and people put their profits into bigger boats, better sonar and more boats; we're about forty boats now. For a while the total catch kept climbing. But these days it takes far longer to fill the hold, and the fish we land are smaller. When the cod are plentiful you catch a lot with little effort; when they're scarce you burn fuel for half a load. The stock breeds back if you leave it alone, but it takes years for young fish to grow big enough to catch, and the old-timers say that when there are very few left, they hardly recover at all. Meanwhile the new boats are on loans, so nobody can afford to sit at the dock. I'm worried we're taking fish faster than they can come back.",
+  "expected": {
+    "variables": [
+      {
+        "key": "stock",
+        "name": "Fish stock",
+        "synonyms": ["fish population", "cod stock", "fish", "stock of fish", "fish in the sea"],
+        "core": true
+      },
+      {
+        "key": "regen",
+        "name": "Fish regeneration",
+        "synonyms": [
+          "new fish",
+          "breeding",
+          "reproduction",
+          "recruitment",
+          "regrowth",
+          "young fish reaching catchable size"
+        ],
+        "core": true
+      },
+      {
+        "key": "catch",
+        "name": "Total catch",
+        "synonyms": ["catch", "fish caught", "landings", "harvest", "catch rate"],
+        "core": true
+      },
+      {
+        "key": "fleet",
+        "name": "Fleet size",
+        "synonyms": [
+          "number of boats",
+          "boats",
+          "fishing fleet",
+          "fishing capacity",
+          "fishing effort"
+        ],
+        "core": true
+      },
+      {
+        "key": "profit",
+        "name": "Fishing profits",
+        "synonyms": ["profits", "income", "earnings", "revenue", "money"],
+        "core": true
+      },
+      {
+        "key": "invest",
+        "name": "Investment in boats",
+        "synonyms": [
+          "investment",
+          "boat purchases",
+          "new boats",
+          "capital investment",
+          "spending on boats"
+        ],
+        "core": true
+      },
+      {
+        "key": "debt",
+        "name": "Boat loans",
+        "synonyms": ["loans", "debt", "loan repayments", "financing", "debt burden"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "stock",
+        "to": "regen",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "regen",
+        "to": "stock",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "stock",
+        "to": "catch",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "fleet",
+        "to": "catch",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "catch",
+        "to": "stock",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "catch",
+        "to": "profit",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "profit",
+        "to": "invest",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "invest",
+        "to": "fleet",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "invest",
+        "to": "debt",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "debt",
+        "to": "catch",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["fleet", "catch", "profit", "invest"],
+        "type": "R",
+        "core": true,
+        "story": "A bigger fleet catches more, profits get reinvested in boats, and the fleet grows again."
+      },
+      {
+        "variables": ["stock", "catch"],
+        "type": "B",
+        "core": true,
+        "story": "Heavy fishing thins the stock, and a thinner stock yields a smaller catch."
+      },
+      {
+        "variables": ["stock", "regen"],
+        "type": "R",
+        "core": false,
+        "story": "More fish breed more young fish, which grow the stock; with very few fish left, regrowth collapses."
+      }
+    ]
+  },
+  "notes": "The essentials: a reinforcing investment engine (fleet -> catch -> profit -> investment -> fleet, all plus) running against the fish stock, which falls with catch (minus) and limits catch (stock -> catch plus). The regeneration of the stock should appear with a delay (years for young fish to grow); its own reinforcing self-loop explains why a depleted stock barely recovers, and is a strong extra. Common mistakes: catch -> stock drawn as plus; omitting stock -> catch so the fish never constrain the fleet; no delay on regeneration. Splitting catch into 'catch per boat' (driven by stock) times fleet is equally correct. Loans that force boats to keep fishing are a good extra."
+}

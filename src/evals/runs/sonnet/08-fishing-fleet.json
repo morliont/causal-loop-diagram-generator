@@ -1,0 +1,144 @@
+{
+  "caseId": "08-fishing-fleet",
+  "model": "sonnet",
+  "reply": "I drew how good catches fund more boats and more fishing effort, how that catch draws down the cod stock that the catch itself depends on, and how the stock slowly rebuilds through young fish. Loan payments are in there too, since they keep the boats at sea even when catches are thin.",
+  "commands": [
+    { "op": "setTitle", "title": "Overfishing in the harbour" },
+    {
+      "op": "setContext",
+      "text": "Why a growing fishing fleet is catching fish faster than the cod stock can recover."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Fish stock",
+      "description": "How many adult cod are in the sea"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Total catch",
+      "description": "How much fish the fleet lands per year"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Fishing effort",
+      "description": "How many days at sea the whole fleet puts in"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Fleet profits",
+      "description": "How much money the fleet earns from the catch"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Number of boats",
+      "description": "How many boats fish out of the harbour"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Loan payments",
+      "description": "How much the fleet owes each month on boats and equipment"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Young fish",
+      "description": "How many young cod are growing up toward catchable size"
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "More boats means more fishing days on the water."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More time spent fishing means more fish hauled in."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "When cod are plentiful, each day at sea fills the hold faster."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Every fish landed is one fewer left in the sea to breed."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Landed fish are sold for money."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Good years pay for bigger boats and extra boats, but building and buying them takes time."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "New boats are bought on loans that must be repaid."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "With loans to repay, nobody can afford to leave the boat at the dock."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t7",
+      "polarity": "+",
+      "explanation": "Adult cod spawn, and a bigger stock spawns more young."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t1",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Young fish take years to grow big enough to be caught and to breed themselves."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t5", "t3", "t2", "t4"],
+      "name": "Bigger fleet",
+      "description": "Good catches pay for more boats, which fish harder and catch even more."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Fishing down the stock",
+      "description": "Every fish caught leaves fewer in the sea, so the next catch comes harder."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t7"],
+      "name": "Stock rebuilding",
+      "description": "A healthy stock breeds young fish that later grow up to replace what was caught."
+    }
+  ]
+}

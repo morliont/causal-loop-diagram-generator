@@ -1,0 +1,87 @@
+{
+  "caseId": "02-discount-war",
+  "model": "haiku",
+  "reply": "I drew the two loops trapping you both in deeper discounts. One is pure competition: their discounts push yours up, yours push theirs up, and neither side dares stop. The other is internal: your discounts shrink margins, so you need more deals to hit targets, driving you to discount even more.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Discount war spiral"
+    },
+    {
+      "op": "setContext",
+      "text": "Why competitive pressure and margin squeeze combine to trap both sales teams in a race to the bottom."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Our discount depth",
+      "description": "The average discount percentage we offer on deals."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Competitor discount depth",
+      "description": "The average discount percentage our competitor offers on deals."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Our profit margin",
+      "description": "How much profit we make per deal after offering discounts."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Revenue target pressure",
+      "description": "How urgent it feels to hit quarterly revenue or deal-volume targets."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "When competitors discount more, we lose deals and feel forced to match their pricing to stay competitive."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Deeper discounts reduce the profit margin we make on each deal sold."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Lower margins mean we need to close more deals to hit the same revenue target."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Pressure to hit targets pushes your team to offer even deeper discounts to win more deals."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Your discounts win you deals from them, so they lose business and respond with even deeper discounts."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t1"],
+      "name": "Competitive escalation",
+      "description": "Your discounts beat their offers, they feel the loss and discount more, your team sees their moves and discounts again."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t3", "t4"],
+      "name": "Margin squeeze spiral",
+      "description": "Discounts cut your margins, lower margins force you to chase volume, chasing volume means even deeper discounts."
+    }
+  ]
+}

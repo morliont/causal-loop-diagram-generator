@@ -1,0 +1,87 @@
+{
+  "caseId": "09-tech-debt",
+  "model": "haiku",
+  "reply": "I drew the reinforcing loop where schedule pressure drives shortcuts, which accumulate as technical debt and slow development down, causing delays that heighten pressure even further. The debt's impact has a lag—shortcuts show up months later as slow and fragile code—which is why the spiral keeps accelerating.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Tech debt spiral"
+    },
+    {
+      "op": "setContext",
+      "text": "Why cutting corners to meet deadlines creates a self-reinforcing cycle that slows the team down even more."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Unshipped features",
+      "description": "Promised features that customers are waiting for"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Schedule pressure",
+      "description": "How urgent it feels to deliver promised features"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Technical debt",
+      "description": "Shortcuts, skipped tests, and copy-pasted code accumulated over time"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Development speed",
+      "description": "How many features the team can complete per sprint"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Schedule delays",
+      "description": "How far behind promised deadlines the team has fallen"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Each unshipped feature customers expect increases the sense of urgency."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "High pressure leads the team to skip tests, copy code, and defer upgrades to ship faster."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "Accumulated debt makes future changes risky and slow as code becomes fragile and interdependent."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "-",
+      "explanation": "Slower development means the team misses more promised deadlines."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Falling behind schedule makes the pressure to catch up even more intense."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t3", "t4", "t5"],
+      "name": "Debt spiral",
+      "description": "Pressure drives shortcuts which accumulate as debt, slowing the team down and increasing delays, which raises pressure and drives more shortcuts."
+    }
+  ]
+}

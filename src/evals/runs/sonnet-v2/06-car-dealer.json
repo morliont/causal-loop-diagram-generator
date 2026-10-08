@@ -1,0 +1,176 @@
+{
+  "caseId": "06-car-dealer",
+  "model": "sonnet-v2",
+  "reply": "I drew your ordering routine: you compare the stock you want (based on averaged sales) with what is on the lot and order the difference, while cars you already ordered take a month to arrive. The averaging and the month-long delivery are what make the stock overshoot and undershoot. I also added the buyers who walk away when the lot looks thin, which feeds back into sales.",
+  "commands": [
+    { "op": "setTitle", "title": "Car dealer stock swings" },
+    {
+      "op": "setContext",
+      "text": "Why the lot keeps swinging between too many and too few cars after sales rose in spring."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Sales",
+      "description": "How many cars we sell per week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Average sales",
+      "description": "Sales averaged over the last few weeks"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Target stock",
+      "description": "How many cars we want on the lot, about three weeks of average sales"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Stock on lot",
+      "description": "How many cars are on the lot right now"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Stock gap",
+      "description": "How many cars we are short of the target stock"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Orders",
+      "description": "How many cars we order from the manufacturer each week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Cars on order",
+      "description": "How many ordered cars have not arrived yet"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t8",
+      "name": "Deliveries",
+      "description": "How many ordered cars arrive per week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t9",
+      "name": "Lost sales",
+      "description": "How many buyers walk out to another dealer per week"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "The average only catches up with new sales levels after a few weeks of data."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "We want to hold about three weeks of whatever we sell on average."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "A higher target leaves a bigger shortfall for the same stock."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "-",
+      "explanation": "Cars already on the lot cover part of the target."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "We order the difference between the stock we want and the stock we have."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t7",
+      "polarity": "+",
+      "explanation": "Every order adds cars that are on their way."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t8",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Ordered cars take about a month to be built and shipped to the lot."
+    },
+    {
+      "op": "addLink",
+      "from": "t8",
+      "to": "t7",
+      "polarity": "-",
+      "explanation": "A car that arrives is no longer on order."
+    },
+    {
+      "op": "addLink",
+      "from": "t8",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Delivered cars are added to the lot."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Every car sold leaves the lot."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t9",
+      "polarity": "-",
+      "explanation": "A thin lot offers little choice, so some buyers go to another dealer."
+    },
+    {
+      "op": "addLink",
+      "from": "t9",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Every buyer who walks out is a sale we do not make."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t5", "t6", "t7", "t8", "t4"],
+      "name": "Order and wait",
+      "description": "A shortfall triggers orders, but cars only arrive a month later, so we keep ordering while the shortfall persists and end up with too many."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t7", "t8"],
+      "name": "Pipeline drains",
+      "description": "Cars on order arrive and leave the pipeline, so the backlog of orders shrinks as deliveries come in."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t4", "t9", "t1"],
+      "name": "Thin lot, lost buyers",
+      "description": "An emptier lot drives buyers away, which lowers sales and lets the lot fill up a little again."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t4", "t9"],
+      "name": "Chasing demand",
+      "description": "Sales shape the target through the average, the target drives orders that arrive late, and the resulting stock level feeds back into sales via lost buyers."
+    }
+  ]
+}

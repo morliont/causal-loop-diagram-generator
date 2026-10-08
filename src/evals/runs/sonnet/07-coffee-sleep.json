@@ -1,0 +1,97 @@
+{
+  "caseId": "07-coffee-sleep",
+  "model": "sonnet",
+  "reply": "I drew how coffee relieves tiredness right away but worsens your sleep, which brings the tiredness back and calls for more coffee. I also added the slower route where tiredness pushes you into early nights that restore your sleep.",
+  "commands": [
+    { "op": "setTitle", "title": "Coffee and tiredness" },
+    {
+      "op": "setContext",
+      "text": "Why I keep drinking more coffee while staying tired, and what would break the cycle."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Tiredness",
+      "description": "How worn out I feel during the day"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Coffee intake",
+      "description": "How many cups of coffee I drink per day"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Sleep quality",
+      "description": "How well and how long I sleep and how rested I wake up"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Early nights",
+      "description": "How often I deliberately go to bed early"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "When I feel wiped out I reach for coffee to get through the day."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Caffeine makes me feel sharp again within minutes."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Caffeine, especially in the afternoon, makes it harder to fall asleep and sleep deeply."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Good sleep restores energy, poor sleep leaves me unrested."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "When I am really exhausted I force myself to go to bed early."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t3",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "It takes several days of extra rest before my sleep recovers."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Coffee fix",
+      "description": "Tiredness makes me drink coffee, which clears the tiredness for a few hours."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3"],
+      "name": "Coffee sleep trap",
+      "description": "Tiredness leads to more coffee, which ruins my sleep and makes me even more tired."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4", "t3"],
+      "name": "Catch-up nights",
+      "description": "Exhaustion pushes me into early nights, which slowly restore my sleep and energy."
+    }
+  ]
+}

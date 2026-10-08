@@ -1,0 +1,183 @@
+{
+  "caseId": "08-fishing-fleet",
+  "model": "sonnet-v2",
+  "reply": "I drew how good catches fund more boats, which fish the stock down, so each trip yields less. I also added the stock's slow regrowth and the loans that keep boats at sea even when the fish get scarce.",
+  "commands": [
+    { "op": "setTitle", "title": "Overfishing the cod" },
+    {
+      "op": "setContext",
+      "text": "Why the harbour's fleet keeps growing while the cod stock shrinks and catches get harder."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Fleet size",
+      "description": "How many fishing boats work out of the harbour"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Fishing effort",
+      "description": "How much total time and gear the fleet puts into fishing"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Total catch",
+      "description": "How much cod the fleet lands per year"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Fish stock",
+      "description": "How many cod are left in the sea"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Profits",
+      "description": "How much money the fishing fleet earns after costs"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Fish regrowth",
+      "description": "How many young cod grow big enough to be caught"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Loan payments",
+      "description": "How much the fleet owes each month on boats and equipment"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t8",
+      "name": "Catch per effort",
+      "description": "How much cod a boat lands for each hour of fishing"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More boats means more hours of fishing and more nets in the water."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "The more the fleet fishes, the more cod it lands."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Landed cod is sold, so bigger catches bring in more money."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t1",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Good years let owners invest in bigger and additional boats, which takes time to build and buy."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Heavy fishing pulls cod out of the sea faster than they can be replaced."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "When cod are plentiful, nets fill quickly; when they are scarce, the same effort catches less."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Every cod that is landed is a cod that no longer breeds or grows."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t8",
+      "polarity": "+",
+      "explanation": "With more fish around, a boat fills its hold with less searching and less fuel."
+    },
+    {
+      "op": "addLink",
+      "from": "t8",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Easier catches cost less fuel and time, which leaves more profit."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "A bigger stock means more spawning fish and more young cod."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t4",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Young cod need years to grow big enough to join the catchable stock."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t7",
+      "polarity": "+",
+      "explanation": "Each new boat is bought on a loan that has to be repaid."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Owners with loans cannot afford to leave the boat at the dock, even when fish are scarce."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t5"],
+      "name": "Reinvesting in boats",
+      "description": "Good catches bring profits that buy more boats, which catch even more."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t4", "t3"],
+      "name": "Catch drains the stock",
+      "description": "A healthy stock allows big catches, but every catch removes fish from the stock."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t4", "t6"],
+      "name": "Slow regrowth",
+      "description": "Remaining cod breed young fish that eventually replenish the stock, but only after years and only if enough adults are left."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t4", "t8", "t5"],
+      "name": "Overfishing squeeze",
+      "description": "More boats thin out the cod, so each trip earns less, which eventually limits the money available for fleet growth."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t7", "t2", "t3", "t5"],
+      "name": "Loan trap",
+      "description": "New boats bring loans, loans force boats to keep fishing, and the extra catch is needed to fund yet more boats."
+    }
+  ]
+}

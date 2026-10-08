@@ -44,3 +44,5 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 - Tidy up can silently leave overlapping boxes after 1000 iterations.
 - No DOM tests yet (inspector fields, keyboard handlers, autosave wiring, IndexedDB and Web Locks).
 - Lint rules that enforce the module boundaries from the spec.
+- Layout (from the visual review of the eval drafts, 2026-10-07): loops attached to the same box get stacked in a column (e.g. `sonnet/08`); spread them around the shared box in `seedPositions` and try box swaps after `refine` to cut crossings.
+- Signs switch between the inside and outside of loops from arc to arc; the "−" reads weaker than the "+". Small diagrams now look small on a big canvas (zoom capped at 125%).

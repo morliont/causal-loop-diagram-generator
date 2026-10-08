@@ -1,0 +1,176 @@
+{
+  "id": "06-car-dealer",
+  "title": "Car dealer whose stock keeps swinging",
+  "source": "Meadows-inspired: car dealer inventory with perception and delivery delays",
+  "difficulty": "medium",
+  "description": "I own a car dealership and try to keep about three weeks' worth of sales on the lot. Each week I look at how fast cars have been selling lately, work out how many I ought to be holding, and order from the manufacturer to make up the difference. Two things make it tricky. I average sales over the last few weeks before reacting, so I don't chase every blip. And cars I order take about a month to arrive. In spring, sales jumped about 10% and stayed there. My lot emptied faster, so I ordered more, but nothing arrived for weeks, so I ordered even more. Then it all turned up at once and I was swamped, so I slashed orders, and a couple of months later I was short again. When the lot looks thin, some buyers walk out to another dealer. Half a year later I'm still swinging back and forth.",
+  "expected": {
+    "variables": [
+      {
+        "key": "inventory",
+        "name": "Cars in stock",
+        "synonyms": ["inventory", "stock", "cars on the lot", "stock level", "lot inventory"],
+        "core": true
+      },
+      {
+        "key": "sales",
+        "name": "Car sales",
+        "synonyms": ["sales", "sales rate", "cars sold", "weekly sales", "demand"],
+        "core": true
+      },
+      {
+        "key": "perceived",
+        "name": "Perceived sales",
+        "synonyms": [
+          "average sales",
+          "recent sales average",
+          "sales trend",
+          "estimated sales",
+          "perceived demand"
+        ],
+        "core": true
+      },
+      {
+        "key": "desired",
+        "name": "Desired inventory",
+        "synonyms": [
+          "target stock",
+          "target inventory",
+          "desired stock",
+          "stock goal",
+          "three weeks of sales"
+        ],
+        "core": true
+      },
+      {
+        "key": "gap",
+        "name": "Inventory shortfall",
+        "synonyms": [
+          "stock gap",
+          "inventory gap",
+          "shortfall",
+          "difference from target",
+          "discrepancy"
+        ],
+        "core": true
+      },
+      {
+        "key": "orders",
+        "name": "Orders to manufacturer",
+        "synonyms": ["orders", "order rate", "car orders", "purchase orders", "ordering"],
+        "core": true
+      },
+      {
+        "key": "deliveries",
+        "name": "Deliveries",
+        "synonyms": [
+          "deliveries from manufacturer",
+          "arrivals",
+          "cars arriving",
+          "delivery rate",
+          "shipments"
+        ],
+        "core": true
+      },
+      {
+        "key": "demand",
+        "name": "Customer demand",
+        "synonyms": ["buyer demand", "market demand", "number of buyers", "customer interest"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "deliveries",
+        "to": "inventory",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "sales",
+        "to": "inventory",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "sales",
+        "to": "perceived",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "perceived",
+        "to": "desired",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "desired",
+        "to": "gap",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "inventory",
+        "to": "gap",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "gap",
+        "to": "orders",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "orders",
+        "to": "deliveries",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "inventory",
+        "to": "sales",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "demand",
+        "to": "sales",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["inventory", "gap", "orders", "deliveries"],
+        "type": "B",
+        "core": true,
+        "story": "When stock falls below target the shortfall drives orders, which arrive a month later and refill the lot."
+      },
+      {
+        "variables": ["inventory", "sales"],
+        "type": "B",
+        "core": false,
+        "story": "A thin lot loses some buyers, so fewer cars go out and stock drains more slowly."
+      },
+      {
+        "variables": ["inventory", "sales", "perceived", "desired", "gap", "orders", "deliveries"],
+        "type": "R",
+        "core": false,
+        "story": "A thin lot loses sales, the lower sales average lowers the target, so fewer cars are ordered and the lot stays thin."
+      }
+    ]
+  },
+  "notes": "The central structure is one balancing loop (stock -> shortfall -> orders -> deliveries -> stock) with two delays: averaging sales before reacting (perception delay) and the month-long delivery delay. Those delays are what cause the oscillation, so a draft must mark them. Sales should feed both the stock (minus) and the target via perceived sales (plus). Common mistakes: inventory -> shortfall drawn as plus; omitting the delivery delay; treating orders as arriving instantly. The 'buyers walk out' hint gives an optional link stock -> sales (+), which creates a small balancing loop and a long reinforcing one; reward but don't require."
+}

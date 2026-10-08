@@ -1,0 +1,86 @@
+{
+  "caseId": "07-coffee-sleep",
+  "model": "haiku",
+  "reply": "I see a self-reinforcing cycle at the heart of your situation: your tiredness drives more coffee consumption, but that caffeine disrupts your sleep, leaving you more tired—which means more coffee the next morning. Work pressure keeps sleep short, but once this cycle starts, it feeds itself.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Caffeine and sleep trap"
+    },
+    {
+      "op": "setContext",
+      "text": "How work pressure and tiredness drive increasing coffee consumption, which disrupts sleep and amplifies tiredness."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Work deadlines",
+      "description": "Pressure and urgency from work commitments requiring late-night work."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Sleep hours",
+      "description": "How many hours of sleep per night, on average."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Tiredness",
+      "description": "How exhausted and fatigued you feel during the day."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Coffee consumption",
+      "description": "How much coffee you drink per day."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Sleep quality",
+      "description": "How well you sleep—whether you fall asleep easily, sleep through the night, and wake feeling rested."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "Work deadlines require staying up late to finish tasks."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Insufficient sleep impairs energy and cognitive function."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "When exhausted, you drink coffee to regain alertness and get through the day."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "-",
+      "explanation": "Caffeine, especially consumed throughout the day and into the afternoon, prevents you from falling asleep and waking refreshed."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Poor sleep and waking unrested leaves you tired the next day."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t3", "t4", "t5"],
+      "name": "Caffeine trap",
+      "description": "Tiredness drives coffee consumption, but caffeine disrupts sleep, leaving you more tired—which requires more coffee to function."
+    }
+  ]
+}

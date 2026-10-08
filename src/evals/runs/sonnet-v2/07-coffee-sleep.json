@@ -1,0 +1,110 @@
+{
+  "caseId": "07-coffee-sleep",
+  "model": "sonnet-v2",
+  "reply": "I drew three loops around your tiredness: coffee as a quick fix, the way afternoon coffee wrecks your sleep and makes you more tired, and the slow recovery from forced early nights. Work deadlines feed in by cutting your sleep.",
+  "commands": [
+    { "op": "setTitle", "title": "Coffee and tiredness" },
+    {
+      "op": "setContext",
+      "text": "Why I keep feeling tired and drink more and more coffee even though sleep would fix it."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Tiredness",
+      "description": "How tired and unfocused I feel during the day"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Coffee intake",
+      "description": "How many cups of coffee I drink per day, including late in the day"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Sleep quality",
+      "description": "How quickly I fall asleep and how rested I wake up"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Sleep hours",
+      "description": "How many hours I sleep per night on average"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Work deadlines",
+      "description": "How much deadline pressure I have at work"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "When I feel wiped out I reach for coffee to get through the day."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Caffeine makes me sharp again within about twenty minutes."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Caffeine late in the day keeps me lying awake and leaves me unrested."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Poor sleep means I wake up unrested and tired."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "When I'm really wiped out I force myself into a week of early nights."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "Catching up on sleep helps, but it takes several days to notice."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Deadlines make me stay up late to finish things."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Coffee quick fix",
+      "description": "Tiredness sends me to the coffee, which makes me sharp again within minutes."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3"],
+      "name": "Coffee costs me sleep",
+      "description": "More coffee ruins my sleep, so I wake up more tired and drink even more coffee."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4"],
+      "name": "Early-night recovery",
+      "description": "When I'm exhausted I go to bed early, and after a few days I feel less tired."
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "caseId": "09-tech-debt",
+  "model": "sonnet",
+  "reply": "I drew how the gap between promised and shipped features pushes the team to cut corners, which speeds things up briefly but builds technical debt that slows every change later. I also added cleanup time, which would reduce that debt but gets cancelled whenever the gap grows.",
+  "commands": [
+    { "op": "setTitle", "title": "Technical debt spiral" },
+    {
+      "op": "setContext",
+      "text": "Why the roadmap keeps slipping even though cutting corners helps us ship faster in the short term."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Feature gap",
+      "description": "The gap between the features promised to customers and the features shipped"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Corner cutting",
+      "description": "How often the team skips tests, copy-pastes code or postpones upgrades to save time"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Shipping speed",
+      "description": "How many features the team ships per sprint"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Technical debt",
+      "description": "How much fragile, untested or duplicated code has piled up in the codebase"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Time per change",
+      "description": "How long it takes to make one change to the codebase"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Cleanup time",
+      "description": "How much time the team sets aside to clean up the codebase"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "When the team is behind, cutting corners is the quickest way to catch up."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Skipping tests and design work saves time on each feature."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Shipping more features closes the gap with what was promised."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t4",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Every shortcut leaves behind code that is harder to understand and change."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Fragile code means each change touches more places and breaks other things."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "When each change takes longer, fewer features get finished per sprint."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t6",
+      "polarity": "-",
+      "explanation": "When the team is behind schedule, cleanup is the first thing to be cancelled."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Cleaning up removes fragile and duplicated code."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3"],
+      "name": "Quick fix",
+      "description": "Cutting corners lets the team ship faster and catch up, which relieves the pressure for a sprint or two."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t4", "t5", "t3"],
+      "name": "Debt spiral",
+      "description": "Shortcuts pile up into fragile code that slows every change, so the team falls behind again and cuts even more corners."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t6", "t4", "t5", "t3"],
+      "name": "Cleanup gets cancelled",
+      "description": "Being behind cancels cleanup, so debt stays high, changes stay slow and the team stays behind."
+    }
+  ]
+}

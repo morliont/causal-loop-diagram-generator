@@ -1,0 +1,100 @@
+{
+  "caseId": "05-referrals-onboarding",
+  "model": "haiku",
+  "reply": "I drew how referral-driven growth creates an onboarding bottleneck. More signups overload your small team, causing long waits that frustrate new customers and break the referral cycle. The hiring pressure is there, but the months-long training delay means the team can't respond quickly enough.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Referrals and onboarding bottleneck"
+    },
+    {
+      "op": "setContext",
+      "text": "Why referral-driven growth has stalled despite having more customers than ever."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Signups",
+      "description": "How many new customers sign up each month"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Onboarding queue",
+      "description": "How many customers are waiting for their onboarding session"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Wait time",
+      "description": "How many weeks until a new customer gets onboarded"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Customer satisfaction",
+      "description": "How happy new customers are with their onboarding experience"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Onboarding team",
+      "description": "How many specialists can conduct onboarding sessions"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "New signups are added to the waiting queue"
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A larger queue means longer waits before customers get onboarded"
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Customers waiting weeks for setup are frustrated before they even start using the product"
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Satisfied customers recommend the product to peers, driving new signups"
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t5",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Long waits create pressure to hire more specialists"
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "More team members process the queue faster, reducing the backlog"
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4"],
+      "name": "Referral cycle",
+      "description": "Signups accumulate faster than the team can onboard, creating long waits that turn new customers away from referring the product."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t3", "t5", "t2"],
+      "name": "Hiring lag",
+      "description": "Long waits create pressure to hire, but training takes months, so the team's response to growing demand is delayed."
+    }
+  ]
+}

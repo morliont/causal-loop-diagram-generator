@@ -1,0 +1,131 @@
+{
+  "id": "01-thermostat",
+  "title": "Living room that won't quite reach 20 degrees",
+  "source": "Meadows-inspired: room thermostat (single goal-seeking structure)",
+  "difficulty": "easy",
+  "description": "In winter I set the thermostat in my living room to 20 degrees. When the room is colder than that, the boiler kicks in and sends heat to the radiators, and the bigger the difference, the harder it works. As the room warms up and gets close to 20, the boiler eases off and eventually stops. But heat keeps leaking out through the old windows and walls, and more of it escapes the warmer the room is compared to outside. So on cold nights the room cools down again and the boiler comes back on. On really freezing nights it never quite gets to 20; it seems to settle a degree or so below. I'd like to understand why it behaves like this.",
+  "expected": {
+    "variables": [
+      {
+        "key": "temp",
+        "name": "Room temperature",
+        "synonyms": ["temperature", "room temp", "indoor temperature", "living room temperature"],
+        "core": true
+      },
+      {
+        "key": "setting",
+        "name": "Thermostat setting",
+        "synonyms": [
+          "desired temperature",
+          "target temperature",
+          "set point",
+          "setpoint",
+          "thermostat target"
+        ],
+        "core": true
+      },
+      {
+        "key": "gap",
+        "name": "Temperature gap",
+        "synonyms": [
+          "difference from target",
+          "temperature difference",
+          "discrepancy",
+          "how far below target",
+          "shortfall"
+        ],
+        "core": true
+      },
+      {
+        "key": "heat",
+        "name": "Heating output",
+        "synonyms": ["boiler output", "heat from boiler", "heating", "radiator heat", "heat input"],
+        "core": true
+      },
+      {
+        "key": "loss",
+        "name": "Heat loss",
+        "synonyms": [
+          "heat leaking out",
+          "heat escaping",
+          "heat leakage",
+          "cooling",
+          "heat loss to outside"
+        ],
+        "core": false
+      },
+      {
+        "key": "outside",
+        "name": "Outside temperature",
+        "synonyms": ["outdoor temperature", "outside temp", "weather", "external temperature"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "setting",
+        "to": "gap",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "temp",
+        "to": "gap",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "gap",
+        "to": "heat",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "heat",
+        "to": "temp",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "temp",
+        "to": "loss",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "outside",
+        "to": "loss",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "loss",
+        "to": "temp",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["temp", "gap", "heat"],
+        "type": "B",
+        "core": true,
+        "story": "When the room is below target the gap opens, the boiler heats harder, and the rising temperature closes the gap again."
+      },
+      {
+        "variables": ["temp", "loss"],
+        "type": "B",
+        "core": false,
+        "story": "The warmer the room, the faster heat leaks out, which pulls the temperature back down."
+      }
+    ]
+  },
+  "notes": "The draft must show the heating structure as goal-seeking (balancing): room temperature lowers the gap (minus), the gap drives heating (plus), heating raises temperature (plus). The most common mistake is drawing temperature -> heating as plus, which turns the loop reinforcing. Including heat loss (temperature -> heat loss +, heat loss -> temperature -) is a strong extra: the two competing balancing structures explain why the room settles below the setting on very cold nights. The thermostat setting and outside temperature are external inputs and should not have arrows pointing into them."
+}

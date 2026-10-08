@@ -1,0 +1,87 @@
+{
+  "caseId": "04-tidy-flat",
+  "model": "haiku",
+  "reply": "I mapped the reinforcing loop where job busyness reduces time for cleaning, lowering actual cleanliness. But your internal sense of what's acceptable gradually adjusts to match reality, eliminating discomfort and locking you into the lower state without noticing.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Silent drift"
+    },
+    {
+      "op": "setContext",
+      "text": "How standards shift when work crowds out time for home"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Job demands",
+      "description": "How much work and responsibility you have"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Time for home",
+      "description": "Free time available for cleaning and maintenance"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Actual cleanliness",
+      "description": "How clean and organized your living space is"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Acceptable standard",
+      "description": "What level of cleanliness feels normal to you"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Cleaning effort",
+      "description": "Time and energy you put into cleaning and tidying"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "More work leaves less time available for activities like cleaning"
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "More free time creates room for cleaning and tidying"
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "More cleaning effort results in a cleaner home"
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Your sense of what's acceptable gradually adjusts to match your actual living conditions"
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Higher internal standards motivate more cleaning effort"
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t5", "t3", "t4"],
+      "name": "The adaptation trap",
+      "description": "When work increases, time for home shrinks and cleanliness falls. Your sense of what's acceptable gradually adapts downward to match, removing the motivation to restore it and stabilizing at a lower equilibrium."
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "caseId": "04-tidy-flat",
+  "model": "sonnet-v2",
+  "reply": "I drew how a messier flat triggers cleaning only when it looks worse than what you are used to, and how your sense of 'normal' slowly follows the mess downwards. A busier job also takes away cleaning time, which starts the slide.",
+  "commands": [
+    { "op": "setTitle", "title": "Drifting cleanliness standard" },
+    {
+      "op": "setContext",
+      "text": "Why the flat got much messier without it ever feeling like a problem."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Cleanliness",
+      "description": "How clean and tidy the flat actually is"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Accepted standard",
+      "description": "How clean the flat has to be before it feels normal"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Mess gap",
+      "description": "How much messier the flat is than what I am used to"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Cleaning effort",
+      "description": "How much time and energy goes into cleaning"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Workload",
+      "description": "How busy my job keeps me"
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Cleaning removes dirt and clutter."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "The cleaner the flat, the less it falls short of what I am used to."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A higher standard makes the same mess look more out of place."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "A flat that looks messier than usual pushes me to do a big cleanup."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "What I see every day slowly becomes my idea of normal."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "A busy job leaves less time and energy for cleaning."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t4", "t1", "t3"],
+      "name": "Cleanup when it looks bad",
+      "description": "When the flat looks messier than usual I clean, which brings it back to the usual level."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4"],
+      "name": "Sliding standard",
+      "description": "A messier flat slowly lowers what feels normal, so I clean less, and it gets messier still."
+    }
+  ]
+}

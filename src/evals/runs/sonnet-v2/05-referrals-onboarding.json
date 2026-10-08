@@ -1,0 +1,136 @@
+{
+  "caseId": "05-referrals-onboarding",
+  "model": "sonnet-v2",
+  "reply": "I drew the word-of-mouth growth that took you from 40 to 300 customers, and how the three-person onboarding team turns that growth into a queue. Long waits make new customers less happy, so they refer less and signups flatten. I also added the slow hiring route that could clear the queue.",
+  "commands": [
+    { "op": "setTitle", "title": "Referral growth and onboarding bottleneck" },
+    {
+      "op": "setContext",
+      "text": "Why signups have flattened even though customer numbers keep growing, when new customers wait weeks for onboarding."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Customers",
+      "description": "How many customers we have"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Onboarding queue",
+      "description": "How many new customers are waiting to be set up"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Wait time",
+      "description": "How many weeks a new customer waits before onboarding"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Customer happiness",
+      "description": "How happy customers are with the product and the start they got"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Referrals",
+      "description": "How often customers recommend us to other companies"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Signups",
+      "description": "How many new customers sign up per week"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Onboarding capacity",
+      "description": "How many customers the onboarding team can set up per week"
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Every signup becomes a new customer."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "More customers means more people who can tell other companies about us."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "Almost all signups come from companies hearing about us from a customer."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Every new customer needs a hands-on onboarding session."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A small team has to work through a longer line before reaching the next customer."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Customers who wait weeks to get started are frustrated before they have seen any value."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Happy customers recommend us, while disappointed ones stay quiet."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t7",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Long waits push the company to hire and train more onboarding specialists, which takes months."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t2",
+      "polarity": "-",
+      "explanation": "A bigger team sets up customers faster, so fewer are left waiting."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t5", "t6"],
+      "name": "Word-of-mouth growth",
+      "description": "More customers recommend us, which brings more signups and even more customers."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4", "t5", "t6"],
+      "name": "Onboarding bottleneck",
+      "description": "Growth fills the onboarding queue, long waits dampen happiness and referrals, and signups flatten."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t3", "t7"],
+      "name": "Hiring catch-up",
+      "description": "Long waits trigger hiring, and after months of training the bigger team shrinks the queue."
+    }
+  ]
+}
