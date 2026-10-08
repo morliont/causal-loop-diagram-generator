@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Diagram } from "@/model/schema";
+import { listExamples, type Example } from "@/sample/examples";
 import { savedDiagrams } from "@/store/browser";
 import type { DiagramMeta } from "@/store/storage";
 
@@ -25,7 +26,8 @@ export interface MenuState {
  * The diagram switcher (spec §7 drawer, first part): "New diagram" and the saved
  * diagrams, newest first, each with Duplicate and Delete. The open diagram is listed with
  * its current title, also when it has not been saved yet. Delete asks first and offers
- * Undo afterwards. A switch that fails leaves the menu open with the reason.
+ * Undo afterwards. Below them the examples, each opened as a new copy. A switch that
+ * fails leaves the menu open with the reason.
  */
 export function DiagramMenu({
   current,
@@ -36,6 +38,7 @@ export function DiagramMenu({
   onNew,
   onDelete,
   onDuplicate,
+  onExample,
   onRestore,
   state,
   onState,
@@ -52,6 +55,7 @@ export function DiagramMenu({
   onNew: () => Promise<string | null>;
   onDelete: (id: string) => Promise<DeleteResult>;
   onDuplicate: (id: string) => Promise<string | null>;
+  onExample: (key: string) => Promise<string | null>;
   onRestore: (d: Diagram) => Promise<string | null>;
   state: MenuState;
   onState: (update: (s: MenuState) => MenuState) => void;
@@ -59,6 +63,7 @@ export function DiagramMenu({
   const { open, message } = state;
   const setMessage = (m: MenuMessage | null) => onState((s) => ({ ...s, message: m }));
   const [saved, setSaved] = useState<DiagramMeta[] | null>(null);
+  const [examples, setExamples] = useState<Example[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   // While an action runs, every other button waits (no opening a diagram being deleted).
@@ -75,6 +80,7 @@ export function DiagramMenu({
     if (!open) return;
     let live = true;
     void savedDiagrams().then((list) => live && setSaved(list));
+    void listExamples().then((list) => live && setExamples(list));
     const onPointerDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) onState((s) => ({ ...s, open: false }));
     };
@@ -258,6 +264,27 @@ export function DiagramMenu({
             )}
           </ul>
           {saved === null && <p className="cld-menu-meta">Loading…</p>}
+          {examples.length > 0 && (
+            <>
+              <h2 id="cld-menu-examples" className="cld-menu-heading">
+                Examples <span className="cld-menu-meta">· opens a copy to change</span>
+              </h2>
+              <ul aria-labelledby="cld-menu-examples">
+                {examples.map((e) => (
+                  <li key={e.key}>
+                    <button
+                      type="button"
+                      className="cld-menu-open"
+                      aria-disabled={blocked !== null || busy}
+                      onClick={() => blocked === null && void run(() => onExample(e.key))}
+                    >
+                      <span className="cld-menu-title">{e.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
     </div>
