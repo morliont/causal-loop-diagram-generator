@@ -8,6 +8,7 @@ import type { Diagram } from "@/model/schema";
 export function ExportMenu({ diagram }: { diagram: Diagram }) {
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -26,11 +27,15 @@ export function ExportMenu({ diagram }: { diagram: Diagram }) {
     if (refocus) toggle.current?.focus();
   };
   const png = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       await downloadPng(diagram);
       close(true);
     } catch {
       setProblem("This browser could not make the image. Try the SVG instead.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -61,7 +66,13 @@ export function ExportMenu({ diagram }: { diagram: Diagram }) {
         <div id="cld-export-menu" className="cld-menu-panel cld-menu-panel-small">
           <ul aria-label="Export">
             <li>
-              <button type="button" className="cld-menu-open" onClick={() => void png()}>
+              <button
+                type="button"
+                className="cld-menu-open"
+                aria-disabled={busy}
+                aria-busy={busy}
+                onClick={() => void png()}
+              >
                 <span className="cld-menu-title">PNG image</span>
                 <span className="cld-menu-meta">For documents and slides</span>
               </button>
