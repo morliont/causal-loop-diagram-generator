@@ -13,6 +13,7 @@ import {
   ReactFlow,
   ViewportPortal,
   type Edge,
+  type FitViewOptions,
   type ReactFlowInstance,
   type EdgeProps,
   type Node,
@@ -162,6 +163,20 @@ const INSPECTOR_ROOM = 300 + 15 + 15;
 const REVEAL_ROOM = 24;
 /** Zoom limits of the canvas; reveal never zooms past them. */
 const MIN_ZOOM = 0.2;
+/** Canvas width the loop legend covers: its width, React Flow's panel margin and a gap. */
+const LEGEND_ROOM = 280 + 15 + 15;
+/** Below this canvas width, keeping the legend's room free would leave too little. */
+const WIDE_CANVAS = 900;
+/**
+ * The first view (and the fit button): the whole diagram with room for arcs, signs and
+ * the legend, never zoomed in past 125% so text keeps about the same size everywhere.
+ */
+function fitOptions(canvasWidth: number): FitViewOptions {
+  // Room for arcs bulging past the boxes and for the signs beside them.
+  const edge = "56px";
+  const right = canvasWidth >= WIDE_CANVAS ? `${LEGEND_ROOM + 16}px` : edge;
+  return { padding: { top: edge, bottom: edge, left: edge, right }, maxZoom: 1.25 };
+}
 
 /** Pause before a hover card opens, so passing the pointer over the canvas stays quiet. */
 const HOVER_DELAY_MS = 350;
@@ -187,6 +202,11 @@ export function DiagramCanvas({
   /** Told when a drag starts and ends, so undo can wait until the box is dropped. */
   onDraggingChange?: (dragging: boolean) => void;
 }) {
+  // Chosen once: the canvas only renders in the browser (the page opens the saved
+  // diagram first), and the first view is fitted once.
+  const [fitViewOptions] = useState(() => fitOptions(window.innerWidth));
+  // On a narrow canvas the open legend would cover the diagram; it starts folded.
+  const [narrow] = useState(() => window.innerWidth < WIDE_CANVAS);
   // Loops depend on structure only: drags, moves and their undo re-draw geometry
   // without re-finding loops. The key stands in for `diagram` on purpose.
   const structure = structureKey(diagram);
@@ -546,11 +566,11 @@ export function DiagramCanvas({
           zoomOnDoubleClick={false}
           onInit={onInit}
           fitView
-          fitViewOptions={{ padding: 0.15 }}
+          fitViewOptions={fitViewOptions}
           minZoom={MIN_ZOOM}
         >
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
-          <Controls showInteractive={false} />
+          <Controls showInteractive={false} fitViewOptions={fitViewOptions} />
           <ViewportPortal>
             {visibleMarkers(view.markers, active).map((m) => {
               const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
@@ -590,6 +610,7 @@ export function DiagramCanvas({
               />
             ) : (
               <LoopLegend
+                startCollapsed={narrow}
                 loops={view.loops}
                 complete={view.complete}
                 names={names}

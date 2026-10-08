@@ -1,0 +1,105 @@
+{
+  "caseId": "08-fishing-fleet",
+  "model": "haiku",
+  "reply": "I drew the overharvest trap: the fleet grew fat on good years and reinvested profits into more boats, but now those loans lock you into unsustainable fishing pressure. As the stock depletes, each boat's catch per effort falls, but you can't reduce effort because the debt won't allow it—so the stock collapses even faster.",
+  "commands": [
+    {
+      "op": "setTitle",
+      "title": "Fishing fleet overharvest"
+    },
+    {
+      "op": "setContext",
+      "text": "How fleet growth and debt create an unsustainable cycle that depletes the fish stock faster than it can recover."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Fish stock",
+      "description": "Population of catchable adult fish in the waters."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Fleet size",
+      "description": "Number of boats in the fishing fleet."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Fishing effort",
+      "description": "Total hours fished or fuel burned by all boats combined."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Catch per effort",
+      "description": "How many fish are caught per hour of work; ease of filling the hold."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Profit per boat",
+      "description": "Money earned by each boat after costs."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Loan obligations",
+      "description": "Total debt owed on boat and equipment purchases."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "More boats in the fleet produce more total fishing effort."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Fishing effort removes fish from the population."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Abundant fish are easier and faster to catch per unit of effort."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Better catch efficiency means faster payoffs and higher profit per boat."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Good profits are reinvested in bigger boats, better equipment, and new vessels."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Loan payments force boats to maintain or increase fishing effort to generate income."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t3", "t1", "t4", "t5"],
+      "name": "Profitable growth",
+      "description": "Fleet expansion drives fishing pressure, which depletes stock and eventually profit, but the cycle drives fleet growth during good years."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t3", "t1", "t4", "t6"],
+      "name": "Overharvest trap",
+      "description": "Fishing pressure depletes stock and worsens catch efficiency, cutting profit, but loans force effort to stay high, locking the fleet into unsustainable pressure that prevents stock recovery."
+    }
+  ]
+}

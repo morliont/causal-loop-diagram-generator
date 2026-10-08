@@ -1,0 +1,123 @@
+{
+  "caseId": "05-referrals-onboarding",
+  "model": "sonnet",
+  "reply": "I drew the referral engine that grew you from 40 to 300 customers, and how it now runs into the three-person onboarding team: more signups mean a longer onboarding wait, which lowers satisfaction and so the recommendations that feed signups. I also added the onboarding team size as the lever that is slow to pull because hiring and training take months.",
+  "commands": [
+    { "op": "setTitle", "title": "Referral growth vs onboarding capacity" },
+    {
+      "op": "setContext",
+      "text": "Why signups flattened even though customer numbers keep growing, and what the limited onboarding team has to do with it."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Customers",
+      "description": "How many companies are customers of the analytics tool"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Recommendations",
+      "description": "How often customers recommend us to other companies"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Signups",
+      "description": "How many new customers sign up per month"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Onboarding backlog",
+      "description": "How many new customers are waiting for their onboarding session"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Onboarding wait time",
+      "description": "How many weeks a new customer waits before being set up"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Customer satisfaction",
+      "description": "How happy customers are with the product and the start they got"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Onboarding team size",
+      "description": "How many trained onboarding specialists we have"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More customers means more people who can tell other companies about us."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "Customers only recommend a product they are happy with."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Almost all new customers come through referrals from existing ones."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Every signup becomes a customer."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "Every new customer needs a hands-on onboarding session."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "The same small team has to work through a longer queue."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "-",
+      "explanation": "Customers who wait weeks to get started are frustrated before they have seen any value."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t5",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "More specialists can work through the queue faster, but hiring and training take months."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3"],
+      "name": "Referral growth",
+      "description": "More customers recommend us, which brings more signups and even more customers."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t3", "t4", "t5", "t6", "t2"],
+      "name": "Onboarding bottleneck",
+      "description": "Growth overloads onboarding, long waits make new customers unhappy, and they stop recommending us, which slows the growth."
+    }
+  ]
+}

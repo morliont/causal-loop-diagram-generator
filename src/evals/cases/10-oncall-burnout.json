@@ -1,0 +1,190 @@
+{
+  "id": "10-oncall-burnout",
+  "title": "On-call burnout on the platform team",
+  "source": "SaaS: on-call burnout (reinforcing firefighting vs delayed reliability fixes)",
+  "difficulty": "hard",
+  "description": "I manage a platform team of eight engineers who share on-call for our SaaS product. Over the past year the number of production incidents has crept up, and with it the pages at night. Tired engineers make more mistakes: rushed deploys, missed review comments, and some of those mistakes cause new incidents. After a bad incident we hold a review and fix the root cause, which genuinely reduces incidents, but those fixes take weeks to land, and lately everyone is too busy firefighting to finish them. Two engineers quit this year, both citing burnout after months of this, and it took ages to replace them, so the same rota is spread over fewer people and everyone is on call more often. I'm worried we're heading for more resignations. What's actually driving this?",
+  "expected": {
+    "variables": [
+      {
+        "key": "incidents",
+        "name": "Production incidents",
+        "synonyms": ["incidents", "outages", "incident rate", "production issues", "pages"],
+        "core": true
+      },
+      {
+        "key": "load",
+        "name": "On-call load per engineer",
+        "synonyms": [
+          "on-call load",
+          "pages per engineer",
+          "on-call frequency",
+          "on-call burden",
+          "time on call"
+        ],
+        "core": true
+      },
+      {
+        "key": "fatigue",
+        "name": "Engineer fatigue",
+        "synonyms": ["burnout", "tiredness", "exhaustion", "fatigue", "stress"],
+        "core": true
+      },
+      {
+        "key": "mistakes",
+        "name": "Mistakes in changes",
+        "synonyms": ["mistakes", "errors", "bad deploys", "error rate", "human error"],
+        "core": true
+      },
+      {
+        "key": "fixes",
+        "name": "Root-cause fixes",
+        "synonyms": [
+          "reliability work",
+          "postmortem fixes",
+          "root cause fixes",
+          "incident follow-ups",
+          "reliability improvements"
+        ],
+        "core": true
+      },
+      {
+        "key": "attrition",
+        "name": "Engineers leaving",
+        "synonyms": ["attrition", "resignations", "turnover", "quitting", "people leaving"],
+        "core": true
+      },
+      {
+        "key": "team",
+        "name": "Team size",
+        "synonyms": [
+          "number of engineers",
+          "rota size",
+          "headcount",
+          "on-call rotation size",
+          "engineers on the rota"
+        ],
+        "core": true
+      },
+      {
+        "key": "hiring",
+        "name": "Hiring",
+        "synonyms": ["replacement hiring", "new hires", "recruiting", "backfills"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "incidents",
+        "to": "load",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "load",
+        "to": "fatigue",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "fatigue",
+        "to": "mistakes",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "mistakes",
+        "to": "incidents",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "incidents",
+        "to": "fixes",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "fixes",
+        "to": "incidents",
+        "polarity": "-",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "fatigue",
+        "to": "attrition",
+        "polarity": "+",
+        "delay": true,
+        "core": true
+      },
+      {
+        "from": "attrition",
+        "to": "team",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "team",
+        "to": "load",
+        "polarity": "-",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "load",
+        "to": "fixes",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "attrition",
+        "to": "hiring",
+        "polarity": "+",
+        "delay": false,
+        "core": false
+      },
+      {
+        "from": "hiring",
+        "to": "team",
+        "polarity": "+",
+        "delay": true,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["incidents", "load", "fatigue", "mistakes"],
+        "type": "R",
+        "core": true,
+        "story": "More incidents mean more pages, tired engineers make more mistakes, and those mistakes cause more incidents."
+      },
+      {
+        "variables": ["load", "fatigue", "attrition", "team"],
+        "type": "R",
+        "core": true,
+        "story": "Heavy on-call burns people out, some quit, the rota shrinks, and everyone left carries more load."
+      },
+      {
+        "variables": ["incidents", "fixes"],
+        "type": "B",
+        "core": true,
+        "story": "Incidents trigger root-cause fixes that, weeks later, reduce incidents."
+      },
+      {
+        "variables": ["incidents", "load", "fixes"],
+        "type": "R",
+        "core": false,
+        "story": "More incidents keep everyone firefighting, so fewer fixes get finished and incidents keep rising."
+      }
+    ]
+  },
+  "notes": "Two reinforcing loops (fatigue -> mistakes -> incidents, and burnout -> attrition -> smaller rota -> more load) against a delayed balancing loop (root-cause fixes reduce incidents, weeks later). Signs to check: attrition -> team size is minus and team size -> load is minus, so the attrition loop is reinforcing (two minus links). Delays belong on fixes -> incidents and on fatigue -> attrition; hiring (non-core) also has a delay. The 'too busy firefighting' hint gives load -> fixes (minus), which weakens the only balancing loop and creates a third reinforcing one; strong extra. Common mistake: drawing a single chain incidents -> burnout -> attrition with no way back into incidents or load."
+}

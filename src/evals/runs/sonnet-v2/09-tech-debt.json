@@ -1,0 +1,136 @@
+{
+  "caseId": "09-tech-debt",
+  "model": "sonnet-v2",
+  "reply": "I drew how the feature gap creates pressure to cut corners, which speeds you up briefly (the quick fix) but builds technical debt that slows every change later (the slow side effect). I also added cleanup time, which would pay the debt down but gets cancelled whenever pressure is high.",
+  "commands": [
+    { "op": "setTitle", "title": "Technical debt trap" },
+    {
+      "op": "setContext",
+      "text": "Why cutting corners to catch up on promised features keeps the roadmap slipping, and why cleanup never happens."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Feature gap",
+      "description": "How far shipped features lag behind what sales has promised"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Delivery pressure",
+      "description": "How much pressure the team feels to ship faster"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Shortcuts taken",
+      "description": "How many corners get cut, such as skipped tests, copy-paste code and postponed upgrades"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Technical debt",
+      "description": "How much fragile, messy code has piled up in the codebase"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Time per change",
+      "description": "How long an average change takes to build and stabilise"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Shipping speed",
+      "description": "How many features the team ships per sprint"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t7",
+      "name": "Cleanup time",
+      "description": "How much time is set aside to improve the codebase"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "A bigger gap with what customers were promised puts management and sales on the team's back."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "When time is short, skipping tests and copy-pasting is the quickest way to catch up."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t6",
+      "polarity": "+",
+      "explanation": "Skipping the careful work lets features go out faster, for a sprint or two."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Every feature shipped closes part of the gap with what was promised."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t4",
+      "polarity": "+",
+      "delay": true,
+      "explanation": "Each shortcut leaves untested, duplicated or outdated code behind that accumulates over months."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "Fragile code means every change touches something else and breaks something more."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "-",
+      "explanation": "When each change takes twice as long, fewer features fit in a sprint."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t7",
+      "polarity": "-",
+      "explanation": "Cleanup is the first thing cancelled when the team is behind schedule."
+    },
+    {
+      "op": "addLink",
+      "from": "t7",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "Time spent on refactoring, tests and upgrades removes fragile code."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t6", "t1", "t2", "t3"],
+      "name": "Quick catch-up",
+      "description": "Falling behind leads to cutting corners, which ships faster for a while and closes the gap again."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2", "t3", "t4", "t5", "t6"],
+      "name": "Shortcut trap",
+      "description": "Shortcuts build up debt that slows every change, so the team falls behind again and cuts even more corners."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t2", "t7", "t4", "t5", "t6", "t1"],
+      "name": "Cleanup cancelled",
+      "description": "Cleanup would speed the team up, but the pressure from falling behind is exactly what cancels it."
+    }
+  ]
+}

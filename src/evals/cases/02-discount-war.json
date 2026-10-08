@@ -1,0 +1,111 @@
+{
+  "id": "02-discount-war",
+  "title": "Discount war with a competitor",
+  "source": "SaaS: escalation",
+  "difficulty": "easy",
+  "description": "I run sales at a small company selling scheduling software, and we run into the same competitor in nearly every deal. Last year one of their reps started offering 15% off to close. We began losing deals to them, so our reps started matching it. Then they went to 20%, we went to 25%, and now I'm seeing quotes on both sides at 35 to 40% off list price. Every time we lose a few deals to them, my team pushes for a deeper discount, and from what I hear their sales team reacts exactly the same way when they lose deals to us. Our margins have shrunk all year and finance is unhappy, but nobody wants to be the one who stops first and loses the quarter.",
+  "expected": {
+    "variables": [
+      {
+        "key": "ourdisc",
+        "name": "Our discount level",
+        "synonyms": [
+          "our discounts",
+          "our discount",
+          "our price cuts",
+          "our average discount",
+          "discount we offer"
+        ],
+        "core": true
+      },
+      {
+        "key": "theirdisc",
+        "name": "Competitor discount level",
+        "synonyms": [
+          "competitor discounts",
+          "their discount",
+          "competitor price cuts",
+          "rival discount",
+          "their average discount"
+        ],
+        "core": true
+      },
+      {
+        "key": "ourloss",
+        "name": "Deals we lose to the competitor",
+        "synonyms": [
+          "our lost deals",
+          "deals lost",
+          "our losses",
+          "lost deals to competitor",
+          "competitor wins"
+        ],
+        "core": true
+      },
+      {
+        "key": "theirloss",
+        "name": "Deals the competitor loses to us",
+        "synonyms": [
+          "their lost deals",
+          "competitor lost deals",
+          "our wins against them",
+          "deals we win",
+          "their losses"
+        ],
+        "core": true
+      },
+      {
+        "key": "margin",
+        "name": "Our profit margin",
+        "synonyms": ["margins", "margin", "profitability", "gross margin", "revenue per deal"],
+        "core": false
+      }
+    ],
+    "links": [
+      {
+        "from": "ourdisc",
+        "to": "theirloss",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "theirloss",
+        "to": "theirdisc",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "theirdisc",
+        "to": "ourloss",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "ourloss",
+        "to": "ourdisc",
+        "polarity": "+",
+        "delay": false,
+        "core": true
+      },
+      {
+        "from": "ourdisc",
+        "to": "margin",
+        "polarity": "-",
+        "delay": false,
+        "core": false
+      }
+    ],
+    "loops": [
+      {
+        "variables": ["ourdisc", "theirloss", "theirdisc", "ourloss"],
+        "type": "R",
+        "core": true,
+        "story": "Our deeper discounts make the competitor lose deals, so they cut deeper, so we lose deals and cut deeper still."
+      }
+    ]
+  },
+  "notes": "Classic escalation: a single reinforcing loop where each side reacts to the other's moves. All four links are plus. A good draft makes the symmetry visible (both sides' discounts and both sides' lost deals). A compressed version (our discount -> their discount -> our discount, both +) captures the dynamic but misses the lost-deals trigger. Watch for drafts that make discount -> lost deals minus on the same side (our discount reduces OUR losses, which is true but describes a different link) and end up with a balancing loop by mistake. Margin is a useful side effect but not part of the loop."
+}

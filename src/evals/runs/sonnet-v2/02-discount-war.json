@@ -1,0 +1,110 @@
+{
+  "caseId": "02-discount-war",
+  "model": "sonnet-v2",
+  "reply": "I drew the discount war as two sides reacting to each other: each side's deeper discount wins deals from the other, which pushes the other to discount more. I also added the pull in the opposite direction: deeper discounts erode margin, which brings finance pressure to stop, though that effect is slow to be felt.",
+  "commands": [
+    { "op": "setTitle", "title": "Discount war" },
+    {
+      "op": "setContext",
+      "text": "Why discounts against our main competitor keep escalating while our margins shrink."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Our discount level",
+      "description": "How much off list price our reps offer to close deals"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Deals lost to competitor",
+      "description": "How many deals we lose to the competitor per quarter"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Competitor discount level",
+      "description": "How much off list price the competitor's reps offer to close deals"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Deals competitor loses to us",
+      "description": "How many deals the competitor loses to us per quarter"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Profit margin",
+      "description": "How much we earn on each deal after discounts"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t6",
+      "name": "Finance pressure",
+      "description": "How strongly finance pushes sales to give less discount"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "+",
+      "explanation": "A cheaper offer from us wins deals that would have gone to the competitor."
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "Their reps lose deals and respond by offering deeper discounts to win them back."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "A cheaper offer from them wins deals that would have gone to us."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Our reps lose deals and push for deeper discounts to match or beat the competitor."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t5",
+      "polarity": "-",
+      "explanation": "Every extra percent off list price is revenue we give away on each deal."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t6",
+      "polarity": "-",
+      "delay": true,
+      "explanation": "As margins shrink over the year, finance gets more worried and pushes back."
+    },
+    {
+      "op": "addLink",
+      "from": "t6",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Finance asks sales to hold back on discounts, though reps fear losing the quarter."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4", "t3", "t2"],
+      "name": "Discount race",
+      "description": "Each side's deeper discount wins deals from the other, so the other side discounts even deeper."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t5", "t6"],
+      "name": "Finance brake",
+      "description": "Deep discounts squeeze margin, which makes finance push sales to ease off the discounts."
+    }
+  ]
+}

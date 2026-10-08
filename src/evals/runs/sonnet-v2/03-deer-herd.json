@@ -1,0 +1,110 @@
+{
+  "caseId": "03-deer-herd",
+  "model": "sonnet-v2",
+  "reply": "I drew three loops: births that grow the herd, natural deaths that hold it back, and the overgrazing loop where a bigger herd strips the vegetation, leaves less food per deer and so raises deaths. That third loop is the one that decides whether the herd keeps growing.",
+  "commands": [
+    { "op": "setTitle", "title": "Deer herd growth" },
+    {
+      "op": "setContext",
+      "text": "Whether the deer herd in the fenced reserve will keep growing or be limited by rising deaths and overgrazing."
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t1",
+      "name": "Deer herd",
+      "description": "How many deer live in the reserve"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t2",
+      "name": "Fawns born",
+      "description": "How many fawns are born each spring"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t3",
+      "name": "Deer deaths",
+      "description": "How many deer die per year from old age, disease, accidents and starvation"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t4",
+      "name": "Vegetation",
+      "description": "How much grass and shrub growth is available in the reserve"
+    },
+    {
+      "op": "addVariable",
+      "tempId": "t5",
+      "name": "Food per deer",
+      "description": "How much food is available for each animal, especially in winter"
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t2",
+      "polarity": "+",
+      "explanation": "More deer means more does, and every doe can give birth in spring."
+    },
+    {
+      "op": "addLink",
+      "from": "t2",
+      "to": "t1",
+      "polarity": "+",
+      "explanation": "Every fawn that is born adds a deer to the herd."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t3",
+      "polarity": "+",
+      "explanation": "A larger herd has more animals that can age, get sick or have accidents."
+    },
+    {
+      "op": "addLink",
+      "from": "t3",
+      "to": "t1",
+      "polarity": "-",
+      "explanation": "Every deer that dies is one animal fewer in the herd."
+    },
+    {
+      "op": "addLink",
+      "from": "t1",
+      "to": "t4",
+      "polarity": "-",
+      "explanation": "More deer graze and trample more of the grass and shrubs than they can regrow.",
+      "delay": true
+    },
+    {
+      "op": "addLink",
+      "from": "t4",
+      "to": "t5",
+      "polarity": "+",
+      "explanation": "More vegetation means more to eat for each animal."
+    },
+    {
+      "op": "addLink",
+      "from": "t5",
+      "to": "t3",
+      "polarity": "-",
+      "explanation": "Thin, underfed animals do not survive the late winter."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t2"],
+      "name": "Breeding boom",
+      "description": "More deer means more does and more fawns, which makes the herd even bigger."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t3"],
+      "name": "Natural die-off",
+      "description": "A bigger herd loses more animals each year, which pulls its size back down."
+    },
+    {
+      "op": "updateLoop",
+      "loop": ["t1", "t4", "t5", "t3"],
+      "name": "Overgrazing limit",
+      "description": "A bigger herd strips the vegetation, leaving less food per deer, so more animals starve and the herd shrinks."
+    }
+  ]
+}
