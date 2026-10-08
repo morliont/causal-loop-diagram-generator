@@ -125,5 +125,6 @@ export async function deleteSaved(kv: KeyValueStore, id: string): Promise<Diagra
 /** A copy's title: "<title> (copy)", shortened so it stays within the title cap. */
 export function copyTitle(title: string, max: number): string {
   const suffix = " (copy)";
-  return `${title.slice(0, max - suffix.length).trimEnd()}${suffix}`;
+  const base = title.slice(0, Math.max(0, max - suffix.length)).trimEnd();
+  return base ? `${base}${suffix}` : "Copy";
 }

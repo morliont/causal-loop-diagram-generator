@@ -12,6 +12,12 @@ export interface Autosaver {
   flush(): Promise<boolean>;
   /** Stops the timer; a waiting change is dropped. */
   dispose(): void;
+  /**
+   * Holds every save (changes keep waiting, flushes do nothing) until the returned
+   * function is called; then a waiting change is saved after the usual pause. Used while
+   * deleting the open diagram, which must not be written again.
+   */
+  pause(): () => void;
 }
 
 /**
@@ -30,12 +36,13 @@ export function createAutosaver(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let newest = 0;
   let last: Promise<boolean> = Promise.resolve(true);
+  let paused = false;
 
   const run = (): Promise<boolean> => {
     if (timer) clearTimeout(timer);
     timer = null;
     const d = waiting;
-    if (!d) return last;
+    if (!d || paused) return last;
     waiting = null;
     const seq = ++newest;
     const attempt = async (): Promise<boolean> => {
@@ -59,9 +66,18 @@ export function createAutosaver(
       waiting = d;
       onStatus("saving");
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void run(), delay);
+      if (!paused) timer = setTimeout(() => void run(), delay);
     },
     flush: run,
+    pause() {
+      paused = true;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      return () => {
+        paused = false;
+        if (waiting) timer = setTimeout(() => void run(), delay);
+      };
+    },
     dispose() {
       if (timer) clearTimeout(timer);
       timer = null;
