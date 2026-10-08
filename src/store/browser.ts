@@ -1,6 +1,6 @@
 import { get, keys, promisifyRequest, setMany, type UseStore } from "idb-keyval";
 import type { Diagram } from "@/model/schema";
-import { openLatest, type KeyValueStore } from "./storage";
+import { listSaved, openLatest, openSaved, type DiagramMeta, type KeyValueStore } from "./storage";
 
 const DB_NAME = "cld-generator";
 const STORE_NAME = "records";
@@ -75,27 +75,52 @@ async function browserStore(): Promise<KeyValueStore> {
   };
 }
 
-const claims = new Map<string, Promise<boolean>>();
+/** One connection per page, opened on first use; a failed open is tried again next time. */
+let shared: Promise<KeyValueStore> | null = null;
+const getStore = () =>
+  (shared ??= browserStore().catch((error: unknown) => {
+    shared = null;
+    throw error;
+  }));
+
+const claims = new Map<string, { owner: Promise<boolean>; release: () => void }>();
 
 /**
  * Spec §8 tab ownership: only the tab holding the diagram's Web Lock saves it. The lock
- * is held until the tab closes or crashes. Asked once per diagram per page, because
- * React runs effects twice in development. Browsers without Web Locks always own.
+ * is held until releaseDiagram (switching to another diagram) or until the tab closes or
+ * crashes. Asked once per diagram while held, because React runs effects twice in
+ * development. Browsers without Web Locks always own.
  */
 function claimDiagram(id: string): Promise<boolean> {
   const known = claims.get(id);
-  if (known) return known;
-  const claim = new Promise<boolean>((resolve) => {
+  if (known) return known.owner;
+  let release = () => {};
+  let released = false;
+  const owner = new Promise<boolean>((resolve) => {
     if (!navigator.locks) return resolve(true);
     navigator.locks
       .request(`cld-diagram:${id}`, { ifAvailable: true }, (lock) => {
-        resolve(lock !== null);
-        return lock ? new Promise<never>(() => {}) : undefined;
+        resolve(lock !== null && !released);
+        // Held until released; a release that came before the lock lets go at once.
+        if (!lock || released) return undefined;
+        return new Promise<void>((done) => (release = done));
       })
       .catch(() => resolve(true));
   });
-  claims.set(id, claim);
-  return claim;
+  claims.set(id, {
+    owner,
+    release: () => {
+      released = true;
+      release();
+    },
+  });
+  return owner;
+}
+
+/** Lets another tab own the diagram; call after its last save. */
+export function releaseDiagram(id: string): void {
+  claims.get(id)?.release();
+  claims.delete(id);
 }
 
 export interface OpenedWorkspace {
@@ -104,31 +129,109 @@ export interface OpenedWorkspace {
   store: KeyValueStore | null;
   /** False when another tab already has this diagram open. */
   owner: boolean;
-  /** A new diagram that still needs its first save. */
+  /** Saved at once (a first visit's sample); otherwise only once it changes. */
   isNew: boolean;
+  /** A blank new diagram: not in storage until its first change. */
+  unsaved?: boolean;
   problem?: string;
 }
 
 export const CANNOT_SAVE = "This browser can't save diagrams, so changes are lost on reload.";
+const MISSING = "That diagram could not be opened, so the most recent one is shown instead.";
+
+const LAST_OPEN = "cld:last-open";
 
 /**
- * Opens the latest saved diagram, or a new one when there is none. Never rejects: when
- * storage fails, the new diagram opens without saving and says so.
+ * The diagram to reopen: this tab's (sessionStorage survives a reload but not other
+ * tabs), else the one last opened in this browser. A convenience, so it may fail.
  */
-export async function openWorkspace(makeNew: () => Diagram): Promise<OpenedWorkspace> {
+export function lastOpenId(): string | undefined {
+  try {
+    return sessionStorage.getItem(LAST_OPEN) ?? localStorage.getItem(LAST_OPEN) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembered only by the tab that owns the diagram, so another tab's view never wins. */
+function rememberOpen(id: string, owner: boolean): void {
+  try {
+    sessionStorage.setItem(LAST_OPEN, id);
+    if (owner) localStorage.setItem(LAST_OPEN, id);
+  } catch {
+    // Private mode or blocked storage: the latest diagram opens instead next time.
+  }
+}
+
+/**
+ * Opens a saved diagram: the one with `id`, or else the latest, or else `makeNew`.
+ * `remembered` means `id` came from lastOpenId(), so a missing one (e.g. a new diagram
+ * that was never changed) falls back quietly. Never rejects: when storage fails, the
+ * new diagram opens without saving and says so.
+ */
+export async function openWorkspace(
+  makeNew: () => Diagram,
+  id?: string,
+  remembered = false,
+): Promise<OpenedWorkspace> {
   let fallback: Diagram | null = null;
   const fresh = () => (fallback ??= makeNew());
   try {
-    const store = await browserStore();
-    const opened = await openLatest(store, fresh);
+    const store = await getStore();
+    const wanted = id ? await openSaved(store, id) : null;
+    const opened = wanted
+      ? { kind: "saved" as const, diagram: wanted }
+      : await openLatest(store, fresh);
+    const problem =
+      id && !wanted && !remembered ? MISSING : "problem" in opened ? opened.problem : undefined;
+    const owner = await claimDiagram(opened.diagram.id);
+    rememberOpen(opened.diagram.id, owner);
     return {
       diagram: opened.diagram,
       store,
-      owner: await claimDiagram(opened.diagram.id),
+      owner,
       isNew: opened.kind === "new",
-      ...(opened.problem ? { problem: opened.problem } : {}),
+      ...(problem ? { problem } : {}),
     };
   } catch {
     return { diagram: fresh(), store: null, owner: true, isNew: true, problem: CANNOT_SAVE };
+  }
+}
+
+/**
+ * A saved diagram chosen from the list, or null when it cannot be opened (e.g. its
+ * record is damaged). No fallback: the caller keeps the open diagram and says so.
+ */
+export async function openExisting(id: string): Promise<OpenedWorkspace | null> {
+  try {
+    const store = await getStore();
+    const diagram = await openSaved(store, id);
+    if (!diagram) return null;
+    const owner = await claimDiagram(id);
+    rememberOpen(id, owner);
+    return { diagram, store, owner, isNew: false };
+  } catch {
+    return null;
+  }
+}
+
+/** A blank diagram; it is saved once something changes, so trying "New" leaves no clutter. */
+export async function openBlank(d: Diagram): Promise<OpenedWorkspace> {
+  try {
+    const store = await getStore();
+    const owner = await claimDiagram(d.id);
+    rememberOpen(d.id, owner);
+    return { diagram: d, store, owner, isNew: false, unsaved: true };
+  } catch {
+    return { diagram: d, store: null, owner: true, isNew: false, problem: CANNOT_SAVE };
+  }
+}
+
+/** The saved diagrams, newest first; empty when this browser cannot save. */
+export async function savedDiagrams(): Promise<DiagramMeta[]> {
+  try {
+    return await listSaved(await getStore());
+  } catch {
+    return [];
   }
 }

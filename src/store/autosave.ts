@@ -5,8 +5,11 @@ export type SaveStatus = "saved" | "saving" | "failed";
 export interface Autosaver {
   /** Saves `d` once no newer change has arrived for `delay` ms. */
   schedule(d: Diagram): void;
-  /** Saves a waiting change now (spec §8: on pagehide). */
-  flush(): Promise<void>;
+  /**
+   * Saves a waiting change now (spec §8: on pagehide). Resolves true when the newest
+   * change is saved, false when its save failed (it then waits to be retried).
+   */
+  flush(): Promise<boolean>;
   /** Stops the timer; a waiting change is dropped. */
   dispose(): void;
 }
@@ -26,23 +29,25 @@ export function createAutosaver(
   let waiting: Diagram | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let newest = 0;
-  let last: Promise<void> = Promise.resolve();
+  let last: Promise<boolean> = Promise.resolve(true);
 
-  const run = (): Promise<void> => {
+  const run = (): Promise<boolean> => {
     if (timer) clearTimeout(timer);
     timer = null;
     const d = waiting;
     if (!d) return last;
     waiting = null;
     const seq = ++newest;
-    const attempt = async () => {
+    const attempt = async (): Promise<boolean> => {
       try {
         await save(d);
         if (seq === newest && !waiting) onStatus("saved");
+        return true;
       } catch {
-        if (seq !== newest) return;
+        if (seq !== newest) return true;
         waiting ??= d;
         onStatus("failed");
+        return false;
       }
     };
     last = attempt();

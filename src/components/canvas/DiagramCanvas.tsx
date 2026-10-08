@@ -634,6 +634,13 @@ export function DiagramCanvas({
             <HoverCard content={cardContent} target={card.rect} container={card.container} />
           )}
         </ReactFlow>
+        {view.variables.length === 0 && !draft && (
+          <p className="cld-empty-hint">
+            Double-click anywhere to add your first variable.
+            <br />
+            Then drag the dot on its edge to another variable to draw a link.
+          </p>
+        )}
       </div>
     </HoverContext.Provider>
   );

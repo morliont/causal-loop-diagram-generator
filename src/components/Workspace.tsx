@@ -6,7 +6,17 @@ import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
-import { openWorkspace, type OpenedWorkspace } from "@/store/browser";
+import { DiagramMenu } from "@/components/DiagramMenu";
+import { createEmptyDiagram } from "@/model/diagram";
+import { CAPS } from "@/model/caps";
+import {
+  lastOpenId,
+  openBlank,
+  openExisting,
+  openWorkspace,
+  releaseDiagram,
+  type OpenedWorkspace,
+} from "@/store/browser";
 import { editorReducer, startEditor, type EditorNote } from "@/store/editor";
 import { canRedo, canUndo } from "@/store/history";
 import { hasUnsavedText, historyShortcut } from "@/store/shortcuts";
@@ -31,15 +41,70 @@ function newUuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Until there is a "New diagram" button, a first visit starts from the sample. */
+/** A first visit starts from the sample, so there is something to explore. */
 const newDiagram = (): Diagram => {
   const now = new Date().toISOString();
   return { ...buildSampleDiagram(), id: newUuid(), createdAt: now, updatedAt: now };
 };
 
-/** Opens the saved diagram (spec §8), then hands it to the editor. */
+/** Opens the saved diagram (spec §8), then hands it to the editor; switches diagrams. */
 export function Workspace() {
   const [opened, setOpened] = useState<OpenedWorkspace | null>(null);
+  // The open editor's autosaver: switching saves the last change before letting go.
+  const saver = useRef<Autosaver | null>(null);
+  const onSaver = useCallback((s: Autosaver | null) => {
+    saver.current = s;
+  }, []);
+  const switching = useRef(false);
+  const previous = useRef<string | null>(null);
+  const focusMenu = useRef(false);
+
+  // Let another tab have the previous diagram only now: the old editor's unmount, which
+  // starts its last save, has already run when this effect does.
+  useEffect(() => {
+    const id = opened?.diagram.id ?? null;
+    if (previous.current && previous.current !== id) releaseDiagram(previous.current);
+    previous.current = id;
+    if (focusMenu.current) {
+      focusMenu.current = false;
+      document.querySelector<HTMLButtonElement>(".cld-menu > button")?.focus();
+    }
+  }, [opened]);
+
+  /**
+   * Opens the diagram `next` returns, after saving the open one. Returns a message when
+   * that is not possible; the open diagram then stays open.
+   */
+  const switchTo = useCallback(
+    async (next: () => Promise<OpenedWorkspace | null>): Promise<string | null> => {
+      if (!opened || switching.current) return null;
+      switching.current = true;
+      try {
+        const target = await next();
+        if (!target) return "That diagram could not be opened.";
+        if (target.diagram.id === opened.diagram.id) return null;
+        if ((await saver.current?.flush()) === false) {
+          releaseDiagram(target.diagram.id);
+          return "This diagram could not be saved, so it stays open.";
+        }
+        focusMenu.current = true;
+        setOpened(target);
+        return null;
+      } finally {
+        switching.current = false;
+      }
+    },
+    [opened],
+  );
+  const onOpen = useCallback((id: string) => switchTo(() => openExisting(id)), [switchTo]);
+  const onNew = useCallback(
+    () =>
+      switchTo(() =>
+        openBlank(createEmptyDiagram({ id: newUuid(), now: new Date().toISOString() })),
+      ),
+    [switchTo],
+  );
+
   useEffect(() => {
     let live = true;
     // Development only: ?eval=<model>/<case> opens an eval draft (src/evals), unsaved.
@@ -53,7 +118,7 @@ export function Workspace() {
         live = false;
       };
     }
-    void openWorkspace(newDiagram).then((o) => live && setOpened(o));
+    void openWorkspace(newDiagram, lastOpenId(), true).then((o) => live && setOpened(o));
     return () => {
       live = false;
     };
@@ -66,7 +131,15 @@ export function Workspace() {
         </header>
       </main>
     );
-  return <Editor key={opened.diagram.id} opened={opened} />;
+  return (
+    <Editor
+      key={opened.diagram.id}
+      opened={opened}
+      onSaver={onSaver}
+      onOpen={onOpen}
+      onNew={onNew}
+    />
+  );
 }
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
@@ -87,11 +160,16 @@ function askPersistence() {
  * Saves every change after a short pause (spec §8 autosave), and at once when the
  * page is hidden or closed. Only the tab that owns the diagram saves.
  */
-function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | null {
+function useAutosave(
+  diagram: Diagram,
+  opened: OpenedWorkspace,
+  onSaver: (saver: Autosaver | null) => void,
+): SaveStatus | null {
   const { store, owner, isNew } = opened;
   const canSave = store !== null && owner;
+  // A blank new diagram has no status until its first change is saved.
   const [status, setStatus] = useState<SaveStatus | null>(
-    canSave ? (isNew ? "saving" : "saved") : null,
+    canSave ? (isNew ? "saving" : opened.unsaved ? null : "saved") : null,
   );
   const saver = useRef<Autosaver | null>(null);
   const scheduled = useRef(isNew ? null : opened.diagram);
@@ -106,6 +184,7 @@ function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | nu
       },
     );
     saver.current = s;
+    onSaver(s);
     const flush = () => void s.flush();
     const onVisibility = () => document.visibilityState === "hidden" && flush();
     // Inspector text is only a change once committed (Enter or leaving the field), and
@@ -122,8 +201,9 @@ function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | nu
       document.removeEventListener("visibilitychange", onVisibility);
       void s.flush();
       saver.current = null;
+      onSaver(null);
     };
-  }, [canSave, store]);
+  }, [canSave, store, onSaver]);
 
   useEffect(() => {
     if (diagram === scheduled.current) return;
@@ -135,18 +215,32 @@ function useAutosave(diagram: Diagram, opened: OpenedWorkspace): SaveStatus | nu
 }
 
 /** Holds the diagram being edited and its undo history. */
-function Editor({ opened }: { opened: OpenedWorkspace }) {
-  const [{ history, note }, dispatch] = useReducer(editorReducer, opened, (o) =>
+function Editor({
+  opened,
+  onSaver,
+  onOpen,
+  onNew,
+}: {
+  opened: OpenedWorkspace;
+  onSaver: (saver: Autosaver | null) => void;
+  onOpen: (id: string) => Promise<string | null>;
+  onNew: () => Promise<string | null>;
+}) {
+  const [{ history, note, pending }, dispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
   );
   const diagram = history.present.diagram;
-  const status = useAutosave(diagram, opened);
+  // While an AI reply is in flight (spec §3) the title and the open diagram stay put.
+  const locked = pending !== null;
+  const status = useAutosave(diagram, opened, onSaver);
   const saveText =
     opened.store === null
       ? "Not saved"
       : !opened.owner
         ? "Open in another tab · changes here are not saved"
-        : status && STATUS_TEXT[status];
+        : status
+          ? STATUS_TEXT[status]
+          : "Not saved yet";
   const warning = opened.store === null || !opened.owner || status === "failed";
   // Undo waits while a box is being dragged: the drop would otherwise land on the
   // undone diagram and wipe out the redo step that was just created.
@@ -177,12 +271,24 @@ function Editor({ opened }: { opened: OpenedWorkspace }) {
   return (
     <main className="flex h-dvh flex-col">
       <header className="cld-header">
-        <h1>{diagram.title}</h1>
+        <h1 className="sr-only">{diagram.title}</h1>
+        <TitleField
+          title={diagram.title}
+          locked={locked}
+          onCommit={(title) => onCommands([{ op: "setTitle", title }])}
+        />
         <p data-tone={warning ? "warning" : undefined}>{saveText}</p>
         {/* Only warnings are announced; "Saving…" after every edit would be noise. */}
         <span className="sr-only" role="status">
           {warning ? saveText : ""}
         </span>
+        <DiagramMenu
+          current={{ id: diagram.id, title: diagram.title }}
+          canSave={opened.store !== null}
+          locked={locked}
+          onOpen={onOpen}
+          onNew={onNew}
+        />
         {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
         <div className="cld-toolbar" role="group" aria-label="History">
           <button
@@ -241,5 +347,58 @@ function Editor({ opened }: { opened: OpenedWorkspace }) {
         </div>
       </div>
     </main>
+  );
+}
+
+/**
+ * The diagram's title, edited in place: Enter or leaving the field saves it (one undo
+ * step), Escape puts the old title back, an empty title is not saved.
+ */
+function TitleField({
+  title,
+  locked,
+  onCommit,
+}: {
+  title: string;
+  locked: boolean;
+  onCommit: (title: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // Escape blurs the field, and the blur must not save the abandoned text: the state
+  // update clearing the draft has not happened yet when onBlur runs.
+  const cancelled = useRef(false);
+  const value = draft ?? title;
+  const commit = () => {
+    const next = draft?.trim().replace(/\s+/g, " ");
+    setDraft(null);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    if (next && next !== title) onCommit(next);
+  };
+  return (
+    <span className="cld-field cld-title">
+      <input
+        aria-label="Diagram title"
+        value={value}
+        readOnly={locked}
+        maxLength={CAPS.titleLength}
+        size={Math.max(8, Math.min(value.length + 1, 40))}
+        data-dirty={draft !== null && draft !== title ? "" : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            // Handled here: the canvas must not also close its panel or hover card.
+            e.preventDefault();
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </span>
   );
 }

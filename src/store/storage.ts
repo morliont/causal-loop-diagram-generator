@@ -57,6 +57,24 @@ async function listDiagrams(kv: KeyValueStore): Promise<{ list: DiagramMeta[]; s
   return { list, skipped };
 }
 
+/** Newest first; the id breaks ties, so every tab lists (and opens) them the same way. */
+const newestFirst = (a: DiagramMeta, b: DiagramMeta) =>
+  b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id);
+
+/**
+ * Every saved diagram's summary, newest first (the diagram switcher's list). Only the
+ * summaries are read, so a diagram whose record is damaged is listed but fails to open.
+ */
+export async function listSaved(kv: KeyValueStore): Promise<DiagramMeta[]> {
+  return (await listDiagrams(kv)).list.sort(newestFirst);
+}
+
+/** One saved diagram, or null when it is missing or cannot be read. */
+export async function openSaved(kv: KeyValueStore, id: string): Promise<Diagram | null> {
+  const loaded = loadDiagram(await kv.get(diagramKey(id)));
+  return loaded.ok && loaded.value.id === id ? loaded.value : null;
+}
+
 export type Opened =
   | { kind: "saved"; diagram: Diagram; problem?: string }
   | { kind: "new"; diagram: Diagram; problem?: string };
@@ -71,12 +89,9 @@ const SKIPPED = "A saved diagram could not be read, so it was left as it is.";
 export async function openLatest(kv: KeyValueStore, makeNew: () => Diagram): Promise<Opened> {
   const { list, skipped } = await listDiagrams(kv);
   let problem = skipped > 0 ? SKIPPED : undefined;
-  // Newest first; the id breaks ties, so every tab picks the same diagram.
-  list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
-  for (const meta of list) {
-    const parsed = loadDiagram(await kv.get(diagramKey(meta.id)));
-    if (parsed.ok && parsed.value.id === meta.id)
-      return { kind: "saved", diagram: parsed.value, ...(problem ? { problem } : {}) };
+  for (const meta of list.sort(newestFirst)) {
+    const diagram = await openSaved(kv, meta.id);
+    if (diagram) return { kind: "saved", diagram, ...(problem ? { problem } : {}) };
     problem = SKIPPED;
   }
   return { kind: "new", diagram: makeNew(), ...(problem ? { problem } : {}) };
