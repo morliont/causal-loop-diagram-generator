@@ -11,6 +11,8 @@ export interface KeyValueStore {
   get(key: string): Promise<unknown>;
   /** Writes all entries in one transaction, started and committed straight away. */
   setMany(entries: [string, unknown][]): Promise<void>;
+  /** Removes all keys in one transaction. */
+  delMany(keys: string[]): Promise<void>;
   keys(): Promise<IDBValidKey[]>;
 }
 
@@ -108,4 +110,20 @@ export function saveDiagram(kv: KeyValueStore, d: Diagram, savedAt: string): Pro
     [diagramKey(d.id), d],
     [metaKey(d.id), meta],
   ]);
+}
+
+/**
+ * Removes a diagram and its summary for good and returns what was removed, so the
+ * caller can offer Undo (save it again). Null when it was not there.
+ */
+export async function deleteSaved(kv: KeyValueStore, id: string): Promise<Diagram | null> {
+  const removed = await openSaved(kv, id);
+  await kv.delMany([diagramKey(id), metaKey(id)]);
+  return removed;
+}
+
+/** A copy's title: "<title> (copy)", shortened so it stays within the title cap. */
+export function copyTitle(title: string, max: number): string {
+  const suffix = " (copy)";
+  return `${title.slice(0, max - suffix.length).trimEnd()}${suffix}`;
 }
