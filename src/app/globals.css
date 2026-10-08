@@ -117,7 +117,8 @@ body {
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
-.cld-menu-panel button {
+.cld-menu-panel .cld-menu-open,
+.cld-menu-new {
   display: flex;
   width: 100%;
   flex-direction: column;
@@ -128,6 +129,11 @@ body {
   color: var(--foreground);
   font-size: 13px;
   text-align: left;
+}
+.cld-menu-panel button {
+  border-radius: 6px;
+  color: var(--foreground);
+  font-size: 13px;
 }
 .cld-menu-panel button:hover:not([aria-disabled="true"]),
 .cld-menu-panel button:focus-visible {
@@ -158,12 +164,64 @@ p.cld-menu-meta {
   padding: 4px 10px;
 }
 .cld-menu-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 4px 6px;
   padding: 6px 8px;
   border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+  font-size: 12px;
+}
+.cld-menu-message[data-tone="error"] {
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
   color: var(--danger);
+}
+.cld-menu-message button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.cld-menu-row {
+  position: relative;
+}
+/* Duplicate and Delete show on hover or keyboard focus, so the list stays calm. */
+.cld-menu-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+.cld-menu-row:hover .cld-menu-actions,
+.cld-menu-row:focus-within .cld-menu-actions {
+  opacity: 1;
+}
+.cld-menu-actions button {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   font-size: 12px;
+}
+.cld-menu-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.cld-menu-confirm span {
+  flex: 1;
+}
+.cld-menu-confirm button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+}
+.cld-menu-danger {
+  border-color: var(--danger) !important;
+  color: var(--danger) !important;
 }
 
 /* Empty canvas: how to start. */

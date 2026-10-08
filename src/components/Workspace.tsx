@@ -6,13 +6,18 @@ import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
-import { DiagramMenu } from "@/components/DiagramMenu";
+import { DiagramMenu, type DeleteResult, type MenuState } from "@/components/DiagramMenu";
 import { createEmptyDiagram } from "@/model/diagram";
+import { newUuid } from "@/model/uuid";
 import { CAPS } from "@/model/caps";
 import {
   lastOpenId,
+  deleteDiagram,
+  duplicateDiagram,
   openBlank,
   openExisting,
+  restoreDiagram,
+  savedDiagrams,
   openWorkspace,
   releaseDiagram,
   type OpenedWorkspace,
@@ -31,21 +36,15 @@ const useIsMac = () =>
     () => false,
   );
 
-/** A version-4 UUID; randomUUID only exists on https and localhost. */
-function newUuid(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6]! & 0x0f) | 0x40;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 /** A first visit starts from the sample, so there is something to explore. */
 const newDiagram = (): Diagram => {
   const now = new Date().toISOString();
   return { ...buildSampleDiagram(), id: newUuid(), createdAt: now, updatedAt: now };
 };
+
+/** A new, empty diagram; it is stored only once it changes. */
+const openBlankDiagram = () =>
+  openBlank(createEmptyDiagram({ id: newUuid(), now: new Date().toISOString() }));
 
 /** Opens the saved diagram (spec §8), then hands it to the editor; switches diagrams. */
 export function Workspace() {
@@ -56,6 +55,7 @@ export function Workspace() {
     saver.current = s;
   }, []);
   const switching = useRef(false);
+  const [menu, setMenu] = useState<MenuState>({ open: false, message: null });
   const previous = useRef<string | null>(null);
   const focusMenu = useRef(false);
 
@@ -88,6 +88,7 @@ export function Workspace() {
           return "This diagram could not be saved, so it stays open.";
         }
         focusMenu.current = true;
+        setMenu({ open: false, message: null });
         setOpened(target);
         return null;
       } finally {
@@ -97,13 +98,48 @@ export function Workspace() {
     [opened],
   );
   const onOpen = useCallback((id: string) => switchTo(() => openExisting(id)), [switchTo]);
-  const onNew = useCallback(
-    () =>
-      switchTo(() =>
-        openBlank(createEmptyDiagram({ id: newUuid(), now: new Date().toISOString() })),
-      ),
-    [switchTo],
+
+  /**
+   * Deletes a saved diagram. Deleting the open one saves nothing more of it and moves to
+   * the most recent other diagram, or a blank one when none is left.
+   */
+  const onDelete = useCallback(
+    async (id: string): Promise<DeleteResult> => {
+      if (!opened || switching.current) return { problem: "Please try again." };
+      if (id !== opened.diagram.id) return deleteDiagram(id, false);
+      switching.current = true;
+      try {
+        await saver.current?.flush();
+        const result = await deleteDiagram(id, true);
+        if ("problem" in result) return result;
+        const rest = await savedDiagrams();
+        const next =
+          (rest[0] ? await openExisting(rest[0].id) : null) ?? (await openBlankDiagram());
+        // A change made while deleting must not bring the diagram back.
+        saver.current?.dispose();
+        focusMenu.current = true;
+        setOpened(next);
+        return result;
+      } finally {
+        switching.current = false;
+      }
+    },
+    [opened],
   );
+
+  /** Saves a copy of a diagram (the open one with its latest change) and opens it. */
+  const onDuplicate = useCallback(
+    async (id: string): Promise<string | null> => {
+      if (!opened) return null;
+      if (id === opened.diagram.id && (await saver.current?.flush()) === false)
+        return "This diagram could not be saved, so it was not copied.";
+      const copy = await duplicateDiagram(id);
+      if (!copy) return "That diagram could not be copied.";
+      return switchTo(() => openExisting(copy));
+    },
+    [opened, switchTo],
+  );
+  const onNew = useCallback(() => switchTo(openBlankDiagram), [switchTo]);
 
   useEffect(() => {
     let live = true;
@@ -138,6 +174,10 @@ export function Workspace() {
       onSaver={onSaver}
       onOpen={onOpen}
       onNew={onNew}
+      onDelete={onDelete}
+      onDuplicate={onDuplicate}
+      menu={menu}
+      onMenu={setMenu}
     />
   );
 }
@@ -220,11 +260,19 @@ function Editor({
   onSaver,
   onOpen,
   onNew,
+  onDelete,
+  onDuplicate,
+  menu,
+  onMenu,
 }: {
   opened: OpenedWorkspace;
   onSaver: (saver: Autosaver | null) => void;
   onOpen: (id: string) => Promise<string | null>;
   onNew: () => Promise<string | null>;
+  onDelete: (id: string) => Promise<DeleteResult>;
+  onDuplicate: (id: string) => Promise<string | null>;
+  menu: MenuState;
+  onMenu: (update: (s: MenuState) => MenuState) => void;
 }) {
   const [{ history, note, pending }, dispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
@@ -286,8 +334,15 @@ function Editor({
           current={{ id: diagram.id, title: diagram.title }}
           canSave={opened.store !== null}
           locked={locked}
+          // A blank new diagram is not stored yet, so it cannot be copied or deleted.
+          currentSaved={status !== null}
           onOpen={onOpen}
           onNew={onNew}
+          onDelete={onDelete}
+          onDuplicate={onDuplicate}
+          onRestore={restoreDiagram}
+          state={menu}
+          onState={onMenu}
         />
         {/* aria-disabled rather than disabled: the button keeps focus at the end of history. */}
         <div className="cld-toolbar" role="group" aria-label="History">
