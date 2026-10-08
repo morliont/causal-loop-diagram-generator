@@ -65,6 +65,113 @@ body {
   color: var(--danger);
 }
 
+/* Title, edited in place (it reads as a heading until focused). */
+.cld-title input {
+  max-width: 40ch;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+}
+.cld-title input:hover {
+  border-color: var(--border);
+}
+.cld-title input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+/* Diagram switcher (spec §7 drawer, first part). */
+.cld-menu {
+  position: relative;
+  align-self: center;
+  margin-left: auto;
+}
+.cld-menu > button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.cld-menu > button:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+.cld-menu-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 300px;
+  max-height: 60dvh;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.cld-menu-panel button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+}
+.cld-menu-panel button:hover:not([aria-disabled="true"]),
+.cld-menu-panel button:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+  outline: none;
+}
+.cld-menu-panel button[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.cld-menu-panel button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.cld-menu-new {
+  font-weight: 600;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 6px 6px 0 0 !important;
+  margin-bottom: 4px;
+}
+.cld-menu-title {
+  font-weight: 500;
+}
+.cld-menu-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+p.cld-menu-meta {
+  padding: 4px 10px;
+}
+
+/* Empty canvas: how to start. */
+.cld-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* React Flow theming through its CSS variables (no colorMode prop: that differs between
    server and browser and causes a hydration mismatch). */
 .react-flow {
@@ -277,7 +384,6 @@ body {
 .cld-toolbar {
   display: flex;
   gap: 4px;
-  margin-left: auto;
   align-self: center;
 }
 .cld-toolbar button {
