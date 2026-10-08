@@ -400,6 +400,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
   - Help text explains that installing the site as an app (e.g. Safari "Add to Dock", Chrome "Install") protects it from that deletion, **but the installed app has its own separate storage**: move diagrams with export/import.
 - **Export:**
   - SVG and PNG (2×) rendered by `export` from the model with the same arc geometry as the canvas — not a DOM screenshot. System font stack. Includes loop markers; legend optional; never selection or UI chrome.
+  - _Built:_ an **Export** menu in the header with "PNG image" (2×) and "SVG image". The picture is always light (white background, the light-theme colours), has the diagram's title on top and 32 px of margin, and is drawn from `buildView` so it matches the canvas. File name from the title (e.g. `support-overload.png`). No legend yet.
   - JSON: `{ format: "cld-diagram", schemaVersion, diagram, chat }`.
 - **Import:** schema-validated, cap-checked and migrated; always creates a new diagram with a new ID. Title gets " (imported)", or " (imported 2)", " (imported 3)" … if that title already exists.
 
