@@ -1,6 +1,17 @@
-import { get, keys, promisifyRequest, setMany, type UseStore } from "idb-keyval";
+import { delMany, get, keys, promisifyRequest, setMany, type UseStore } from "idb-keyval";
+import { CAPS } from "@/model/caps";
 import type { Diagram } from "@/model/schema";
-import { listSaved, openLatest, openSaved, type DiagramMeta, type KeyValueStore } from "./storage";
+import { newUuid } from "@/model/uuid";
+import {
+  copyTitle,
+  deleteSaved,
+  listSaved,
+  openLatest,
+  openSaved,
+  saveDiagram,
+  type DiagramMeta,
+  type KeyValueStore,
+} from "./storage";
 
 const DB_NAME = "cld-generator";
 const STORE_NAME = "records";
@@ -55,7 +66,8 @@ async function browserStore(): Promise<KeyValueStore> {
     if (mode === "readwrite") tx.commit?.();
     return result;
   };
-  // Only for idb-keyval calls that make all their requests at once (get, keys, setMany).
+  // Only for idb-keyval calls that make all their requests at once (get, keys, setMany,
+  // delMany).
   const store: UseStore = async (mode, callback) => {
     const current = db;
     if (current) {
@@ -71,6 +83,7 @@ async function browserStore(): Promise<KeyValueStore> {
   return {
     get: (key) => get(key, store),
     setMany: (entries) => setMany(entries, store),
+    delMany: (keys) => delMany(keys, store),
     keys: () => keys(store),
   };
 }
@@ -233,5 +246,59 @@ export async function savedDiagrams(): Promise<DiagramMeta[]> {
     return await listSaved(await getStore());
   } catch {
     return [];
+  }
+}
+
+/**
+ * Deletes a saved diagram for good. One that another tab has open is refused, since that
+ * tab would save it again. `openHere` means this tab holds it; the caller then switches
+ * away (which releases the lock). Returns the removed diagram for Undo, or a message.
+ */
+export async function deleteDiagram(
+  id: string,
+  openHere: boolean,
+): Promise<{ removed: Diagram | null } | { problem: string }> {
+  try {
+    const store = await getStore();
+    if (!openHere && !(await claimDiagram(id))) {
+      releaseDiagram(id);
+      return { problem: "That diagram is open in another tab. Close it there first." };
+    }
+    const removed = await deleteSaved(store, id);
+    if (!openHere) releaseDiagram(id);
+    return { removed };
+  } catch {
+    return { problem: "That diagram could not be deleted." };
+  }
+}
+
+/** Undo for a delete: saves the diagram again, as it was. */
+export async function restoreDiagram(d: Diagram): Promise<string | null> {
+  try {
+    await saveDiagram(await getStore(), d, new Date().toISOString());
+    return null;
+  } catch {
+    return "That diagram could not be restored.";
+  }
+}
+
+/** Saves a copy titled "<title> (copy)" and returns its id, or null when that fails. */
+export async function duplicateDiagram(id: string): Promise<string | null> {
+  try {
+    const store = await getStore();
+    const original = await openSaved(store, id);
+    if (!original) return null;
+    const now = new Date().toISOString();
+    const copy: Diagram = {
+      ...original,
+      id: newUuid(),
+      title: copyTitle(original.title, CAPS.titleLength),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await saveDiagram(store, copy, now);
+    return copy.id;
+  } catch {
+    return null;
   }
 }

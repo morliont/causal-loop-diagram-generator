@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { applyBatch } from "@/commands/apply";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { listSaved, openLatest, openSaved, saveDiagram, type KeyValueStore } from "./storage";
+import {
+  copyTitle,
+  deleteSaved,
+  listSaved,
+  openLatest,
+  openSaved,
+  saveDiagram,
+  type KeyValueStore,
+} from "./storage";
 
 /** idb-keyval stores structured clones; a Map with copies behaves the same here. */
 function memoryStore(initial: Record<string, unknown> = {}) {
@@ -9,6 +17,7 @@ function memoryStore(initial: Record<string, unknown> = {}) {
   const kv: KeyValueStore = {
     get: async (k) => structuredClone(map.get(k)),
     setMany: async (entries) => entries.forEach(([k, v]) => map.set(k, structuredClone(v))),
+    delMany: async (keys) => keys.forEach((k) => map.delete(k)),
     keys: async () => [...map.keys()],
   };
   return { kv, map };
@@ -103,6 +112,7 @@ describe("saveDiagram", () => {
     const spy: KeyValueStore = {
       get: (k) => (calls.push("get"), kv.get(k)),
       setMany: (e) => (calls.push("setMany"), kv.setMany(e)),
+      delMany: (k) => (calls.push("delMany"), kv.delMany(k)),
       keys: () => (calls.push("keys"), kv.keys()),
     };
     void saveDiagram(spy, withId("a"), T);
@@ -122,5 +132,22 @@ describe("listSaved and openSaved", () => {
     expect(await openSaved(kv, ids.a)).toEqual(withId("a"));
     expect(await openSaved(kv, ids.bad)).toBeNull();
     expect(await openSaved(kv, ids.new)).toBeNull();
+  });
+});
+
+describe("deleteSaved and copyTitle", () => {
+  it("removes a diagram and its summary and returns it for Undo", async () => {
+    const { kv, map } = memoryStore();
+    await saveDiagram(kv, withId("a"), T);
+    await saveDiagram(kv, withId("b"), T);
+    expect(await deleteSaved(kv, ids.a)).toEqual(withId("a"));
+    expect(map.has(`diagram:${ids.a}`) || map.has(`meta:${ids.a}`)).toBe(false);
+    expect((await listSaved(kv)).map((m) => m.id)).toEqual([ids.b]);
+    expect(await deleteSaved(kv, ids.a)).toBeNull();
+  });
+
+  it("titles a copy within the cap", () => {
+    expect(copyTitle("Support overload", 80)).toBe("Support overload (copy)");
+    expect(copyTitle("x".repeat(80), 80)).toHaveLength(80);
   });
 });
