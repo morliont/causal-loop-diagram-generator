@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyBatch } from "@/commands/apply";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { openLatest, saveDiagram, type KeyValueStore } from "./storage";
+import { listSaved, openLatest, openSaved, saveDiagram, type KeyValueStore } from "./storage";
 
 /** idb-keyval stores structured clones; a Map with copies behaves the same here. */
 function memoryStore(initial: Record<string, unknown> = {}) {
@@ -107,5 +107,20 @@ describe("saveDiagram", () => {
     };
     void saveDiagram(spy, withId("a"), T);
     expect(calls).toEqual(["setMany"]);
+  });
+});
+
+describe("listSaved and openSaved", () => {
+  it("lists diagrams newest first and opens one by id", async () => {
+    const { kv, map } = memoryStore();
+    await saveDiagram(kv, withId("a"), "2026-10-05T10:00:00.000Z");
+    await saveDiagram(kv, withId("b"), "2026-10-07T10:00:00.000Z");
+    await saveDiagram(kv, withId("bad"), "2026-10-08T10:00:00.000Z");
+    map.set(`diagram:${ids.bad}`, "garbage");
+    // The list reads only the summaries; a damaged diagram shows up and fails to open.
+    expect((await listSaved(kv)).map((m) => m.id)).toEqual([ids.bad, ids.b, ids.a]);
+    expect(await openSaved(kv, ids.a)).toEqual(withId("a"));
+    expect(await openSaved(kv, ids.bad)).toBeNull();
+    expect(await openSaved(kv, ids.new)).toBeNull();
   });
 });
