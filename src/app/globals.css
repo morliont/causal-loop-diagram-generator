@@ -169,6 +169,17 @@ body {
   color: var(--muted);
   font-size: 12px;
 }
+.cld-menu-heading {
+  margin-top: 6px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cld-menu-heading .cld-menu-meta {
+  font-weight: 400;
+}
 p.cld-menu-meta {
   padding: 4px 10px;
 }
