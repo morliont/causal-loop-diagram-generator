@@ -75,9 +75,13 @@ async function browserStore(): Promise<KeyValueStore> {
   };
 }
 
-/** One connection per page, opened on first use; a failed open stays failed (no storage). */
+/** One connection per page, opened on first use; a failed open is tried again next time. */
 let shared: Promise<KeyValueStore> | null = null;
-const getStore = () => (shared ??= browserStore());
+const getStore = () =>
+  (shared ??= browserStore().catch((error: unknown) => {
+    shared = null;
+    throw error;
+  }));
 
 const claims = new Map<string, { owner: Promise<boolean>; release: () => void }>();
 
@@ -127,6 +131,8 @@ export interface OpenedWorkspace {
   owner: boolean;
   /** Saved at once (a first visit's sample); otherwise only once it changes. */
   isNew: boolean;
+  /** A blank new diagram: not in storage until its first change. */
+  unsaved?: boolean;
   problem?: string;
 }
 
@@ -135,18 +141,23 @@ const MISSING = "That diagram could not be opened, so the most recent one is sho
 
 const LAST_OPEN = "cld:last-open";
 
-/** The diagram open when this browser last closed the app; a convenience, so it may fail. */
+/**
+ * The diagram to reopen: this tab's (sessionStorage survives a reload but not other
+ * tabs), else the one last opened in this browser. A convenience, so it may fail.
+ */
 export function lastOpenId(): string | undefined {
   try {
-    return localStorage.getItem(LAST_OPEN) ?? undefined;
+    return sessionStorage.getItem(LAST_OPEN) ?? localStorage.getItem(LAST_OPEN) ?? undefined;
   } catch {
     return undefined;
   }
 }
 
-function rememberOpen(id: string): void {
+/** Remembered only by the tab that owns the diagram, so another tab's view never wins. */
+function rememberOpen(id: string, owner: boolean): void {
   try {
-    localStorage.setItem(LAST_OPEN, id);
+    sessionStorage.setItem(LAST_OPEN, id);
+    if (owner) localStorage.setItem(LAST_OPEN, id);
   } catch {
     // Private mode or blocked storage: the latest diagram opens instead next time.
   }
@@ -173,11 +184,12 @@ export async function openWorkspace(
       : await openLatest(store, fresh);
     const problem =
       id && !wanted && !remembered ? MISSING : "problem" in opened ? opened.problem : undefined;
-    rememberOpen(opened.diagram.id);
+    const owner = await claimDiagram(opened.diagram.id);
+    rememberOpen(opened.diagram.id, owner);
     return {
       diagram: opened.diagram,
       store,
-      owner: await claimDiagram(opened.diagram.id),
+      owner,
       isNew: opened.kind === "new",
       ...(problem ? { problem } : {}),
     };
@@ -186,12 +198,30 @@ export async function openWorkspace(
   }
 }
 
+/**
+ * A saved diagram chosen from the list, or null when it cannot be opened (e.g. its
+ * record is damaged). No fallback: the caller keeps the open diagram and says so.
+ */
+export async function openExisting(id: string): Promise<OpenedWorkspace | null> {
+  try {
+    const store = await getStore();
+    const diagram = await openSaved(store, id);
+    if (!diagram) return null;
+    const owner = await claimDiagram(id);
+    rememberOpen(id, owner);
+    return { diagram, store, owner, isNew: false };
+  } catch {
+    return null;
+  }
+}
+
 /** A blank diagram; it is saved once something changes, so trying "New" leaves no clutter. */
 export async function openBlank(d: Diagram): Promise<OpenedWorkspace> {
   try {
     const store = await getStore();
-    rememberOpen(d.id);
-    return { diagram: d, store, owner: await claimDiagram(d.id), isNew: false };
+    const owner = await claimDiagram(d.id);
+    rememberOpen(d.id, owner);
+    return { diagram: d, store, owner, isNew: false, unsaved: true };
   } catch {
     return { diagram: d, store: null, owner: true, isNew: false, problem: CANNOT_SAVE };
   }

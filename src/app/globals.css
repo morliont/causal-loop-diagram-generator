@@ -157,6 +157,14 @@ body {
 p.cld-menu-meta {
   padding: 4px 10px;
 }
+.cld-menu-message {
+  margin: 4px 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+  font-size: 12px;
+}
 
 /* Empty canvas: how to start. */
 .cld-empty-hint {
