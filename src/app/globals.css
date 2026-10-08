@@ -103,6 +103,15 @@ body {
 .cld-menu > button:hover {
   background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
 }
+.cld-menu-export {
+  margin-left: auto;
+}
+.cld-menu-export + .cld-menu {
+  margin-left: 0;
+}
+.cld-menu-panel-small {
+  width: 240px;
+}
 .cld-menu-panel {
   position: absolute;
   z-index: 20;
