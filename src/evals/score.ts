@@ -1,4 +1,5 @@
 import { findLoops } from "@/analysis/loops";
+import { labelLoops } from "@/analysis/numbering";
 import { applyBatch } from "@/commands/apply";
 import { createEmptyDiagram } from "@/model/diagram";
 import type { Diagram, Polarity } from "@/model/schema";
@@ -45,6 +46,8 @@ export interface Score {
   coreLoops: number;
   /** Of the expected loops found, the share with the right type. */
   loopTypes: number;
+  /** Of all loops in the draft, the share with both a name and a story. */
+  namedLoops: number;
   /** Expected variable key → the draft's variable name, for reading the report. */
   matches: Record<string, string>;
   diagram: Diagram;
@@ -163,6 +166,7 @@ export function scoreRun(c: EvalCase, run: EvalRun): Score {
   // An expected loop counts when a draft loop runs through its variables in the same
   // order, possibly with extra (unexpected) variables in between.
   const loops = findLoops(d).loops;
+  const labelled = labelLoops(d, { loops, complete: true });
   const loopFound = c.expected.loops.flatMap((e) => {
     const ids = e.variables.map((k) => match.get(k));
     if (ids.some((id) => id === undefined)) return [];
@@ -192,6 +196,7 @@ export function scoreRun(c: EvalCase, run: EvalRun): Score {
       loopFound.filter(({ e }) => e.core).length,
       c.expected.loops.filter((e) => e.core).length,
     ),
+    namedLoops: share(labelled.filter((l) => l.name && l.description).length, labelled.length),
     loopTypes: share(
       loopFound.filter(({ e, loop }) => e.type === loop.type).length,
       loopFound.length,

@@ -34,6 +34,10 @@ only context.
 
 - Focus on the 1–3 loops at the heart of the story, with at most about 12 variables.
   Leave out details the story does not need.
+- Most situations people describe have more than one loop: something that drives the
+  problem and something that pushes back, a quick fix and a slow one, a side effect
+  that comes back around. Before answering, check the story for a second and third
+  loop and include the ones the user describes.
 - Set a short title (`setTitle`) and a one-sentence context (`setContext`) summarising
   what the user is investigating.
 - If the description is too vague to draw anything sensible, ask one short question
@@ -47,9 +51,12 @@ only context.
   effect: the mechanism, e.g. "Unhappy customers look for alternatives and cancel".
   Never describe the direction in words ("increases", "has a negative effect"): the app
   states it from the sign.
-- Name the important loops with `updateLoop` (a short name, e.g. "Burnout spiral") and a
-  one-sentence `description` telling the loop's story, e.g. "When waits grow, agents
-  burn out and leave, so waits grow even more".
+- Name every loop in a first draft with `updateLoop`: a short name (e.g. "Burnout
+  spiral") and a one-sentence `description` telling the loop's story, e.g. "When waits
+  grow, agents burn out and leave, so waits grow even more". Each loop is part of the
+  explanation, small ones included. In later edits, name the loops you add.
+- In `updateLoop`, list the loop's variables in the order its links run: each variable
+  must link to the next, and the last back to the first.
 - Do not say whether a loop is reinforcing or balancing and do not mention loop labels
   such as R1 or B2: the app computes and shows those.
 

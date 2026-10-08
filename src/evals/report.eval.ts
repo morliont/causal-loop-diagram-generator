@@ -40,6 +40,7 @@ it("writes the eval report", () => {
       pct(s.delays),
       pct(s.coreLoops),
       pct(s.loopTypes),
+      pct(s.namedLoops),
     ].join(" | "),
   );
   const average = (model: string, key: keyof Score) => {
@@ -56,6 +57,7 @@ it("writes the eval report", () => {
       pct(average(m, "delays")),
       pct(average(m, "coreLoops")),
       pct(average(m, "loopTypes")),
+      pct(average(m, "namedLoops")),
     ].join(" | "),
   );
   const details = scores.map(
@@ -81,14 +83,14 @@ it("writes the eval report", () => {
       "",
       "## Per model",
       "",
-      "Model | Valid batches | Core variables | Core links | Signs | Delays | Core loops | Loop types",
-      "--- | --- | --- | --- | --- | --- | --- | ---",
+      "Model | Valid batches | Core variables | Core links | Signs | Delays | Core loops | Loop types | Loops named",
+      "--- | --- | --- | --- | --- | --- | --- | --- | ---",
       ...summary,
       "",
       "## Per case",
       "",
-      "Model | Case | Valid | Variables | Core variables | Core links | Signs | Delays | Core loops | Loop types",
-      "--- | --- | --- | --- | --- | --- | --- | --- | --- | ---",
+      "Model | Case | Valid | Variables | Core variables | Core links | Signs | Delays | Core loops | Loop types | Loops named",
+      "--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---",
       ...rows,
       "",
       "## Details",

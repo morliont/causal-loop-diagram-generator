@@ -2385,5 +2385,1486 @@
         }
       }
     }
+  },
+  "sonnet-v2/01-thermostat": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Thermostat and heat loss",
+    "titleSetByUser": false,
+    "context": "Why a thermostat-controlled room cycles around its setting and settles below it on very cold nights.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 7, "nextLink": 8, "nextR": 1, "nextB": 3 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Room temperature",
+        "description": "How warm the living room is",
+        "position": { "col": 6, "row": 18 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Temperature gap",
+        "description": "How far the room is below the thermostat setting",
+        "position": { "col": 10, "row": 26 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Boiler output",
+        "description": "How much heat the boiler sends to the radiators",
+        "position": { "col": 2, "row": 26 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Heat loss",
+        "description": "How much heat leaks out through windows and walls",
+        "position": { "col": 6, "row": 11 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Thermostat setting",
+        "description": "The temperature the thermostat is set to, here 20 degrees",
+        "position": { "col": 14, "row": 33 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Outside temperature",
+        "description": "How cold it is outside",
+        "position": { "col": 4, "row": 2 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "A warmer room is closer to the temperature you asked for."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v5",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A higher setting leaves the room further short of the target."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "The thermostat makes the boiler work harder the bigger the shortfall is."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v3",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "The radiators release the boiler's heat into the room."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "The warmer the room is compared to outside, the faster heat escapes through old windows and walls."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v4",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Heat that escapes is heat the room no longer has."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v6",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "The colder it is outside, the bigger the difference to the room and the faster heat leaks out."
+      }
+    },
+    "loops": {
+      "v1>v2>v3": {
+        "numbers": { "B": 1 },
+        "name": "Thermostat control",
+        "description": {
+          "B": "A cold room makes the boiler work harder, which warms the room until the boiler eases off."
+        }
+      },
+      "v1>v4": {
+        "numbers": { "B": 2 },
+        "name": "Leaking warmth",
+        "description": {
+          "B": "A warmer room loses heat faster, which cools it down again and brings the boiler back on."
+        }
+      }
+    }
+  },
+  "sonnet-v2/02-discount-war": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Discount war",
+    "titleSetByUser": false,
+    "context": "Why discounts against our main competitor keep escalating while our margins shrink.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 7, "nextLink": 8, "nextR": 2, "nextB": 2 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Our discount level",
+        "description": "How much off list price our reps offer to close deals",
+        "position": { "col": 8, "row": 11 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Deals lost to competitor",
+        "description": "How many deals we lose to the competitor per quarter",
+        "position": { "col": 2, "row": 19 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Competitor discount level",
+        "description": "How much off list price the competitor's reps offer to close deals",
+        "position": { "col": 7, "row": 29 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Deals competitor loses to us",
+        "description": "How many deals the competitor loses to us per quarter",
+        "position": { "col": 13, "row": 20 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Profit margin",
+        "description": "How much we earn on each deal after discounts",
+        "position": { "col": 6, "row": 2 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Finance pressure",
+        "description": "How strongly finance pushes sales to give less discount",
+        "position": { "col": 15, "row": 4 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A cheaper offer from us wins deals that would have gone to the competitor."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v4",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Their reps lose deals and respond by offering deeper discounts to win them back."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v3",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A cheaper offer from them wins deals that would have gone to us."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v2",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Our reps lose deals and push for deeper discounts to match or beat the competitor."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v5",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every extra percent off list price is revenue we give away on each deal."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v5",
+        "to": "v6",
+        "polarity": "-",
+        "delay": true,
+        "explanation": "As margins shrink over the year, finance gets more worried and pushes back."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v6",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Finance asks sales to hold back on discounts, though reps fear losing the quarter."
+      }
+    },
+    "loops": {
+      "v1>v4>v3>v2": {
+        "numbers": { "R": 1 },
+        "name": "Discount race",
+        "description": {
+          "R": "Each side's deeper discount wins deals from the other, so the other side discounts even deeper."
+        }
+      },
+      "v1>v5>v6": {
+        "numbers": { "B": 1 },
+        "name": "Finance brake",
+        "description": {
+          "B": "Deep discounts squeeze margin, which makes finance push sales to ease off the discounts."
+        }
+      }
+    }
+  },
+  "sonnet-v2/03-deer-herd": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Deer herd growth",
+    "titleSetByUser": false,
+    "context": "Whether the deer herd in the fenced reserve will keep growing or be limited by rising deaths and overgrazing.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 6, "nextLink": 8, "nextR": 2, "nextB": 3 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Deer herd",
+        "description": "How many deer live in the reserve",
+        "position": { "col": 7, "row": 10 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Fawns born",
+        "description": "How many fawns are born each spring",
+        "position": { "col": 8, "row": 2 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Deer deaths",
+        "description": "How many deer die per year from old age, disease, accidents and starvation",
+        "position": { "col": 2, "row": 17 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Vegetation",
+        "description": "How much grass and shrub growth is available in the reserve",
+        "position": { "col": 11, "row": 17 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Food per deer",
+        "description": "How much food is available for each animal, especially in winter",
+        "position": { "col": 6, "row": 24 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "More deer means more does, and every doe can give birth in spring."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Every fawn that is born adds a deer to the herd."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v1",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A larger herd has more animals that can age, get sick or have accidents."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v3",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every deer that dies is one animal fewer in the herd."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v4",
+        "polarity": "-",
+        "delay": true,
+        "explanation": "More deer graze and trample more of the grass and shrubs than they can regrow."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v4",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "More vegetation means more to eat for each animal."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v5",
+        "to": "v3",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Thin, underfed animals do not survive the late winter."
+      }
+    },
+    "loops": {
+      "v1>v2": {
+        "numbers": { "R": 1 },
+        "name": "Breeding boom",
+        "description": {
+          "R": "More deer means more does and more fawns, which makes the herd even bigger."
+        }
+      },
+      "v1>v3": {
+        "numbers": { "B": 1 },
+        "name": "Natural die-off",
+        "description": {
+          "B": "A bigger herd loses more animals each year, which pulls its size back down."
+        }
+      },
+      "v1>v4>v5>v3": {
+        "numbers": { "B": 2 },
+        "name": "Overgrazing limit",
+        "description": {
+          "B": "A bigger herd strips the vegetation, leaving less food per deer, so more animals starve and the herd shrinks."
+        }
+      }
+    }
+  },
+  "sonnet-v2/04-tidy-flat": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Drifting cleanliness standard",
+    "titleSetByUser": false,
+    "context": "Why the flat got much messier without it ever feeling like a problem.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 6, "nextLink": 7, "nextR": 2, "nextB": 2 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Cleanliness",
+        "description": "How clean and tidy the flat actually is",
+        "position": { "col": 18, "row": 2 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Accepted standard",
+        "description": "How clean the flat has to be before it feels normal",
+        "position": { "col": 24, "row": 6 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Mess gap",
+        "description": "How much messier the flat is than what I am used to",
+        "position": { "col": 18, "row": 10 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Cleaning effort",
+        "description": "How much time and energy goes into cleaning",
+        "position": { "col": 10, "row": 6 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Workload",
+        "description": "How busy my job keeps me",
+        "position": { "col": 2, "row": 6 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v4",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Cleaning removes dirt and clutter."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v1",
+        "to": "v3",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "The cleaner the flat, the less it falls short of what I am used to."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A higher standard makes the same mess look more out of place."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v3",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A flat that looks messier than usual pushes me to do a big cleanup."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "What I see every day slowly becomes my idea of normal."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v5",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "A busy job leaves less time and energy for cleaning."
+      }
+    },
+    "loops": {
+      "v1>v3>v4": {
+        "numbers": { "B": 1 },
+        "name": "Cleanup when it looks bad",
+        "description": {
+          "B": "When the flat looks messier than usual I clean, which brings it back to the usual level."
+        }
+      },
+      "v1>v2>v3>v4": {
+        "numbers": { "R": 1 },
+        "name": "Sliding standard",
+        "description": {
+          "R": "A messier flat slowly lowers what feels normal, so I clean less, and it gets messier still."
+        }
+      }
+    }
+  },
+  "sonnet-v2/05-referrals-onboarding": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Referral growth and onboarding bottleneck",
+    "titleSetByUser": false,
+    "context": "Why signups have flattened even though customer numbers keep growing, when new customers wait weeks for onboarding.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 8, "nextLink": 10, "nextR": 2, "nextB": 3 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Customers",
+        "description": "How many customers we have",
+        "position": { "col": 10, "row": 3 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Onboarding queue",
+        "description": "How many new customers are waiting to be set up",
+        "position": { "col": 19, "row": 6 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Wait time",
+        "description": "How many weeks a new customer waits before onboarding",
+        "position": { "col": 21, "row": 15 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Customer happiness",
+        "description": "How happy customers are with the product and the start they got",
+        "position": { "col": 10, "row": 16 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Referrals",
+        "description": "How often customers recommend us to other companies",
+        "position": { "col": 5, "row": 10 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Signups",
+        "description": "How many new customers sign up per week",
+        "position": { "col": 2, "row": 2 }
+      },
+      "v7": {
+        "id": "v7",
+        "name": "Onboarding capacity",
+        "description": "How many customers the onboarding team can set up per week",
+        "position": { "col": 26, "row": 10 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v6",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Every signup becomes a new customer."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v1",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "More customers means more people who can tell other companies about us."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v5",
+        "to": "v6",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Almost all signups come from companies hearing about us from a customer."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Every new customer needs a hands-on onboarding session."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A small team has to work through a longer line before reaching the next customer."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v3",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Customers who wait weeks to get started are frustrated before they have seen any value."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v4",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Happy customers recommend us, while disappointed ones stay quiet."
+      },
+      "l8": {
+        "id": "l8",
+        "from": "v3",
+        "to": "v7",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "Long waits push the company to hire and train more onboarding specialists, which takes months."
+      },
+      "l9": {
+        "id": "l9",
+        "from": "v7",
+        "to": "v2",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "A bigger team sets up customers faster, so fewer are left waiting."
+      }
+    },
+    "loops": {
+      "v1>v5>v6": {
+        "numbers": { "R": 1 },
+        "name": "Word-of-mouth growth",
+        "description": {
+          "R": "More customers recommend us, which brings more signups and even more customers."
+        }
+      },
+      "v1>v2>v3>v4>v5>v6": {
+        "numbers": { "B": 1 },
+        "name": "Onboarding bottleneck",
+        "description": {
+          "B": "Growth fills the onboarding queue, long waits dampen happiness and referrals, and signups flatten."
+        }
+      },
+      "v2>v3>v7": {
+        "numbers": { "B": 2 },
+        "name": "Hiring catch-up",
+        "description": {
+          "B": "Long waits trigger hiring, and after months of training the bigger team shrinks the queue."
+        }
+      }
+    }
+  },
+  "sonnet-v2/06-car-dealer": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Car dealer stock swings",
+    "titleSetByUser": false,
+    "context": "Why the lot keeps swinging between too many and too few cars after sales rose in spring.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 10, "nextLink": 13, "nextR": 2, "nextB": 4 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Sales",
+        "description": "How many cars we sell per week",
+        "position": { "col": 12, "row": 4 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Average sales",
+        "description": "Sales averaged over the last few weeks",
+        "position": { "col": 20, "row": 2 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Target stock",
+        "description": "How many cars we want on the lot, about three weeks of average sales",
+        "position": { "col": 23, "row": 11 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Stock on lot",
+        "description": "How many cars are on the lot right now",
+        "position": { "col": 7, "row": 13 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Stock gap",
+        "description": "How many cars we are short of the target stock",
+        "position": { "col": 16, "row": 18 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Orders",
+        "description": "How many cars we order from the manufacturer each week",
+        "position": { "col": 13, "row": 27 }
+      },
+      "v7": {
+        "id": "v7",
+        "name": "Cars on order",
+        "description": "How many ordered cars have not arrived yet",
+        "position": { "col": 3, "row": 30 }
+      },
+      "v8": {
+        "id": "v8",
+        "name": "Deliveries",
+        "description": "How many ordered cars arrive per week",
+        "position": { "col": 2, "row": 22 }
+      },
+      "v9": {
+        "id": "v9",
+        "name": "Lost sales",
+        "description": "How many buyers walk out to another dealer per week",
+        "position": { "col": 3, "row": 5 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "The average only catches up with new sales levels after a few weeks of data."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "We want to hold about three weeks of whatever we sell on average."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v3",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A higher target leaves a bigger shortfall for the same stock."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v4",
+        "to": "v5",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Cars already on the lot cover part of the target."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v5",
+        "to": "v6",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "We order the difference between the stock we want and the stock we have."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v6",
+        "to": "v7",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Every order adds cars that are on their way."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v7",
+        "to": "v8",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "Ordered cars take about a month to be built and shipped to the lot."
+      },
+      "l8": {
+        "id": "l8",
+        "from": "v8",
+        "to": "v7",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "A car that arrives is no longer on order."
+      },
+      "l9": {
+        "id": "l9",
+        "from": "v8",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Delivered cars are added to the lot."
+      },
+      "l10": {
+        "id": "l10",
+        "from": "v1",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every car sold leaves the lot."
+      },
+      "l11": {
+        "id": "l11",
+        "from": "v4",
+        "to": "v9",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "A thin lot offers little choice, so some buyers go to another dealer."
+      },
+      "l12": {
+        "id": "l12",
+        "from": "v9",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every buyer who walks out is a sale we do not make."
+      }
+    },
+    "loops": {
+      "v4>v5>v6>v7>v8": {
+        "numbers": { "B": 2 },
+        "name": "Order and wait",
+        "description": {
+          "B": "A shortfall triggers orders, but cars only arrive a month later, so we keep ordering while the shortfall persists and end up with too many."
+        }
+      },
+      "v7>v8": {
+        "numbers": { "B": 3 },
+        "name": "Pipeline drains",
+        "description": {
+          "B": "Cars on order arrive and leave the pipeline, so the backlog of orders shrinks as deliveries come in."
+        }
+      },
+      "v1>v4>v9": {
+        "numbers": { "B": 1 },
+        "name": "Thin lot, lost buyers",
+        "description": {
+          "B": "An emptier lot drives buyers away, which lowers sales and lets the lot fill up a little again."
+        }
+      },
+      "v1>v2>v3>v5>v6>v7>v8>v4>v9": {
+        "numbers": { "R": 1 },
+        "name": "Chasing demand",
+        "description": {
+          "R": "Sales shape the target through the average, the target drives orders that arrive late, and the resulting stock level feeds back into sales via lost buyers."
+        }
+      }
+    }
+  },
+  "sonnet-v2/07-coffee-sleep": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Coffee and tiredness",
+    "titleSetByUser": false,
+    "context": "Why I keep feeling tired and drink more and more coffee even though sleep would fix it.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 6, "nextLink": 8, "nextR": 2, "nextB": 3 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Tiredness",
+        "description": "How tired and unfocused I feel during the day",
+        "position": { "col": 7, "row": 18 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Coffee intake",
+        "description": "How many cups of coffee I drink per day, including late in the day",
+        "position": { "col": 10, "row": 25 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Sleep quality",
+        "description": "How quickly I fall asleep and how rested I wake up",
+        "position": { "col": 2, "row": 26 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Sleep hours",
+        "description": "How many hours I sleep per night on average",
+        "position": { "col": 5, "row": 10 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Work deadlines",
+        "description": "How much deadline pressure I have at work",
+        "position": { "col": 4, "row": 2 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "When I feel wiped out I reach for coffee to get through the day."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Caffeine makes me sharp again within about twenty minutes."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Caffeine late in the day keeps me lying awake and leaves me unrested."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v3",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Poor sleep means I wake up unrested and tired."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "When I'm really wiped out I force myself into a week of early nights."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v4",
+        "to": "v1",
+        "polarity": "-",
+        "delay": true,
+        "explanation": "Catching up on sleep helps, but it takes several days to notice."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v5",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Deadlines make me stay up late to finish things."
+      }
+    },
+    "loops": {
+      "v1>v2": {
+        "numbers": { "B": 1 },
+        "name": "Coffee quick fix",
+        "description": {
+          "B": "Tiredness sends me to the coffee, which makes me sharp again within minutes."
+        }
+      },
+      "v1>v2>v3": {
+        "numbers": { "R": 1 },
+        "name": "Coffee costs me sleep",
+        "description": {
+          "R": "More coffee ruins my sleep, so I wake up more tired and drink even more coffee."
+        }
+      },
+      "v1>v4": {
+        "numbers": { "B": 2 },
+        "name": "Early-night recovery",
+        "description": {
+          "B": "When I'm exhausted I go to bed early, and after a few days I feel less tired."
+        }
+      }
+    }
+  },
+  "sonnet-v2/08-fishing-fleet": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Overfishing the cod",
+    "titleSetByUser": false,
+    "context": "Why the harbour's fleet keeps growing while the cod stock shrinks and catches get harder.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 9, "nextLink": 14, "nextR": 4, "nextB": 8 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Fleet size",
+        "description": "How many fishing boats work out of the harbour",
+        "position": { "col": 15, "row": 2 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Fishing effort",
+        "description": "How much total time and gear the fleet puts into fishing",
+        "position": { "col": 18, "row": 10 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Total catch",
+        "description": "How much cod the fleet lands per year",
+        "position": { "col": 18, "row": 18 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Fish stock",
+        "description": "How many cod are left in the sea",
+        "position": { "col": 10, "row": 18 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Profits",
+        "description": "How much money the fishing fleet earns after costs",
+        "position": { "col": 11, "row": 10 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Fish regrowth",
+        "description": "How many young cod grow big enough to be caught",
+        "position": { "col": 5, "row": 25 }
+      },
+      "v7": {
+        "id": "v7",
+        "name": "Loan payments",
+        "description": "How much the fleet owes each month on boats and equipment",
+        "position": { "col": 23, "row": 2 }
+      },
+      "v8": {
+        "id": "v8",
+        "name": "Catch per effort",
+        "description": "How much cod a boat lands for each hour of fishing",
+        "position": { "col": 2, "row": 13 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "More boats means more hours of fishing and more nets in the water."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "The more the fleet fishes, the more cod it lands."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v3",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Landed cod is sold, so bigger catches bring in more money."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v5",
+        "to": "v1",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "Good years let owners invest in bigger and additional boats, which takes time to build and buy."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v2",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Heavy fishing pulls cod out of the sea faster than they can be replaced."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v4",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "When cod are plentiful, nets fill quickly; when they are scarce, the same effort catches less."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v3",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every cod that is landed is a cod that no longer breeds or grows."
+      },
+      "l8": {
+        "id": "l8",
+        "from": "v4",
+        "to": "v8",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "With more fish around, a boat fills its hold with less searching and less fuel."
+      },
+      "l9": {
+        "id": "l9",
+        "from": "v8",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Easier catches cost less fuel and time, which leaves more profit."
+      },
+      "l10": {
+        "id": "l10",
+        "from": "v4",
+        "to": "v6",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A bigger stock means more spawning fish and more young cod."
+      },
+      "l11": {
+        "id": "l11",
+        "from": "v6",
+        "to": "v4",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "Young cod need years to grow big enough to join the catchable stock."
+      },
+      "l12": {
+        "id": "l12",
+        "from": "v1",
+        "to": "v7",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Each new boat is bought on a loan that has to be repaid."
+      },
+      "l13": {
+        "id": "l13",
+        "from": "v7",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Owners with loans cannot afford to leave the boat at the dock, even when fish are scarce."
+      }
+    },
+    "loops": {
+      "v1>v2>v3>v5": {
+        "numbers": { "R": 1 },
+        "name": "Reinvesting in boats",
+        "description": {
+          "R": "Good catches bring profits that buy more boats, which catch even more."
+        }
+      },
+      "v3>v4": {
+        "numbers": { "B": 7 },
+        "name": "Catch drains the stock",
+        "description": {
+          "B": "A healthy stock allows big catches, but every catch removes fish from the stock."
+        }
+      },
+      "v4>v6": {
+        "numbers": { "R": 3 },
+        "name": "Slow regrowth",
+        "description": {
+          "R": "Remaining cod breed young fish that eventually replenish the stock, but only after years and only if enough adults are left."
+        }
+      },
+      "v1>v2>v4>v8>v5": {
+        "numbers": { "B": 3 },
+        "name": "Overfishing squeeze",
+        "description": {
+          "B": "More boats thin out the cod, so each trip earns less, which eventually limits the money available for fleet growth."
+        }
+      },
+      "v1>v7>v2>v3>v5": {
+        "numbers": { "R": 2 },
+        "name": "Loan trap",
+        "description": {
+          "R": "New boats bring loans, loans force boats to keep fishing, and the extra catch is needed to fund yet more boats."
+        }
+      },
+      "v1>v2>v3>v4>v8>v5": { "numbers": { "B": 1 } },
+      "v1>v2>v4>v3>v5": { "numbers": { "B": 2 } },
+      "v1>v7>v2>v3>v4>v8>v5": { "numbers": { "B": 4 } },
+      "v1>v7>v2>v4>v3>v5": { "numbers": { "B": 5 } },
+      "v1>v7>v2>v4>v8>v5": { "numbers": { "B": 6 } }
+    }
+  },
+  "sonnet-v2/09-tech-debt": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "Technical debt trap",
+    "titleSetByUser": false,
+    "context": "Why cutting corners to catch up on promised features keeps the roadmap slipping, and why cleanup never happens.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 8, "nextLink": 10, "nextR": 3, "nextB": 2 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Feature gap",
+        "description": "How far shipped features lag behind what sales has promised",
+        "position": { "col": 8, "row": 2 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Delivery pressure",
+        "description": "How much pressure the team feels to ship faster",
+        "position": { "col": 15, "row": 5 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Shortcuts taken",
+        "description": "How many corners get cut, such as skipped tests, copy-paste code and postponed upgrades",
+        "position": { "col": 18, "row": 15 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Technical debt",
+        "description": "How much fragile, messy code has piled up in the codebase",
+        "position": { "col": 10, "row": 21 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Time per change",
+        "description": "How long an average change takes to build and stabilise",
+        "position": { "col": 2, "row": 17 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Shipping speed",
+        "description": "How many features the team ships per sprint",
+        "position": { "col": 10, "row": 13 }
+      },
+      "v7": {
+        "id": "v7",
+        "name": "Cleanup time",
+        "description": "How much time is set aside to improve the codebase",
+        "position": { "col": 4, "row": 8 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "A bigger gap with what customers were promised puts management and sales on the team's back."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "When time is short, skipping tests and copy-pasting is the quickest way to catch up."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v3",
+        "to": "v6",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Skipping the careful work lets features go out faster, for a sprint or two."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v6",
+        "to": "v1",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Every feature shipped closes part of the gap with what was promised."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v3",
+        "to": "v4",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "Each shortcut leaves untested, duplicated or outdated code behind that accumulates over months."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v4",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Fragile code means every change touches something else and breaks something more."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v5",
+        "to": "v6",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "When each change takes twice as long, fewer features fit in a sprint."
+      },
+      "l8": {
+        "id": "l8",
+        "from": "v2",
+        "to": "v7",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Cleanup is the first thing cancelled when the team is behind schedule."
+      },
+      "l9": {
+        "id": "l9",
+        "from": "v7",
+        "to": "v4",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "Time spent on refactoring, tests and upgrades removes fragile code."
+      }
+    },
+    "loops": {
+      "v1>v2>v3>v6": {
+        "numbers": { "B": 1 },
+        "name": "Quick catch-up",
+        "description": {
+          "B": "Falling behind leads to cutting corners, which ships faster for a while and closes the gap again."
+        }
+      },
+      "v1>v2>v3>v4>v5>v6": {
+        "numbers": { "R": 1 },
+        "name": "Shortcut trap",
+        "description": {
+          "R": "Shortcuts build up debt that slows every change, so the team falls behind again and cuts even more corners."
+        }
+      },
+      "v1>v2>v7>v4>v5>v6": {
+        "numbers": { "R": 2 },
+        "name": "Cleanup cancelled",
+        "description": {
+          "R": "Cleanup would speed the team up, but the pressure from falling behind is exactly what cancels it."
+        }
+      }
+    }
+  },
+  "sonnet-v2/10-oncall-burnout": {
+    "schemaVersion": 1,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "title": "On-call burnout spiral",
+    "titleSetByUser": false,
+    "context": "Why production incidents, night pages and resignations keep rising in a platform team sharing on-call.",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "counters": { "nextVariable": 10, "nextLink": 12, "nextR": 4, "nextB": 1 },
+    "variables": {
+      "v1": {
+        "id": "v1",
+        "name": "Production incidents",
+        "description": "How many incidents hit production per month",
+        "position": { "col": 8, "row": 10 }
+      },
+      "v2": {
+        "id": "v2",
+        "name": "Night pages",
+        "description": "How many times engineers are paged outside working hours",
+        "position": { "col": 14, "row": 19 }
+      },
+      "v3": {
+        "id": "v3",
+        "name": "Engineer fatigue",
+        "description": "How tired and worn down the on-call engineers are",
+        "position": { "col": 9, "row": 28 }
+      },
+      "v4": {
+        "id": "v4",
+        "name": "Mistakes in changes",
+        "description": "How many errors slip into deploys and reviews",
+        "position": { "col": 4, "row": 19 }
+      },
+      "v5": {
+        "id": "v5",
+        "name": "Firefighting time",
+        "description": "How much of the team's time goes into handling incidents",
+        "position": { "col": 3, "row": 2 }
+      },
+      "v6": {
+        "id": "v6",
+        "name": "Root-cause fixes",
+        "description": "How many fixes from incident reviews actually get finished",
+        "position": { "col": 12, "row": 2 }
+      },
+      "v7": {
+        "id": "v7",
+        "name": "Resignations",
+        "description": "How many engineers leave the team",
+        "position": { "col": 14, "row": 37 }
+      },
+      "v8": {
+        "id": "v8",
+        "name": "Team size",
+        "description": "How many engineers share the on-call rota",
+        "position": { "col": 9, "row": 45 }
+      },
+      "v9": {
+        "id": "v9",
+        "name": "On-call load per engineer",
+        "description": "How often each engineer is on call",
+        "position": { "col": 2, "row": 37 }
+      }
+    },
+    "links": {
+      "l1": {
+        "id": "l1",
+        "from": "v1",
+        "to": "v2",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Incidents happening at night trigger pages to whoever is on call."
+      },
+      "l2": {
+        "id": "l2",
+        "from": "v2",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Interrupted sleep and constant alertness wear engineers down."
+      },
+      "l3": {
+        "id": "l3",
+        "from": "v3",
+        "to": "v4",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Tired people rush deploys and miss review comments."
+      },
+      "l4": {
+        "id": "l4",
+        "from": "v4",
+        "to": "v1",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Some mistakes reach production and cause new incidents."
+      },
+      "l5": {
+        "id": "l5",
+        "from": "v1",
+        "to": "v5",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "Every incident has to be investigated and resolved."
+      },
+      "l6": {
+        "id": "l6",
+        "from": "v5",
+        "to": "v6",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "With everyone busy firefighting, there is no time to finish the fixes."
+      },
+      "l7": {
+        "id": "l7",
+        "from": "v6",
+        "to": "v1",
+        "polarity": "-",
+        "delay": true,
+        "explanation": "Fixing root causes removes the sources of future incidents, but only once the fixes land."
+      },
+      "l8": {
+        "id": "l8",
+        "from": "v3",
+        "to": "v7",
+        "polarity": "+",
+        "delay": true,
+        "explanation": "After months of burnout, engineers decide to leave."
+      },
+      "l9": {
+        "id": "l9",
+        "from": "v7",
+        "to": "v8",
+        "polarity": "-",
+        "delay": true,
+        "explanation": "Every leaver shrinks the team, and replacing them takes a long time."
+      },
+      "l10": {
+        "id": "l10",
+        "from": "v8",
+        "to": "v9",
+        "polarity": "-",
+        "delay": false,
+        "explanation": "The same rota is spread over fewer people, so each is on call more often."
+      },
+      "l11": {
+        "id": "l11",
+        "from": "v9",
+        "to": "v3",
+        "polarity": "+",
+        "delay": false,
+        "explanation": "More on-call shifts leave less time to recover."
+      }
+    },
+    "loops": {
+      "v1>v2>v3>v4": {
+        "numbers": { "R": 1 },
+        "name": "Tired engineers break things",
+        "description": {
+          "R": "More incidents mean more night pages and tired engineers, whose mistakes cause yet more incidents."
+        }
+      },
+      "v1>v5>v6": {
+        "numbers": { "R": 2 },
+        "name": "Fixes crowded out",
+        "description": {
+          "R": "Incidents keep the team firefighting, so the fixes that would prevent incidents never get finished."
+        }
+      },
+      "v3>v7>v8>v9": {
+        "numbers": { "R": 3 },
+        "name": "Shrinking rota",
+        "description": {
+          "R": "Burnout makes people quit, so the remaining engineers are on call more often and burn out too."
+        }
+      }
+    }
   }
 }
