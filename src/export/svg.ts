@@ -1,4 +1,5 @@
 import { buildView } from "@/canvas/view";
+import { visibleMarkers } from "@/layout/markers";
 import type { Point, Rect } from "@/layout/grid";
 import type { Diagram } from "@/model/schema";
 
@@ -50,7 +51,8 @@ function markerBox(at: Point, label: string): Rect {
  */
 export function diagramSvg(d: Diagram): ExportedSvg {
   const view = buildView(d);
-  const markers = view.markers.map((m) => {
+  // The same markers the canvas shows when nothing is hovered or selected (spec §7).
+  const markers = visibleMarkers(view.markers, null).map((m) => {
     const label = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
     const text = `${label} ${m.clockwise ? "⟳" : "⟲"}`;
     return { ...m, text, box: markerBox(m.at, label) };
@@ -75,7 +77,8 @@ export function diagramSvg(d: Diagram): ExportedSvg {
   const minY = empty ? 0 : Math.min(...ys);
   const drawingWidth = empty ? 0 : Math.max(...xs) - minX;
   const drawingHeight = empty ? 0 : Math.max(...ys) - minY;
-  const titleWidth = 10 * d.title.length;
+  // Generous: 18px semibold capitals or non-Latin script run wider than average text.
+  const titleWidth = 13 * d.title.length;
   const width = Math.ceil(Math.max(drawingWidth, titleWidth) + 2 * MARGIN);
   const height = Math.ceil(drawingHeight + 2 * MARGIN + TITLE_ROOM);
   // Diagram coordinates → picture coordinates.
@@ -86,7 +89,8 @@ export function diagramSvg(d: Diagram): ExportedSvg {
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family='${FONT}'>`,
     `<title>${esc(d.title)}</title>`,
-    `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${COLOURS.link}"/></marker></defs>`,
+    // React Flow's ArrowClosed at size 16, as on the canvas.
+    `<defs><marker id="arrow" viewBox="-10 -10 20 20" refX="0" refY="0" markerWidth="16" markerHeight="16" markerUnits="strokeWidth" orient="auto-start-reverse"><polyline points="-5,-4 0,0 -5,4 -5,-4" fill="${COLOURS.link}" stroke="${COLOURS.link}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`,
     `<rect width="100%" height="100%" fill="${COLOURS.background}"/>`,
     `<text x="${MARGIN}" y="${MARGIN + 18}" font-size="18" font-weight="600" fill="${COLOURS.text}">${esc(d.title)}</text>`,
     `<g transform="translate(${n(dx)} ${n(dy)})">`,
@@ -111,7 +115,7 @@ export function diagramSvg(d: Diagram): ExportedSvg {
     }
     const plus = l.polarity === "+";
     parts.push(
-      `<text x="${n(g.signAt.x)}" y="${n(g.signAt.y)}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="700" fill="${plus ? COLOURS.plus : COLOURS.minus}">${plus ? "+" : "−"}</text>`,
+      `<text x="${n(g.signAt.x)}" y="${n(g.signAt.y)}" text-anchor="middle" dy="0.35em" font-size="16" font-weight="700" fill="${plus ? COLOURS.plus : COLOURS.minus}">${plus ? "+" : "−"}</text>`,
     );
   }
 
@@ -123,7 +127,7 @@ export function diagramSvg(d: Diagram): ExportedSvg {
     const top = y + h / 2 - ((v.lines.length - 1) * 18) / 2;
     v.lines.forEach((line, i) => {
       parts.push(
-        `<text x="${n(x + w / 2)}" y="${n(top + i * 18)}" text-anchor="middle" dominant-baseline="central" font-size="14" fill="${COLOURS.text}">${esc(line)}</text>`,
+        `<text x="${n(x + w / 2)}" y="${n(top + i * 18)}" text-anchor="middle" dy="0.35em" font-size="14" fill="${COLOURS.text}">${esc(line)}</text>`,
       );
     });
   }
@@ -132,7 +136,7 @@ export function diagramSvg(d: Diagram): ExportedSvg {
     const colour = m.type === "R" ? COLOURS.R : COLOURS.B;
     parts.push(
       `<rect x="${n(m.box.x)}" y="${n(m.box.y)}" width="${n(m.box.width)}" height="${n(m.box.height)}" rx="12" fill="${COLOURS.background}" stroke="${colour}" stroke-width="1.5"/>`,
-      `<text x="${n(m.at.x)}" y="${n(m.at.y)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="${colour}">${esc(m.text)}</text>`,
+      `<text x="${n(m.at.x)}" y="${n(m.at.y)}" text-anchor="middle" dy="0.35em" font-size="13" font-weight="700" fill="${colour}">${esc(m.text)}</text>`,
     );
   }
 
