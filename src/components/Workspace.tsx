@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import type { Command } from "@/commands/schema";
 import { DiagramCanvas } from "@/components/canvas/DiagramCanvas";
 import type { Diagram } from "@/model/schema";
+import { exampleCopy } from "@/sample/examples";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
 import { DiagramMenu, type DeleteResult, type MenuState } from "@/components/DiagramMenu";
@@ -46,6 +47,12 @@ const newDiagram = (): Diagram => {
 /** A new, empty diagram; it is stored only once it changes. */
 const openBlankDiagram = () =>
   openBlank(createEmptyDiagram({ id: newUuid(), now: new Date().toISOString() }));
+
+/** A fresh copy of an example (src/sample/examples), stored only once it changes. */
+async function openExample(key: string): Promise<OpenedWorkspace | null> {
+  const copy = await exampleCopy(key, new Date().toISOString());
+  return copy ? openBlank(copy) : null;
+}
 
 /** Opens the saved diagram (spec §8), then hands it to the editor; switches diagrams. */
 export function Workspace() {
@@ -153,6 +160,7 @@ export function Workspace() {
     [opened, switchTo],
   );
   const onNew = useCallback(() => switchTo(openBlankDiagram), [switchTo]);
+  const onExample = useCallback((key: string) => switchTo(() => openExample(key)), [switchTo]);
 
   useEffect(() => {
     let live = true;
@@ -167,7 +175,17 @@ export function Workspace() {
         live = false;
       };
     }
-    void openWorkspace(newDiagram, lastOpenId(), true).then((o) => live && setOpened(o));
+    // ?example=<key> opens a copy of that example: a link to share. The parameter is
+    // removed, so a reload opens the copy (once changed) rather than another one.
+    const example = new URLSearchParams(location.search).get("example");
+    void (async () => {
+      const o =
+        (example ? await openExample(example) : null) ??
+        (await openWorkspace(newDiagram, lastOpenId(), true));
+      if (!live) return;
+      if (example) history.replaceState(null, "", location.pathname);
+      setOpened(o);
+    })();
     return () => {
       live = false;
     };
@@ -189,6 +207,7 @@ export function Workspace() {
       onNew={onNew}
       onDelete={onDelete}
       onDuplicate={onDuplicate}
+      onExample={onExample}
       menu={menu}
       onMenu={setMenu}
     />
@@ -275,6 +294,7 @@ function Editor({
   onNew,
   onDelete,
   onDuplicate,
+  onExample,
   menu,
   onMenu,
 }: {
@@ -284,6 +304,7 @@ function Editor({
   onNew: () => Promise<string | null>;
   onDelete: (id: string) => Promise<DeleteResult>;
   onDuplicate: (id: string) => Promise<string | null>;
+  onExample: (key: string) => Promise<string | null>;
   menu: MenuState;
   onMenu: (update: (s: MenuState) => MenuState) => void;
 }) {
@@ -354,6 +375,7 @@ function Editor({
           onNew={onNew}
           onDelete={onDelete}
           onDuplicate={onDuplicate}
+          onExample={onExample}
           onRestore={restoreDiagram}
           state={menu}
           onState={onMenu}
