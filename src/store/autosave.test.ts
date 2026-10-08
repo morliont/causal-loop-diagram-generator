@@ -76,10 +76,10 @@ describe("createAutosaver", () => {
       (s) => statuses.push(s),
     );
     saver.schedule(version(1));
-    await saver.flush();
+    expect(await saver.flush()).toBe(false);
     expect(statuses.at(-1)).toBe("failed");
     fail = false;
-    await saver.flush();
+    expect(await saver.flush()).toBe(true);
     expect(saved).toEqual(["1"]);
     expect(statuses.at(-1)).toBe("saved");
   });
