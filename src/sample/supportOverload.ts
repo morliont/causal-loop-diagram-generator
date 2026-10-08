@@ -175,5 +175,6 @@ export function buildSampleDiagram(): Diagram {
     now: SAMPLE_TIME,
   });
   if (rejected.length > 0) throw new Error(`Sample diagram is invalid: ${rejected[0]!.reason}`);
-  return tidyDiagram(diagram, findLoops(diagram));
+  // The title came with the example, not from the user, so the AI may still rename it.
+  return { ...tidyDiagram(diagram, findLoops(diagram)), titleSetByUser: false };
 }

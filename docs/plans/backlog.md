@@ -4,12 +4,18 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 
 ## Next, in this order
 
-1. **Bug fixes** (with the saving PR): undo/redo shortcuts on AZERTY and QWERTZ, Backspace deleting while focus is on a button or checkbox, new diagrams marked as titled by the user, an ARIA label, "partially analysed" at exactly 200 loops.
-2. **Groundwork for the AI** (nothing visible): place new variables near their neighbours (spec §7), give history steps a source and change-set id so AI steps can be undone and highlighted, a lock and read-only flag in the editor state, number loops when a diagram is loaded or imported.
+1. ~~**Bug fixes** (with the saving PR)~~ done, PR #10:: undo/redo shortcuts on AZERTY and QWERTZ, Backspace deleting while focus is on a button or checkbox, new diagrams marked as titled by the user, an ARIA label, "partially analysed" at exactly 200 loops.
+2. ~~**Groundwork for the AI**~~ done (nothing visible): place new variables near their neighbours (spec §7), give history steps a source and change-set id so AI steps can be undone and highlighted, a lock and read-only flag in the editor state, number loops when a diagram is loaded or imported.
 3. **AI chat, first version**, with an evaluation set of about 10 real descriptions. Proves the product's core promise before more polish.
 4. **First-run screen**: "Describe your situation" next to "Explore the example", one line of gesture hints (double-click to add, drag the dot to link), a Delete button in the inspector.
 5. **"New diagram" and PNG export**, and nothing more from the drawer yet.
-6. Access gate and cost limits, before anyone outside the team gets the URL.
+6. Per-visitor rate limits and the rest of §9, before anyone else gets the URL (the access code itself ships with step 3).
+
+## Decisions
+
+- 2026-10-07, money and models: only the owner uses the app for now. Anthropic API directly (no OpenRouter yet), chat on Sonnet 5.5 at most (Haiku 4.5 if the evals allow), never Opus or Fable. The access code ships with the AI chat, since the site's URL is public. Daily token budget 300,000 plus a monthly limit in the Anthropic console. Revisit OpenRouter when other people should pay for their own use.
+
+- 2026-10-07, AI chat on hold: the API account will be set up under Thijs's own company once it has a bank account (not the Peripass account). Until then, work continues on steps that need no AI.
 
 ## Postponed (decided 2026-10-07; revisit when the reason no longer holds)
 
