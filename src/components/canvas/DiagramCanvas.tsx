@@ -38,6 +38,7 @@ import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
 import { getOwn } from "@/model/records";
 import { isTextField } from "@/store/shortcuts";
+import { GestureHints } from "./GestureHints";
 import { Inspector, type Selection } from "./Inspector";
 import { HoverCard } from "./HoverCard";
 import { NewVariableField } from "./NewVariableField";
@@ -607,6 +608,8 @@ export function DiagramCanvas({
                 onClose={closeInspector}
                 onWalkFocus={setWalkFocus}
                 focusName={focusName}
+                onSelectLoop={(key) => select({ kind: "loop", id: key })}
+                onDelete={deleteSelected}
               />
             ) : (
               <LoopLegend
@@ -621,6 +624,11 @@ export function DiagramCanvas({
               />
             )}
           </Panel>
+          {view.variables.length > 0 && (
+            <Panel position="bottom-center">
+              <GestureHints />
+            </Panel>
+          )}
           {draft && (
             <NewVariableField
               key={draft.id}

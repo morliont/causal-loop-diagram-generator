@@ -271,6 +271,76 @@ p.cld-menu-meta {
   color: var(--danger) !important;
 }
 
+/* Inspector: the loops a variable or link is part of, and Delete. */
+.cld-part-of {
+  margin-top: 14px;
+}
+.cld-part-of h3 {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cld-part-of button {
+  width: 100%;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+}
+.cld-part-of button:hover,
+.cld-part-of button:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+.cld-inspector-delete {
+  margin-top: 16px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--danger);
+  font-size: 13px;
+}
+.cld-inspector-delete:hover {
+  border-color: var(--danger);
+}
+
+/* One line of tips at the bottom of the canvas. */
+.cld-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+.cld-hints button {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.cld-hints button:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+  color: var(--foreground);
+}
+.cld-hints-touch {
+  display: none;
+}
+@media (hover: none) {
+  .cld-hints-mouse {
+    display: none;
+  }
+  .cld-hints-touch {
+    display: inline;
+  }
+}
+
 /* Empty canvas: how to start. */
 .cld-empty-hint {
   position: absolute;

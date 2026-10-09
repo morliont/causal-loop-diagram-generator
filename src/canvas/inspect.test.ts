@@ -9,6 +9,7 @@ import {
   loopDescriptionEdit,
   loopNameEdit,
   loopWalk,
+  loopsThrough,
   nameEdit,
   signReading,
 } from "./inspect";
@@ -171,5 +172,24 @@ describe("loop edits", () => {
     expect(loopDescriptionEdit(loop, "x".repeat(CAPS.descriptionLength + 1))).toEqual({
       error: `Use at most ${CAPS.descriptionLength} characters.`,
     });
+  });
+});
+
+describe("loopsThrough", () => {
+  const loops = analyseView(d).loops;
+  const variable = (name: string) => Object.values(d.variables).find((v) => v.name === name)!.id;
+
+  it("lists every loop a variable is part of, in the legend's order", () => {
+    const wait = loopsThrough(loops, "variable", variable("Wait time"));
+    expect(wait.map((l) => l.label)).toEqual(loops.map((l) => l.label));
+    expect(loopsThrough(loops, "variable", variable("Churn")).map((l) => l.name)).toEqual([
+      "Customers walk away",
+    ]);
+  });
+
+  it("lists the loops a link is part of, and none for a link outside every loop", () => {
+    for (const loop of loops)
+      for (const link of loop.links) expect(loopsThrough(loops, "link", link)).toContain(loop);
+    expect(loopsThrough(loops, "link", "no-such-link")).toEqual([]);
   });
 });
