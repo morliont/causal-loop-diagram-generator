@@ -24,8 +24,11 @@ interface TallyWidget {
   openPopup(
     formId: string,
     options: {
-      layout: "modal";
-      width: number;
+      /** "default" is a small popup in the bottom-right corner; "modal" sits in the middle. */
+      layout: "default" | "modal";
+      width?: number;
+      hideTitle?: boolean;
+      emoji?: { text: string; animation: "wave" | "none" };
       autoClose: number;
       hiddenFields: Record<string, string>;
     },
@@ -67,12 +70,17 @@ function loadTally(): Promise<TallyWidget> {
   return loading;
 }
 
-/** Opens the form as a popup over the page; rejects when Tally cannot load. */
+/**
+ * Opens the form in the bottom-right corner, over the page; rejects when Tally cannot
+ * load. The same options as Tally's data-tally-* attributes, given on the click instead.
+ */
 export async function openFeedback(context: FeedbackContext): Promise<void> {
   const tally = await loadTally();
   tally.openPopup(FEEDBACK_FORM, {
-    layout: "modal",
-    width: 560,
+    layout: "default",
+    width: 376,
+    hideTitle: true,
+    emoji: { text: "👋", animation: "wave" },
     autoClose: 3000,
     hiddenFields: { diagram: context.diagram, device: context.device },
   });
