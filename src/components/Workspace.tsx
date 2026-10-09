@@ -9,6 +9,7 @@ import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
 import { DiagramMenu, type DeleteResult, type MenuState } from "@/components/DiagramMenu";
 import { ExportMenu } from "@/components/ExportMenu";
+import { FeedbackButton } from "@/components/FeedbackButton";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
 import { CAPS } from "@/model/caps";
@@ -364,6 +365,7 @@ function Editor({
         <span className="sr-only" role="status">
           {warning ? saveText : ""}
         </span>
+        <FeedbackButton diagramTitle={diagram.title} />
         <ExportMenu diagram={diagram} />
         <DiagramMenu
           current={{ id: diagram.id, title: diagram.title }}
