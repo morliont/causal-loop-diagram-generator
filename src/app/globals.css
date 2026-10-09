@@ -103,6 +103,20 @@ body {
 .cld-menu > button:hover {
   background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
 }
+.cld-feedback {
+  margin-left: auto;
+  padding: 4px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cld-feedback:hover {
+  color: var(--foreground);
+}
+.cld-feedback + .cld-menu-export {
+  margin-left: 0;
+}
 .cld-menu-export {
   margin-left: auto;
 }
