@@ -8,6 +8,7 @@ import {
   loopDescriptionEdit,
   loopNameEdit,
   loopWalk,
+  loopsThrough,
   nameEdit,
   signReading,
   type Edit,
@@ -31,6 +32,10 @@ interface Props {
   onWalkFocus: (step: WalkStep | null) => void;
   /** A rename request for a variable (double-click): focus and select its name. */
   focusName: { id: string; n: number } | null;
+  /** Opens a loop in the inspector (from a variable's or link's "Part of" list). */
+  onSelectLoop: (key: string) => void;
+  /** Removes the selected variable or link. */
+  onDelete: () => void;
 }
 
 /** Spec §7 inspector: edits the selected variable or link. Each commit is one undo step. */
@@ -42,6 +47,8 @@ export function Inspector({
   onClose,
   onWalkFocus,
   focusName,
+  onSelectLoop,
+  onDelete,
 }: Props) {
   const commit = (edit: Edit): string | null => {
     if ("error" in edit) return edit.error;
@@ -60,6 +67,17 @@ export function Inspector({
       {selection.kind === "link" && (
         <LinkFields diagram={diagram} id={selection.id} commit={commit} onCommands={onCommands} />
       )}
+      {selection.kind !== "loop" && (
+        <>
+          <PartOf
+            loops={loopsThrough(loops, selection.kind, selection.id)}
+            onSelect={onSelectLoop}
+          />
+          <button type="button" className="cld-inspector-delete" onClick={onDelete}>
+            Delete {selection.kind}
+          </button>
+        </>
+      )}
       {selection.kind === "loop" && (
         <LoopFields
           diagram={diagram}
@@ -73,6 +91,37 @@ export function Inspector({
 }
 
 type Commit = (edit: Edit) => string | null;
+
+/** The loops the selected variable or link is part of; each opens that loop. */
+function PartOf({
+  loops,
+  onSelect,
+}: {
+  loops: readonly LabelledLoop[];
+  onSelect: (key: string) => void;
+}) {
+  return (
+    <div className="cld-part-of">
+      <h3>Part of</h3>
+      {loops.length === 0 ? (
+        <p className="cld-muted">No loop yet.</p>
+      ) : (
+        <ul>
+          {loops.map((l) => (
+            <li key={l.key}>
+              <button type="button" onClick={() => onSelect(l.key)}>
+                <span className="cld-loop-label" data-type={l.type}>
+                  {l.label}
+                </span>{" "}
+                {l.name ?? (l.type === "R" ? "Reinforcing loop" : "Balancing loop")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function VariableFields({
   diagram,
