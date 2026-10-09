@@ -146,3 +146,15 @@ export function loopDescriptionEdit(loop: LabelledLoop, raw: string): Edit {
     description,
   }));
 }
+
+/**
+ * The loops a variable or link is part of, in the legend's order (spec §7 inspector:
+ * "Part of"). Empty when it is in none.
+ */
+export function loopsThrough(
+  loops: readonly LabelledLoop[],
+  kind: "variable" | "link",
+  id: string,
+): LabelledLoop[] {
+  return loops.filter((l) => (kind === "variable" ? l.variables : l.links).includes(id));
+}
