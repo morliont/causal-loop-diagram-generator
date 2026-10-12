@@ -15,12 +15,7 @@ export interface CardContent {
   title: string;
   reading?: string;
   text?: string;
-  /** A short explanation of the notation, e.g. what the delay mark means. */
-  note?: string;
 }
-
-/** What the delay mark means (spec §7), in the hover card and the legend. */
-export const DELAY_NOTE = "∥ marks a delay: the effect takes noticeably longer to show.";
 
 /** The card for a target, or null when it would only repeat what is on the canvas. */
 export function hoverCard(
@@ -49,7 +44,6 @@ export function hoverCard(
         title: `${cause} → ${effect}`,
         reading: signReading(link.polarity, link.delay, cause, effect),
         ...(link.explanation ? { text: link.explanation } : {}),
-        ...(link.delay ? { note: DELAY_NOTE } : {}),
       };
     }
     case "loop": {
