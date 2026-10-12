@@ -33,7 +33,6 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 ## Smaller findings to pick up along the way
 
 - Longer loop notes for newcomers: "New reinforcing loop R2: Agent stress → Overtime → …".
-- Make delays (∥) more visible and explain them; a new link's sign can land on a delay mark.
 - "Best on desktop" message on small screens (spec), and Tidy up / fit-to-view buttons.
 - Change lines are wrong when loop analysis hits its cap (`summary.ts` ignores `complete`).
 - Keyboard access to variables and links (spec defers it; the hover-card comment claims the inspector works by keyboard).
