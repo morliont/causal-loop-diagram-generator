@@ -24,7 +24,7 @@ describe("diagramSvg", () => {
 
   it("draws two ticks per delayed link", () => {
     const delayed = Object.values(sample.links).filter((l) => l.delay).length;
-    const ticks = diagramSvg(sample).svg.match(/stroke-width="1.8"/g)?.length ?? 0;
+    const ticks = diagramSvg(sample).svg.match(/stroke-width="2.2"/g)?.length ?? 0;
     expect(ticks).toBe(2 * delayed);
   });
 

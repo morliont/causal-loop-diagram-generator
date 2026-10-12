@@ -33,6 +33,7 @@ import {
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
+import { delayTicks } from "@/layout/arc";
 import { GRID, type Point, type Rect } from "@/layout/grid";
 import { visibleMarkers } from "@/layout/markers";
 import type { Diagram, Position as Cell } from "@/model/schema";
@@ -114,13 +115,6 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
   const geometry = data?.link.geometry;
   if (!data || !geometry) return null;
   const { link, state, selected, walkFocus } = data;
-  const tick = (offset: number) => {
-    const ux = Math.cos(geometry.midAngle);
-    const uy = Math.sin(geometry.midAngle);
-    const cx = geometry.mid.x + ux * offset;
-    const cy = geometry.mid.y + uy * offset;
-    return { x1: cx - uy * 7, y1: cy + ux * 7, x2: cx + uy * 7, y2: cy - ux * 7 };
-  };
   return (
     <g
       className="cld-link"
@@ -150,8 +144,18 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
       </text>
       {link.delay && (
         <g className="cld-delay">
-          <line {...tick(-3)} />
-          <line {...tick(3)} />
+          {delayTicks(geometry).map((t, i) => (
+            <line key={i} {...t} />
+          ))}
+          {/* Hovering the mark explains it, like hovering the sign. */}
+          <circle
+            className="cld-delay-hit"
+            cx={geometry.mid.x}
+            cy={geometry.mid.y}
+            r={12}
+            onPointerEnter={(e) => hover.enter({ kind: "link", id }, e)}
+            onPointerLeave={hover.leave}
+          />
         </g>
       )}
     </g>
@@ -616,6 +620,7 @@ export function DiagramCanvas({
                 startCollapsed={narrow}
                 loops={view.loops}
                 complete={view.complete}
+                hasDelays={view.links.some((l) => l.delay)}
                 names={names}
                 active={active}
                 pinned={selectedLoop}
