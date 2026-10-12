@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyBatch } from "@/commands/apply";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { DELAY_NOTE, hoverCard, placeCard } from "./hover";
+import { hoverCard, placeCard } from "./hover";
 import { analyseView } from "./view";
 
 const d = buildSampleDiagram();
@@ -48,11 +48,10 @@ describe("hoverCard", () => {
     });
   });
 
-  it("explains the delay mark on a delayed link", () => {
+  it("says a delayed link works after a delay", () => {
     const delayed = Object.values(d.links).find((l) => l.delay)!;
     const card = hoverCard(d, loops, { kind: "link", id: delayed.id })!;
     expect(card.reading).toMatch(/after a delay\.$/);
-    expect(card.note).toBe(DELAY_NOTE);
   });
 
   it("shows a loop's label, name, type and story", () => {

@@ -30,7 +30,6 @@ export function HoverCard({
       <p className="cld-hovercard-title">{content.title}</p>
       {content.reading && <p className="cld-hovercard-reading">{content.reading}</p>}
       {content.text && <p>{content.text}</p>}
-      {content.note && <p className="cld-hovercard-note">{content.note}</p>}
     </div>
   );
 }
