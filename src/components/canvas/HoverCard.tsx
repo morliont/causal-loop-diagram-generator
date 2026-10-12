@@ -27,7 +27,7 @@ export function HoverCard({
         transform: `translate(-50%, ${above ? "-100%" : "0"})`,
       }}
     >
-      <p className="cld-hovercard-title">{content.title}</p>
+      {content.title && <p className="cld-hovercard-title">{content.title}</p>}
       {content.reading && <p className="cld-hovercard-reading">{content.reading}</p>}
       {content.text && <p>{content.text}</p>}
     </div>

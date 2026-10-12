@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { LabelledLoop } from "@/analysis/numbering";
+import { DELAY_NOTE } from "@/canvas/hover";
 
 interface Props {
   loops: LabelledLoop[];
@@ -73,7 +74,7 @@ export function LoopLegend({
             ))}
           </ul>
           <p className="cld-legend-hint">Hover or click a box, sign or loop for details.</p>
-          {hasDelays && <p className="cld-legend-hint">∥ marks a delay.</p>}
+          {hasDelays && <p className="cld-legend-hint">{DELAY_NOTE}</p>}
           {!complete && (
             <p className="cld-legend-partial">Partially analysed — this diagram is very dense.</p>
           )}
