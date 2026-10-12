@@ -147,13 +147,13 @@ function ArcLink({ id, data, markerEnd }: EdgeProps<ArcEdge>) {
           {delayTicks(geometry).map((t, i) => (
             <line key={i} {...t} />
           ))}
-          {/* Hovering the mark explains it, like hovering the sign. */}
+          {/* Hovering the mark explains it; the sign's card has the link's details. */}
           <circle
             className="cld-delay-hit"
             cx={geometry.mid.x}
             cy={geometry.mid.y}
             r={12}
-            onPointerEnter={(e) => hover.enter({ kind: "link", id }, e)}
+            onPointerEnter={(e) => hover.enter({ kind: "delay", id }, e)}
             onPointerLeave={hover.leave}
           />
         </g>
