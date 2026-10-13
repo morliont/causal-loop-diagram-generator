@@ -82,6 +82,7 @@ export function buildView(d: Diagram, analysis: ViewAnalysis = analyseView(d)): 
   const arcs = sorted.map((l) => ({
     id: l.id,
     geometry: arcGeometry(rects.get(l.from)!, rects.get(l.to)!, l.bend ?? bends.get(l.id)),
+    delay: l.delay,
   }));
   const signs = placeSigns(arcs, rects.values());
   const links = sorted.map((l, i) => ({

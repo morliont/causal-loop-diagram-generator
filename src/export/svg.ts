@@ -1,4 +1,5 @@
 import { buildView } from "@/canvas/view";
+import { delayTicks } from "@/layout/arc";
 import { visibleMarkers } from "@/layout/markers";
 import type { Point, Rect } from "@/layout/grid";
 import type { Diagram } from "@/model/schema";
@@ -102,17 +103,11 @@ export function diagramSvg(d: Diagram): ExportedSvg {
     parts.push(
       `<path d="${g.path}" fill="none" stroke="${COLOURS.link}" stroke-width="1.6" marker-end="url(#arrow)"/>`,
     );
-    if (l.delay) {
-      const ux = Math.cos(g.midAngle);
-      const uy = Math.sin(g.midAngle);
-      for (const offset of [-3, 3]) {
-        const cx = g.mid.x + ux * offset;
-        const cy = g.mid.y + uy * offset;
+    if (l.delay)
+      for (const t of delayTicks(g))
         parts.push(
-          `<line x1="${n(cx - uy * 7)}" y1="${n(cy + ux * 7)}" x2="${n(cx + uy * 7)}" y2="${n(cy - ux * 7)}" stroke="${COLOURS.link}" stroke-width="1.8"/>`,
+          `<line x1="${n(t.x1)}" y1="${n(t.y1)}" x2="${n(t.x2)}" y2="${n(t.y2)}" stroke="${COLOURS.text}" stroke-width="2.2" stroke-linecap="round"/>`,
         );
-      }
-    }
     const plus = l.polarity === "+";
     parts.push(
       `<text x="${n(g.signAt.x)}" y="${n(g.signAt.y)}" text-anchor="middle" dy="0.35em" font-size="16" font-weight="700" fill="${plus ? COLOURS.plus : COLOURS.minus}">${plus ? "+" : "−"}</text>`,

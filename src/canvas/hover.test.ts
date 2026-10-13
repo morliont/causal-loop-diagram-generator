@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyBatch } from "@/commands/apply";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { hoverCard, placeCard } from "./hover";
+import { DELAY_NOTE, hoverCard, placeCard } from "./hover";
 import { analyseView } from "./view";
 
 const d = buildSampleDiagram();
@@ -46,6 +46,13 @@ describe("hoverCard", () => {
         "Opposite direction: when Customer satisfaction rises, Churn falls; when it falls, Churn rises.",
       text: "Unhappy customers look for alternatives and cancel.",
     });
+  });
+
+  it("explains the delay mark in one line, and only on a delayed link", () => {
+    const delayed = Object.values(d.links).find((l) => l.delay)!;
+    expect(hoverCard(d, loops, { kind: "delay", id: delayed.id })).toEqual({ text: DELAY_NOTE });
+    const plain = Object.values(d.links).find((l) => !l.delay)!;
+    expect(hoverCard(d, loops, { kind: "delay", id: plain.id })).toBeNull();
   });
 
   it("shows a loop's label, name, type and story", () => {

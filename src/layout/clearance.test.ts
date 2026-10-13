@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildView } from "@/canvas/view";
 import type { Link } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { arcGeometry, DEFAULT_BEND } from "./arc";
-import { clearBends } from "./clearance";
+import { arcGeometry, DEFAULT_BEND, delayTicks } from "./arc";
+import { clearBends, placeSigns } from "./clearance";
 import type { Rect } from "./grid";
 
 const box = (x: number, y: number): Rect => ({ x, y, width: 96, height: 48 });
@@ -52,6 +52,46 @@ describe("clearBends", () => {
   });
 });
 
+describe("placeSigns", () => {
+  const dist = (p: { x: number; y: number }, q: { x: number; y: number }) =>
+    Math.hypot(p.x - q.x, p.y - q.y);
+  /** The distance from a point to the nearest end or middle of a delay mark's ticks. */
+  const toTicks = (p: { x: number; y: number }, g: NonNullable<ReturnType<typeof arcGeometry>>) =>
+    Math.min(
+      ...delayTicks(g).flatMap((t) => [
+        dist(p, { x: t.x1, y: t.y1 }),
+        dist(p, { x: t.x2, y: t.y2 }),
+        dist(p, { x: (t.x1 + t.x2) / 2, y: (t.y1 + t.y2) / 2 }),
+      ]),
+    );
+
+  it("keeps a short link's sign off its own delay mark", () => {
+    const a = box(0, 0);
+    const b = box(150, 0);
+    const g = arcGeometry(a, b)!;
+    // Without the delay the sign takes its usual spot, which is on the mark.
+    expect(toTicks(placeSigns([{ id: "l1", geometry: g }], [a, b]).get("l1")!, g)).toBeLessThan(12);
+    const sign = placeSigns([{ id: "l1", geometry: g, delay: true }], [a, b]).get("l1")!;
+    expect(toTicks(sign, g)).toBeGreaterThanOrEqual(12);
+  });
+
+  it("keeps a sign off another link's delay mark", () => {
+    const a = box(0, 0);
+    const b = box(300, 0);
+    const c = box(150, -40);
+    const g1 = arcGeometry(a, b, 0)!;
+    const g2 = arcGeometry(c, box(150, 160), 0)!;
+    const signs = placeSigns(
+      [
+        { id: "l1", geometry: g1, delay: true },
+        { id: "l2", geometry: g2 },
+      ],
+      [a, b],
+    );
+    for (const s of signs.values()) expect(toTicks(s, g1)).toBeGreaterThanOrEqual(12);
+  });
+});
+
 describe("the sample diagram's view", () => {
   const view = buildView(buildSampleDiagram());
   const arcs = view.links.flatMap((l) => (l.geometry ? [{ id: l.id, g: l.geometry }] : []));
@@ -68,6 +108,14 @@ describe("the sample diagram's view", () => {
       for (const other of arcs.filter((a) => a.id !== id))
         for (const p of other.g.samples)
           expect(Math.hypot(p.x - g.signAt.x, p.y - g.signAt.y)).toBeGreaterThanOrEqual(14);
+  });
+
+  it("keeps every sign clear of every delay mark", () => {
+    for (const l of view.links.filter((l) => l.delay))
+      for (const { g } of arcs)
+        expect(
+          Math.hypot(l.geometry!.mid.x - g.signAt.x, l.geometry!.mid.y - g.signAt.y),
+        ).toBeGreaterThanOrEqual(22);
   });
 
   it("puts no loop marker on a box", () => {
