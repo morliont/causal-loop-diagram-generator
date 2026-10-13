@@ -464,9 +464,15 @@ p.cld-menu-meta {
 .cld-sign[data-polarity="minus"] {
   fill: var(--cld-minus);
 }
+/* The delay mark "∥": darker and heavier than the link, so it is seen at a glance. */
 .cld-delay line {
-  stroke: var(--cld-link);
-  stroke-width: 1.8;
+  stroke: var(--foreground);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.cld-delay-hit {
+  fill: transparent;
+  pointer-events: all;
 }
 
 .cld-marker {

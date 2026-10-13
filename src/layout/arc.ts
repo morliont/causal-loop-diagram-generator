@@ -23,6 +23,27 @@ export interface ArcGeometry {
   side: 1 | -1;
 }
 
+/** Half the length of a delay tick, and the gap between the two ticks' centres, in pixels. */
+const DELAY_HALF_LENGTH = 9;
+const DELAY_GAP = 7;
+
+/**
+ * The delay mark (spec §7): two short ticks across the middle of the arc, "∥".
+ * Shared by the canvas and the exported picture.
+ */
+export function delayTicks(
+  g: Pick<ArcGeometry, "mid" | "midAngle">,
+): { x1: number; y1: number; x2: number; y2: number }[] {
+  const ux = Math.cos(g.midAngle);
+  const uy = Math.sin(g.midAngle);
+  return [-DELAY_GAP / 2, DELAY_GAP / 2].map((offset) => {
+    const cx = g.mid.x + ux * offset;
+    const cy = g.mid.y + uy * offset;
+    const h = DELAY_HALF_LENGTH;
+    return { x1: cx - uy * h, y1: cy + ux * h, x2: cx + uy * h, y2: cy - ux * h };
+  });
+}
+
 /** How far a sign sits from its arc, in pixels. */
 export const SIGN_OFFSET = 12;
 

@@ -6,6 +6,8 @@ import type { Point, Rect } from "./grid";
 const BOX_PAD = 6;
 /** A sign keeps at least this distance from other arcs and signs, in pixels. */
 const SIGN_ROOM = 14;
+/** …and this distance from the centre of a delay mark (its ticks reach about 10 px). */
+const DELAY_ROOM = 22;
 
 const inBox = (p: Point, r: Rect, pad: number) =>
   p.x > r.x - pad && p.x < r.x + r.width + pad && p.y > r.y - pad && p.y < r.y + r.height + pad;
@@ -63,16 +65,19 @@ export function clearBends(
 }
 
 /**
- * Sign positions that do not sit on another arc or sign (spec §7: which arc a sign
- * belongs to must be clear). Each sign tries spots along its own arc near the arrowhead,
- * outside the curve first, and takes the first one at least SIGN_ROOM from every other
- * arc, every sign placed before it and every box; otherwise it keeps the default spot.
+ * Sign positions that do not sit on another arc, sign or delay mark (spec §7: which arc
+ * a sign belongs to must be clear). Each sign tries spots along its own arc near the
+ * arrowhead, outside the curve first, and takes the first one at least SIGN_ROOM from
+ * every other arc, every sign placed before it and every box, and DELAY_ROOM from every
+ * delay mark (its own included); otherwise it keeps the default spot, or the spot
+ * farthest from the delay marks.
  */
 export function placeSigns(
-  arcs: readonly { id: string; geometry: ArcGeometry | null }[],
+  arcs: readonly { id: string; geometry: ArcGeometry | null; delay?: boolean }[],
   rects: Iterable<Rect>,
 ): Map<string, Point> {
   const boxes = [...rects];
+  const delays = arcs.flatMap((a) => (a.delay && a.geometry ? [a.geometry.mid] : []));
   const placed = new Map<string, Point>();
   const candidates: [number, 1 | -1][] = [
     [0.8, 1],
@@ -81,6 +86,8 @@ export function placeSigns(
     [0.6, 1],
     [0.8, -1],
     [0.7, -1],
+    [0.9, 1],
+    [0.9, -1],
   ];
   for (const { id, geometry } of arcs) {
     if (!geometry) continue;
@@ -90,9 +97,17 @@ export function placeSigns(
         samples.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= SIGN_ROOM),
       ) &&
       [...placed.values()].every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= SIGN_ROOM) &&
+      delays.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= DELAY_ROOM) &&
       boxes.every((r) => !inBox(p, r, 4));
-    const spot = candidates.map(([f, side]) => signPosition(geometry, f, side)).find(free);
-    placed.set(id, spot ?? geometry.signAt);
+    const spots = candidates.map(([f, side]) => signPosition(geometry, f, side));
+    // No free spot (a short arc): at least keep the sign off the delay marks.
+    const fromDelays = (p: Point) =>
+      Math.min(...delays.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+    const fallback =
+      delays.length > 0
+        ? spots.reduce((best, p) => (fromDelays(p) > fromDelays(best) ? p : best), geometry.signAt)
+        : geometry.signAt;
+    placed.set(id, spots.find(free) ?? fallback);
   }
   return placed;
 }

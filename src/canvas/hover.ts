@@ -4,15 +4,22 @@ import { getOwn } from "@/model/records";
 import type { Diagram } from "@/model/schema";
 import { signReading } from "./inspect";
 
-/** What the pointer rests on: a box, a link's sign or a loop marker. */
+/** What the pointer rests on: a box, a link's sign, a link's delay mark or a loop marker. */
 export interface HoverTarget {
-  kind: "variable" | "link" | "loop";
+  /** For "delay", `id` is the link's id. */
+  kind: "variable" | "link" | "delay" | "loop";
   id: string;
 }
 
-/** Hover card text (spec §7): a title, an optional generated line and the user's text. */
+/** What the delay mark means (spec §7): the whole card for the mark, and in the legend. */
+export const DELAY_NOTE = "∥ marks a delay: the effect takes noticeably longer to show.";
+
+/**
+ * Hover card text (spec §7): a title, an optional generated line and the user's text.
+ * The delay mark's card is just one line of text.
+ */
 export interface CardContent {
-  title: string;
+  title?: string;
   reading?: string;
   text?: string;
 }
@@ -46,6 +53,8 @@ export function hoverCard(
         ...(link.explanation ? { text: link.explanation } : {}),
       };
     }
+    case "delay":
+      return getOwn(d.links, target.id)?.delay ? { text: DELAY_NOTE } : null;
     case "loop": {
       const loop = loops.find((l) => l.key === target.id);
       if (!loop) return null;
