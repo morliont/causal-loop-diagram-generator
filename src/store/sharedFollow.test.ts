@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Diagram } from "@/model/schema";
 import { buildSampleDiagram } from "@/sample/supportOverload";
-import { createFollower, type FollowerDeps } from "./sharedFollow";
+import { createFollower, trackLock, type FollowerDeps } from "./sharedFollow";
 import type { NewerDiagram } from "./sharedLink";
 
 const LOCAL = "22222222-2222-4222-8222-222222222222";
@@ -168,5 +168,76 @@ describe("conflicts", () => {
     f.dispose();
     expect(loadRemote).not.toHaveBeenCalled();
     expect(saveLocal).toHaveBeenCalledWith(expect.objectContaining({ title: "S" }));
+  });
+});
+
+describe("held pushes while a server version is deferred", () => {
+  it("holds the AI result, shows the server version on unlock and keeps the result in the copy", () => {
+    const { f, push, loadRemote, saveCopy } = setup();
+    f.setLocked(true);
+    f.conflict(server("S"), titled("mine"), "chat");
+    const aiResult = titled("after the AI reply");
+    f.diagramChanged(aiResult);
+    expect(push).not.toHaveBeenCalled();
+    f.setLocked(false);
+    expect(loadRemote).toHaveBeenCalledWith(expect.objectContaining({ title: "S" }), "chat");
+    expect(saveCopy).toHaveBeenCalledTimes(2);
+    const [first, second] = saveCopy.mock.calls.map((c) => (c as unknown as [Diagram])[0]);
+    expect(second!.id).toBe(first!.id);
+    expect(second!.title).toBe("mine (your version)");
+    expect(second!.variables).toEqual(aiResult.variables);
+    expect(push).not.toHaveBeenCalled();
+    // Pushing resumes with the next edit.
+    f.diagramChanged(titled("next"));
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("also saves a held diagram as a copy when the deferred version came from a poll", async () => {
+    const { f, check, push, saveCopy, note } = setup();
+    let resolve: (v: NewerDiagram) => void = () => {};
+    check.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const polling = f.poll();
+    f.setLocked(true);
+    resolve({ newer: server("S"), rev: 5, label: "chat" });
+    await polling;
+    f.diagramChanged(titled("AI"));
+    expect(push).not.toHaveBeenCalled();
+    f.setLocked(false);
+    expect(saveCopy).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(note).toHaveBeenCalled());
+  });
+});
+
+describe("trackLock", () => {
+  it("tells the follower about a lock before the reducer sees it, and about unlock after", () => {
+    const order: string[] = [];
+    const setLocked = vi.fn((l: boolean) => order.push(`follower:${l}`));
+    const wrapped = trackLock(
+      (a: { type: string }) => order.push(`reducer:${a.type}`),
+      () => ({ setLocked }),
+    );
+    wrapped({ type: "lock" });
+    wrapped({ type: "apply" });
+    wrapped({ type: "unlock" });
+    expect(order).toEqual([
+      "follower:true",
+      "reducer:lock",
+      "reducer:apply",
+      "reducer:unlock",
+      "follower:false",
+    ]);
+  });
+
+  it("a conflict right after a lock is deferred, even before any render", () => {
+    const { f, loadRemote } = setup();
+    const wrapped = trackLock(
+      () => {},
+      () => f,
+    );
+    wrapped({ type: "lock" });
+    f.conflict(server("S"), titled("mine"), "chat");
+    expect(loadRemote).not.toHaveBeenCalled();
+    wrapped({ type: "unlock" });
+    expect(loadRemote).toHaveBeenCalledTimes(1);
   });
 });

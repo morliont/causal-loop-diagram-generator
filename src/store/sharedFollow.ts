@@ -41,6 +41,23 @@ export interface Follower {
  * a server version may go into the editor, and where it goes when it may not. A server
  * version is never dropped: it is shown, deferred until the editor unlocks, or stored.
  */
+const COPY_FAILED = "Your last changes could not be saved as a copy. Use Undo to get them back.";
+
+/**
+ * Wraps the editor's dispatch so the follower knows the lock the moment the reducer does
+ * (an effect would run later, and a server version loaded in between would be dropped).
+ */
+export function trackLock<A extends { type: string }>(
+  dispatch: (action: A) => void,
+  follower: () => Pick<Follower, "setLocked"> | null,
+): (action: A) => void {
+  return (action) => {
+    if (action.type === "lock") follower()?.setLocked(true);
+    dispatch(action);
+    if (action.type === "unlock") follower()?.setLocked(false);
+  };
+}
+
 export function createFollower(deps: FollowerDeps): Follower {
   const { localId } = deps;
   let live = true;
@@ -48,9 +65,39 @@ export function createFollower(deps: FollowerDeps): Follower {
   // The latest diagram already handled: one loaded from the server must not be pushed back.
   let handled = deps.initial;
   let deferred: { diagram: Diagram; label: ChangeLabel } | null = null;
+  // While a server version is deferred, the editor's newest diagram is held, not pushed:
+  // pushing it would overwrite the server version. It is kept in the "(your version)" copy.
+  let held: Diagram | null = null;
+  let copyOf: { id: string; title: string } | null = null;
 
   const asLocal = (d: Diagram): Diagram => ({ ...d, id: localId });
   const store = (d: Diagram) => void deps.saveLocal(d).catch(() => {});
+
+  /** The held diagram goes into the copy (the conflict's own, or a new one). */
+  function keepHeld(): Promise<boolean> | null {
+    if (!held) return null;
+    const mine = held;
+    held = null;
+    const copy = copyOf
+      ? {
+          ...mine,
+          id: copyOf.id,
+          title: copyOf.title,
+          createdAt: deps.now(),
+          updatedAt: deps.now(),
+        }
+      : conflictCopy(mine, deps.now(), deps.newId());
+    copyOf = { id: copy.id, title: copy.title };
+    return deps.saveCopy(copy).catch(() => false);
+  }
+
+  function tell(saving: Promise<boolean>, title: string) {
+    void saving.then((saved) => {
+      if (!live) return;
+      if (saved) deps.note(`Your last changes were saved as "${title}".`, "info");
+      else deps.note(COPY_FAILED, "error");
+    });
+  }
 
   function show(remote: Diagram, label: ChangeLabel) {
     handled = remote;
@@ -73,7 +120,8 @@ export function createFollower(deps: FollowerDeps): Follower {
     diagramChanged(d) {
       if (d === handled) return;
       handled = d;
-      deps.sync.push(d);
+      if (deferred) held = d;
+      else deps.sync.push(d);
     },
 
     setLocked(next) {
@@ -82,6 +130,9 @@ export function createFollower(deps: FollowerDeps): Follower {
         const { diagram, label } = deferred;
         deferred = null;
         show(diagram, label);
+        const saving = keepHeld();
+        if (saving && copyOf) tell(saving, copyOf.title);
+        // Nothing of the held diagram stays pending: it is in the copy, the editor shows the server's.
       }
     },
 
@@ -94,18 +145,11 @@ export function createFollower(deps: FollowerDeps): Follower {
     conflict(latest, mine, label) {
       receive(asLocal(latest), label);
       const copy = conflictCopy(mine, deps.now(), deps.newId());
-      void deps
-        .saveCopy(copy)
-        .catch(() => false)
-        .then((saved) => {
-          if (!live) return;
-          if (saved) deps.note(`Your last changes were saved as "${copy.title}".`, "info");
-          else
-            deps.note(
-              "Your last changes could not be saved as a copy. Use Undo to get them back.",
-              "error",
-            );
-        });
+      copyOf = { id: copy.id, title: copy.title };
+      tell(
+        deps.saveCopy(copy).catch(() => false),
+        copy.title,
+      );
     },
 
     dispose() {
@@ -113,6 +157,7 @@ export function createFollower(deps: FollowerDeps): Follower {
       if (deferred) {
         store(deferred.diagram);
         deferred = null;
+        void keepHeld();
       }
     },
   };

@@ -460,6 +460,49 @@ describe("races", () => {
     expect(onConflict).toHaveBeenCalledTimes(1);
   });
 
+  it("an edit during the PUT keeps unpushed set until that edit is confirmed", async () => {
+    const { sync, answer, kv } = manualSetup();
+    sync.push(retitled("A"));
+    await vi.advanceTimersByTimeAsync(1000);
+    sync.push(retitled("B")); // while A's PUT is in flight
+    await answer({ status: 200, body: { rev: 4 } });
+    expect(await readLink(kv, LOCAL)).toEqual({ sharedId: SHARED, rev: 4, unpushed: true });
+    await answer({ status: 200, body: { rev: 5 } });
+    expect(await readLink(kv, LOCAL)).toEqual({ sharedId: SHARED, rev: 5 });
+  });
+
+  it("a push during the write that follows a confirmed PUT keeps unpushed set", async () => {
+    const { kv } = memoryStore();
+    let gate: Promise<void> = Promise.resolve();
+    const slow: KeyValueStore = {
+      ...kv,
+      setMany: async (entries) => {
+        await gate;
+        return kv.setMany(entries);
+      },
+    };
+    const f = manualFetch();
+    const sync = createSharedSync({
+      kv: slow,
+      localId: LOCAL,
+      link,
+      fetch: f.impl,
+      onConflict: vi.fn(),
+    });
+    sync.push(retitled("A"));
+    await vi.advanceTimersByTimeAsync(1000);
+    let release: () => void = () => {};
+    gate = new Promise<void>((r) => (release = r));
+    await f.answer({ status: 200, body: { rev: 4 } }); // the adopt write now waits
+    sync.push(retitled("C"));
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await readLink(kv, LOCAL))?.unpushed).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    await f.answer({ status: 200, body: { rev: 5 } });
+    expect(await readLink(kv, LOCAL)).toEqual({ sharedId: SHARED, rev: 5 });
+  });
+
   it("a 409 hands onConflict the newest local diagram and drops the newer push", async () => {
     const { sync, answer, calls, onConflict } = manualSetup();
     sync.push(retitled("A"));
