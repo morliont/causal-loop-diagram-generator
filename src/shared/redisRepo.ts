@@ -1,6 +1,6 @@
 import type { Redis } from "@upstash/redis";
 import type { Diagram } from "@/model/schema";
-import { parseRecord, recordTooLarge, type SharedRecord } from "./record";
+import { MAX_RECORD_BYTES, parseRecord, recordTooLarge, type SharedRecord } from "./record";
 import type { SharedRepo, WriteOutcome } from "./repo";
 
 /** 90 days. Every read and write sets it again. */
@@ -35,25 +35,32 @@ redis.call('EXPIRE', KEYS[1], ARGV[1])
 return 'ok'
 `;
 
-// KEYS[1] key; ARGV: ttl, expectedRev, then field/value pairs. The hash is rewritten whole,
-// so an agent base the new record no longer has is dropped.
+// KEYS[1] key; ARGV: ttl, expectedRev, "1" if the new record has an agent base else "0", then
+// field/value pairs. The new fields are written first and the hash is never deleted, because
+// a script does not roll back: if HSET fails on OOM or quota, the old record must survive.
+// An agent base the new record no longer has is removed afterwards.
 const REPLACE = `
 local rev = redis.call('HGET', KEYS[1], 'rev')
 if not rev then return 'missing' end
 if tonumber(rev) ~= tonumber(ARGV[2]) then return 'conflict' end
-redis.call('DEL', KEYS[1])
-redis.call('HSET', KEYS[1], unpack(ARGV, 3))
+redis.call('HSET', KEYS[1], unpack(ARGV, 4))
+if ARGV[3] == '0' then redis.call('HDEL', KEYS[1], 'agentRev', 'agentBase') end
 redis.call('EXPIRE', KEYS[1], ARGV[1])
 return 'ok'
 `;
 
-// KEYS[1] key; ARGV: ttl, rev, agentBase JSON. Forward-only: read, compare and write happen
-// in this one script. It also sets the TTL again, like every other write.
+// KEYS[1] key; ARGV: ttl, rev, agentBase diagram JSON, byte budget. Forward-only and size
+// check, read, compare and write all happen in this one script. It also sets the TTL again,
+// like every other write. Lua's # counts bytes, like recordTooLarge. The budget is
+// MAX_RECORD_BYTES minus the JSON the agent base adds around its diagram, so
+// #record + #diagram > budget is the same as the whole record being over the cap.
 const SET_AGENT_BASE = `
 local rev = redis.call('HGET', KEYS[1], 'rev')
 if not rev then return 0 end
 local base = redis.call('HGET', KEYS[1], 'agentRev')
 local newRev = tonumber(ARGV[2])
+local record = redis.call('HGET', KEYS[1], 'record')
+if #record + #ARGV[3] > tonumber(ARGV[4]) then return 0 end
 if newRev <= (tonumber(base) or 0) or newRev > tonumber(rev) then return 0 end
 redis.call('HSET', KEYS[1], 'agentRev', ARGV[2], 'agentBase', ARGV[3])
 redis.call('EXPIRE', KEYS[1], ARGV[1])
@@ -77,7 +84,7 @@ return tonumber(rev)
 `;
 
 /** Upstash error texts for a database that is out of memory or over its command quota. */
-const FULL_ERROR = /\bOOM\b|max (daily )?requests|max data size|quota/i;
+const FULL_ERROR = /\bOOM\b|max (daily )?requests?|max data size|quota/i;
 
 /** Upstash may parse a JSON string reply for us; accept both shapes. */
 function asJson(value: unknown): unknown {
@@ -157,7 +164,7 @@ export function createRedisRepo(
         throw new Error(`replace: next.rev ${next.rev} is not expectedRev ${expectedRev} + 1`);
       }
       if (recordTooLarge(next)) return { ok: false, reason: "tooLarge" };
-      const args = [TTL_SECONDS, expectedRev, ...fields(next)];
+      const args = [TTL_SECONDS, expectedRev, next.agentBase ? "1" : "0", ...fields(next)];
       const result = await guarded(
         () => redis.eval<(string | number)[], string>(REPLACE, [keyOf(id)], args),
         "full",
@@ -167,14 +174,12 @@ export function createRedisRepo(
       return result === "conflict" ? { ok: false, reason: "conflict" } : full;
     },
     async setAgentBase(id, rev, diagram: Diagram) {
-      // The size check needs the current record, so it is a separate read. The script then
-      // makes the forward-only check and the write atomic. A concurrent replace between the
-      // two could in theory push the record a little past the cap; replace itself still
-      // enforces the cap on everything it writes.
-      const current = await get(id);
-      if (!current) return false;
-      if (recordTooLarge({ ...current, agentBase: { rev, diagram } })) return false;
-      const args = [TTL_SECONDS, rev, JSON.stringify(diagram)];
+      // JSON.stringify(record) = recordJson minus its closing brace, plus this wrapper, plus
+      // the diagram, plus the closing brace: so the wrapper's bytes are what the budget loses.
+      const diagramJson = JSON.stringify(diagram);
+      const wrapper = new TextEncoder().encode(`,"agentBase":{"rev":${rev},"diagram":}`).length;
+      const budget = MAX_RECORD_BYTES - wrapper;
+      const args = [TTL_SECONDS, rev, diagramJson, budget];
       const result = await guarded(
         () => redis.eval<(string | number)[], number>(SET_AGENT_BASE, [keyOf(id)], args),
         0,
