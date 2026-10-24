@@ -1,7 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { createDiagram, editDiagram, getDiagram, type AgentDeps } from "@/agent/tools";
+import {
+  STORE_FAILED,
+  createDiagram,
+  editDiagram,
+  getDiagram,
+  type AgentDeps,
+} from "@/agent/tools";
 import type { ToolResponse } from "@/agent/response";
 import { aiCommandSchema } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
@@ -16,6 +22,16 @@ const result = (r: ToolResponse): CallToolResult => ({
   isError: r.isError,
 });
 
+/** A throwing repo or limit store must not reach the model as raw text. Only the error name is logged. */
+async function safely(tool: string, call: () => Promise<ToolResponse>): Promise<CallToolResult> {
+  try {
+    return result(await call());
+  } catch (e) {
+    console.error(`mcp: ${tool} failed:`, e instanceof Error ? e.name : "error");
+    return result({ isError: true, text: STORE_FAILED });
+  }
+}
+
 /** Registers the three tools; also used by the route's handler, which owns the server object. */
 export function registerTools(server: McpServer, deps: AgentDeps): void {
   server.registerTool(
@@ -29,7 +45,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
       },
       annotations: { destructiveHint: false },
     },
-    async (input) => result(await createDiagram(deps, input)),
+    (input) => safely("create_diagram", () => createDiagram(deps, input)),
   );
   server.registerTool(
     "edit_diagram",
@@ -38,7 +54,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
       inputSchema: { diagram, commands },
       annotations: { destructiveHint: true },
     },
-    async (input) => result(await editDiagram(deps, input)),
+    (input) => safely("edit_diagram", () => editDiagram(deps, input)),
   );
   server.registerTool(
     "get_diagram",
@@ -47,7 +63,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
       inputSchema: { diagram },
       annotations: { readOnlyHint: true },
     },
-    async (input) => result(await getDiagram(deps, input)),
+    (input) => safely("get_diagram", () => getDiagram(deps, input)),
   );
 }
 

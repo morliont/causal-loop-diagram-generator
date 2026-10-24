@@ -1,11 +1,12 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { allowAll } from "@/limits/limits";
 import { createMemoryRepo } from "@/shared/repo";
 import type { AgentDeps } from "@/agent/tools";
 import { SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS } from "./instructions";
 import { checkRequest, MAX_BODY_BYTES } from "./guards";
+import { handleMcp } from "./handle";
 import { buildMcpServer } from "./server";
 
 const deps = (): AgentDeps => ({
@@ -86,20 +87,40 @@ describe("MCP server", () => {
     const c = (
       await client.callTool({ name: "create_diagram", arguments: { title: "Orders", commands } })
     ).structuredContent as Structured;
-    const res = await client
-      .callTool({
-        name: "edit_diagram",
-        arguments: {
-          diagram: c.id,
-          commands: [{ op: "moveVariable", variable: "v1", position: { x: 1, y: 1 } }],
-        },
-      })
-      .catch(() => ({ isError: true }));
+    const res = await client.callTool({
+      name: "edit_diagram",
+      arguments: {
+        diagram: c.id,
+        commands: [{ op: "moveVariable", variable: "v1", position: { x: 1, y: 1 } }],
+      },
+    });
     expect(res.isError).toBe(true);
+    expect((res.content as { text: string }[])[0]?.text).toContain("Input validation error");
+  });
+
+  it("turns a throwing repo into the storage failure text", async () => {
+    const d = deps();
+    d.repo.get = async () => {
+      throw new Error("secret record contents");
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const server = buildMcpServer(d);
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({
+      name: "get_diagram",
+      arguments: { diagram: "AAAAAAAAAAAAAAAAAAAAAA" },
+    });
+    expect(res.isError).toBe(true);
+    const text = (res.content as { text: string }[])[0]?.text;
+    expect(text).toBe("The diagram could not be stored. Please try again.");
   });
 
   it("keeps instructions and descriptions short", () => {
     expect(SERVER_INSTRUCTIONS.length).toBeLessThan(2500);
+    expect(SERVER_INSTRUCTIONS).toContain("second and third loop");
+    expect(SERVER_INSTRUCTIONS).toContain("go up or down");
     for (const text of Object.values(TOOL_DESCRIPTIONS)) expect(text.length).toBeLessThan(1200);
   });
 });
@@ -142,8 +163,49 @@ describe("checkRequest", () => {
   });
 
   it("passes a body at the limit through intact", async () => {
-    const body = "x".repeat(MAX_BODY_BYTES);
+    const body = `"${"x".repeat(MAX_BODY_BYTES - 2)}"`;
     const out = (await checkRequest(post({ body }))) as Request;
     expect(await out.text()).toBe(body);
+  });
+});
+
+describe("handleMcp", () => {
+  const post = (body: string) =>
+    new Request("https://loops.example.com/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body,
+    });
+
+  it("answers malformed JSON with a 400 parse error, without calling the handler", async () => {
+    const res = await handleMcp(post("{nope"), () => deps());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32700, message: "Parse error" },
+    });
+  });
+
+  it("answers throwing deps with a 500 internal error and no internal text", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await handleMcp(post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'), () => {
+      throw new Error("UPSTASH token missing");
+    });
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(text).not.toContain("UPSTASH");
+    expect(JSON.parse(text).error).toEqual({ code: -32603, message: "Internal error" });
+  });
+
+  it("serves a valid request", async () => {
+    const res = await handleMcp(post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'), () =>
+      deps(),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("create_diagram");
   });
 });
