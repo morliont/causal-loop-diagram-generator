@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
 import type { Diagram } from "@/model/schema";
 import { newUuid } from "@/model/uuid";
 import { restoreDiagram, type OpenedWorkspace } from "@/store/browser";
 import type { EditorAction } from "@/store/editor";
-import { createFollower, type Follower } from "@/store/sharedFollow";
-import { createSharedSync, type ShareStatus, type SharedSync } from "@/store/sharedLink";
+import { trackLock, type Follower } from "@/store/sharedFollow";
+import type { ShareStatus, SharedSync } from "@/store/sharedLink";
+import { openSharedSession } from "@/store/sharedSession";
 import { saveDiagram } from "@/store/storage";
 
 /** Spec §6.3: how often a visible tab asks the server for a newer revision. */
@@ -21,9 +22,13 @@ export const POLL_MS = 60_000;
 export function useSharedSync(
   opened: OpenedWorkspace,
   diagram: Diagram,
-  locked: boolean,
   dispatch: Dispatch<EditorAction>,
-): { status: ShareStatus | null; remove: () => Promise<boolean> } {
+): {
+  status: ShareStatus | null;
+  remove: () => Promise<boolean>;
+  /** The editor's dispatch; use it for every action so the follower sees lock changes at once. */
+  dispatch: Dispatch<EditorAction>;
+} {
   const { link, store, owner } = opened;
   const localId = opened.diagram.id;
   const enabled = link !== undefined && store !== null && owner;
@@ -33,18 +38,12 @@ export function useSharedSync(
 
   useEffect(() => {
     if (!enabled) return;
-    const s = createSharedSync({
+    const { sync: s, follower: f } = openSharedSession({
       kv: store,
-      localId,
       link,
       fetch: (...args) => fetch(...args),
-      onConflict: (latest, mine, label) => follower.current?.conflict(latest, mine, label),
-    });
-    const f = createFollower({
-      sync: s,
       localId,
       initial: opened.diagram,
-      unpushed: link.unpushed === true,
       visible: () => document.visibilityState === "visible",
       loadRemote: (diagram, label) =>
         dispatch({ type: "loadRemote", diagram, label, changeSetId: newUuid() }),
@@ -56,7 +55,6 @@ export function useSharedSync(
     });
     sync.current = s;
     follower.current = f;
-    setStatus(s.status());
     const unsubscribe = s.onStatus(setStatus);
     // Not at once: React's development double effect would start two syncs.
     const starter = setTimeout(() => f.start(), 0);
@@ -78,16 +76,18 @@ export function useSharedSync(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, store, localId, link, dispatch]);
 
-  useEffect(() => {
-    follower.current?.setLocked(locked);
-  }, [locked]);
-
   // After the effect above, so the first render (the diagram as opened) is not pushed.
   useEffect(() => {
     follower.current?.diagramChanged(diagram);
   }, [diagram]);
 
+  const tracked = useCallback(
+    (action: EditorAction) => trackLock(dispatch, () => follower.current)(action),
+    [dispatch],
+  );
+
   return {
+    dispatch: tracked,
     status,
     async remove() {
       const done = (await sync.current?.remove()) ?? false;

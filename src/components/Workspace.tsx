@@ -356,14 +356,15 @@ function Editor({
   onMenu: (update: (s: MenuState) => MenuState) => void;
   shareOrigin: string | undefined;
 }) {
-  const [{ history, note, pending }, dispatch] = useReducer(editorReducer, opened, (o) =>
+  const [{ history, note, pending }, rawDispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
   );
   const diagram = history.present.diagram;
   // While an AI reply is in flight (spec §3) the title and the open diagram stay put.
   const locked = pending !== null;
   const status = useAutosave(diagram, opened, onSaver);
-  const shared = useSharedSync(opened, diagram, locked, dispatch);
+  const shared = useSharedSync(opened, diagram, rawDispatch);
+  const dispatch = shared.dispatch;
   const sharedId = opened.link?.sharedId;
   const removeShared = async () => {
     const done = await shared.remove();
@@ -386,12 +387,18 @@ function Editor({
   const undoable = canUndo(history) && !dragging;
   const redoable = canRedo(history) && !dragging;
 
-  const onCommands = useCallback((commands: Command[]) => {
-    dispatch({ type: "apply", commands, now: new Date().toISOString() });
-  }, []);
-  const onNote = useCallback((text: string, tone: EditorNote["tone"]) => {
-    dispatch({ type: "note", text, tone });
-  }, []);
+  const onCommands = useCallback(
+    (commands: Command[]) => {
+      dispatch({ type: "apply", commands, now: new Date().toISOString() });
+    },
+    [dispatch],
+  );
+  const onNote = useCallback(
+    (text: string, tone: EditorNote["tone"]) => {
+      dispatch({ type: "note", text, tone });
+    },
+    [dispatch],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -402,7 +409,7 @@ function Editor({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dragging]);
+  }, [dragging, dispatch]);
 
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
