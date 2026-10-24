@@ -905,3 +905,51 @@ p.cld-menu-meta {
   font-size: 12px;
   text-align: center;
 }
+
+/* Shared marker (spec §6.5): a pill in the header with a small popover. */
+.cld-menu.cld-shared {
+  margin-left: 0;
+}
+.cld-menu.cld-shared > button {
+  border-radius: 999px;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cld-shared-panel {
+  right: auto;
+  left: 0;
+  width: 280px;
+}
+.cld-shared-text {
+  padding: 4px 6px 8px;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cld-shared-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 6px 4px;
+}
+.cld-shared-actions button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.cld-shared-gone {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 16px;
+  text-align: center;
+}
+.cld-shared-gone button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}

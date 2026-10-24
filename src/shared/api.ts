@@ -65,7 +65,7 @@ export async function apiGet(
 
 const putBody = z.object({ baseRev: z.number().int().min(1), diagram: z.unknown() });
 
-const latest = (r: SharedRecord) => ({ rev: r.rev, diagram: r.diagram });
+const latest = (r: SharedRecord) => ({ rev: r.rev, diagram: r.diagram, writers: r.writers });
 
 /** `raw` is the request body text, or null when it went over the size cap. */
 export async function apiPut(

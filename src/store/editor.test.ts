@@ -282,3 +282,39 @@ describe("AI steps", () => {
     expect(editorReducer(locked, ai("c1", title))).toBe(locked);
   });
 });
+
+describe("loadRemote", () => {
+  const sample = buildSampleDiagram();
+  const remote: Diagram = { ...sample, title: "From the server" };
+  const load = (label: "chat" | "elsewhere", diagram = remote): EditorAction => ({
+    type: "loadRemote",
+    diagram,
+    label,
+    changeSetId: "remote-1",
+  });
+
+  it("commits one AI step with the summary and a chat note", () => {
+    const s = editorReducer(startEditor(sample), load("chat"));
+    expect(s.history.present.diagram).toBe(remote);
+    expect(s.history.present.source).toBe("ai");
+    expect(s.history.present.changeSetId).toBe("remote-1");
+    expect(s.history.present.summary?.titleChanged).toBe(true);
+    expect(s.history.past).toHaveLength(1);
+    expect(s.note).toMatchObject({ text: "Updated from the chat: title changed", tone: "info" });
+  });
+
+  it("names another source 'elsewhere'", () => {
+    const s = editorReducer(startEditor(sample), load("elsewhere"));
+    expect(s.note?.text).toBe("Updated elsewhere: title changed");
+  });
+
+  it("is ignored while locked", () => {
+    const locked = editorReducer(startEditor(sample), { type: "lock", changeSetId: "c1" });
+    expect(editorReducer(locked, load("chat"))).toBe(locked);
+  });
+
+  it("undo returns to the previous diagram", () => {
+    const s = editorReducer(editorReducer(startEditor(sample), load("chat")), { type: "undo" });
+    expect(s.history.present.diagram).toBe(sample);
+  });
+});

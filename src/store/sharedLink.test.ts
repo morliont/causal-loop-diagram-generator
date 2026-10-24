@@ -7,6 +7,7 @@ import {
   findLocalFor,
   readLink,
   writeLink,
+  writersLabel,
   type LinkRecord,
 } from "./sharedLink";
 import type { KeyValueStore } from "./storage";
@@ -131,6 +132,36 @@ describe("push", () => {
     expect(sync.status()).toBe("retrying");
   });
 
+  it("on 409 passes the label from the writers since the known rev", async () => {
+    const { sync, onConflict } = setup([
+      {
+        status: 409,
+        body: {
+          rev: 4,
+          diagram: retitled("server"),
+          writers: [
+            { rev: 3, by: "site" },
+            { rev: 4, by: "agent" },
+          ],
+        },
+      },
+      { status: 200, body: { rev: 4 } },
+    ]);
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onConflict.mock.calls[0]![2]).toBe("chat");
+  });
+
+  it("on 409 without writers the label is elsewhere", async () => {
+    const { sync, onConflict } = setup([
+      { status: 409, body: { rev: 4, diagram: retitled("server") } },
+      { status: 200, body: { rev: 4 } },
+    ]);
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onConflict.mock.calls[0]![2]).toBe("elsewhere");
+  });
+
   it("on 409 calls onConflict with the server's and the local diagram and adopts the rev", async () => {
     const server = retitled("server");
     const { sync, onConflict, kv, calls } = setup([
@@ -162,7 +193,43 @@ describe("push", () => {
   });
 });
 
+describe("writersLabel", () => {
+  const w = (rev: number, by: "agent" | "site") => ({ rev, by });
+  it("is chat when every newer revision came from the agent", () => {
+    expect(writersLabel([w(2, "site"), w(3, "agent"), w(4, "agent")], 2, 4)).toBe("chat");
+  });
+  it("is elsewhere when a newer revision came from the site", () => {
+    expect(writersLabel([w(3, "agent"), w(4, "site")], 2, 4)).toBe("elsewhere");
+  });
+  it("ignores revisions the browser already knew", () => {
+    expect(writersLabel([w(1, "site"), w(2, "site"), w(3, "agent")], 2, 3)).toBe("chat");
+  });
+  it("is elsewhere when the list is missing, empty, malformed or has a gap", () => {
+    expect(writersLabel(undefined, 2, 3)).toBe("elsewhere");
+    expect(writersLabel([], 2, 3)).toBe("elsewhere");
+    expect(writersLabel([{ rev: 3, by: "robot" }], 2, 3)).toBe("elsewhere");
+    expect(writersLabel(["agent"], 2, 3)).toBe("elsewhere");
+    expect(writersLabel([w(4, "agent")], 2, 4)).toBe("elsewhere");
+  });
+});
+
 describe("check", () => {
+  it("labels a site-written newer revision as elsewhere", async () => {
+    const { sync } = setup([
+      { status: 200, body: { rev: 4 } },
+      { status: 200, body: { rev: 4, diagram: base, writers: [{ rev: 4, by: "site" }] } },
+    ]);
+    expect((await sync.check())?.label).toBe("elsewhere");
+  });
+
+  it("labels a newer revision without writers as elsewhere", async () => {
+    const { sync } = setup([
+      { status: 200, body: { rev: 4 } },
+      { status: 200, body: { rev: 4, diagram: base } },
+    ]);
+    expect((await sync.check())?.label).toBe("elsewhere");
+  });
+
   it("returns null when the rev is unchanged, after one rev-only request", async () => {
     const { sync, calls } = setup([{ status: 200, body: { rev: 3 } }]);
     expect(await sync.check()).toBeNull();
@@ -173,10 +240,21 @@ describe("check", () => {
     const server = retitled("from chat");
     const { sync, calls, kv } = setup([
       { status: 200, body: { rev: 5 } },
-      { status: 200, body: { rev: 5, diagram: server, writers: ["agent"] } },
+      {
+        status: 200,
+        body: {
+          rev: 5,
+          diagram: server,
+          writers: [
+            { rev: 4, by: "agent" },
+            { rev: 5, by: "agent" },
+          ],
+        },
+      },
     ]);
     const result = await sync.check();
     expect(result?.rev).toBe(5);
+    expect(result?.label).toBe("chat");
     expect(result?.newer.title).toBe("from chat");
     expect(calls[1]?.url).toBe(`/api/shared/${SHARED}`);
     expect((await readLink(kv, LOCAL))?.rev).toBe(5);
