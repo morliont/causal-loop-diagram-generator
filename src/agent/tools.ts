@@ -1,12 +1,13 @@
 import { findLoops } from "@/analysis/loops";
 import { labelLoops } from "@/analysis/numbering";
-import { applyBatch } from "@/commands/apply";
+import { applyBatch, type Rejection } from "@/commands/apply";
 import { summarize } from "@/commands/summary";
 import { placeBatch } from "@/layout/placeBatch";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
 import type { Limits } from "@/limits/limits";
-import { newSharedId, parseSharedRef, type SharedRecord } from "@/shared/record";
+import type { Diagram } from "@/model/schema";
+import { newSharedId, parseSharedRef, pushWriter, type SharedRecord } from "@/shared/record";
 import type { SharedRepo } from "@/shared/repo";
 import { changeLine } from "./encode";
 import { buildResponse, errorResponse, type ToolResponse } from "./response";
@@ -111,4 +112,86 @@ export async function getDiagram(
     rejected: [],
     ...(siteEdits !== undefined ? { siteEdits } : {}),
   });
+}
+
+const MAX_EDIT_ATTEMPTS = 3;
+
+const REF_FIELDS = ["from", "to", "id", "variable", "link"] as const;
+const STORED_ID = /^[vl]\d+$/;
+
+/** The first stored-style id (v1, l2) a command names that the diagram no longer has. */
+function missingId(command: unknown, diagram: Diagram): string | undefined {
+  if (typeof command !== "object" || command === null) return undefined;
+  for (const field of REF_FIELDS) {
+    const value = (command as Record<string, unknown>)[field];
+    if (typeof value !== "string" || !STORED_ID.test(value)) continue;
+    const known = value.startsWith("v") ? diagram.variables : diagram.links;
+    if (!Object.hasOwn(known, value)) return value;
+  }
+  return undefined;
+}
+
+/** Spec §7.3: a rejection that names something the site removed says so. */
+function explainStale(rejected: Rejection[], commands: unknown[], latest: Diagram): Rejection[] {
+  return rejected.map((r) => {
+    const id = missingId(commands[r.index], latest);
+    return id === undefined
+      ? r
+      : { index: r.index, reason: `${id} no longer exists; see current diagram below` };
+  });
+}
+
+export async function editDiagram(
+  deps: AgentDeps,
+  input: { diagram: string; commands: unknown[] },
+): Promise<ToolResponse> {
+  const ref = parseSharedRef(input.diagram);
+  if (!ref.ok) return errorResponse(ref.error);
+  const id = ref.value;
+  if (!(await deps.limits.allow("diagramWrite", id))) {
+    return errorResponse("This diagram is changing too fast. Wait a minute and try again.");
+  }
+
+  for (let attempt = 0; attempt < MAX_EDIT_ATTEMPTS; attempt++) {
+    const latest = await deps.repo.get(id);
+    if (!latest) return errorResponse(GONE);
+
+    // The note compares what the LLM last saw with the revision we are about to edit.
+    const siteEdits = siteEditsLine(latest);
+    const now = deps.now();
+    const result = applyBatch(latest.diagram, input.commands, { source: "ai", now });
+    const rejected = explainStale(result.rejected, input.commands, latest.diagram);
+    const diagram = placeBatch(result);
+    const rev = latest.rev + 1;
+    const next: SharedRecord = {
+      ...latest,
+      rev,
+      diagram,
+      agentBase: { rev, diagram },
+      writers: pushWriter({ ...latest, rev }, "agent"),
+      updatedAt: now,
+      lastAccessAt: now,
+    };
+    const written = await deps.repo.replace(id, latest.rev, next);
+    if (!written.ok) {
+      if (written.reason === "conflict") continue;
+      return errorResponse(
+        written.reason === "tooLarge"
+          ? "This change would make the diagram too large."
+          : written.reason === "missing"
+            ? GONE
+            : "The diagram could not be stored. Please try again.",
+      );
+    }
+    return buildResponse({
+      id,
+      rev,
+      link: linkFor(deps, id),
+      diagram,
+      changeLine: changeLine(result.summary, rejected, input.commands),
+      rejected,
+      ...(siteEdits !== undefined ? { siteEdits } : {}),
+    });
+  }
+  return errorResponse("The diagram changed while saving. Please try again.");
 }
