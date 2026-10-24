@@ -6,10 +6,11 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 
 1. ~~**Bug fixes** (with the saving PR)~~ done, PR #10:: undo/redo shortcuts on AZERTY and QWERTZ, Backspace deleting while focus is on a button or checkbox, new diagrams marked as titled by the user, an ARIA label, "partially analysed" at exactly 200 loops.
 2. ~~**Groundwork for the AI**~~ done (nothing visible): place new variables near their neighbours (spec §7), give history steps a source and change-set id so AI steps can be undone and highlighted, a lock and read-only flag in the editor state, number loops when a diagram is loaded or imported.
-3. **AI chat, first version**, with an evaluation set of about 10 real descriptions. Proves the product's core promise before more polish.
-4. **First-run screen**: "Describe your situation" next to "Explore the example" (waits for the AI chat). Built: one line of gesture hints, a Delete button in the inspector, the loops a variable or link is part of, Examples in the Diagrams menu (and `?example=` links), and a Feedback popup (Tally).
-5. **"New diagram" and PNG export**, and nothing more from the drawer yet. Built: New diagram, the Diagrams menu, title editing, duplicate and delete, and PNG/SVG export.
-6. Per-visitor rate limits and the rest of §9, before anyone else gets the URL (the access code itself ships with step 3).
+3. **Chat connector** ([spec](../specs/2026-10-24-chat-connector-design.md)): Claude draws and edits diagrams stored on the server through an MCP connector; the site opens and syncs them. Pulls part of step 6 (rate limits, spec §9.1) into this project.
+4. **AI chat, first version** (in-site chat, after the connector; the site is now open to everyone, so it needs its own protection first: access code or per-visitor budget, v1 §9), with an evaluation set of about 10 real descriptions. Proves the product's core promise before more polish.
+5. **First-run screen**: "Describe your situation" next to "Explore the example" (waits for the AI chat). Built: one line of gesture hints, a Delete button in the inspector, the loops a variable or link is part of, Examples in the Diagrams menu (and `?example=` links), and a Feedback popup (Tally).
+6. **"New diagram" and PNG export**, and nothing more from the drawer yet. Built: New diagram, the Diagrams menu, title editing, duplicate and delete, and PNG/SVG export.
+7. Per-visitor rate limits and the rest of §9 (partly done by the connector, spec §9.1), before anyone else gets the URL (the access code itself ships with step 4).
 
 ## Decisions
 
@@ -44,3 +45,5 @@ Agreed on 2026-10-07 after three reviews of the code, the architecture and the p
 - Lint rules that enforce the module boundaries from the spec.
 - Layout (from the visual review of the eval drafts, 2026-10-07): loops attached to the same box get stacked in a column (e.g. `sonnet/08`); spread them around the shared box in `seedPositions` and try box swaps after `refine` to cut crossings.
 - Signs switch between the inside and outside of loops from arc to arc; the "−" reads weaker than the "+". Small diagrams now look small on a big canvas (zoom capped at 125%).
+
+- After the connector: **Discoverability** brainstorm (`llms.txt`, connector directories for Claude and ChatGPT, landing page copy).
