@@ -1,3 +1,8 @@
+import {
+  RESOURCE_MIME_TYPE,
+  registerAppResource,
+  registerAppTool,
+} from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -12,9 +17,13 @@ import type { ToolResponse } from "@/agent/response";
 import { aiCommandSchema } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
 import { SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS } from "./instructions";
+import { VIEW_CSP, VIEW_URI, viewHtml } from "./view";
 
 const commands = z.array(aiCommandSchema).max(CAPS.maxBatchCommands);
 const diagram = z.string().max(200);
+
+/** Every tool shows its result in the in-chat view; registerAppTool also sets the legacy "ui/resourceUri" key. */
+const showsView = { ui: { resourceUri: VIEW_URI } };
 
 const result = (r: ToolResponse): CallToolResult => ({
   content: [{ type: "text", text: r.text }],
@@ -32,9 +41,29 @@ async function safely(tool: string, call: () => Promise<ToolResponse>): Promise<
   }
 }
 
-/** Registers the three tools; also used by the route's handler, which owns the server object. */
+/** Registers the three tools and their view; also used by the route's handler, which owns the server object. */
 export function registerTools(server: McpServer, deps: AgentDeps): void {
-  server.registerTool(
+  registerAppResource(
+    server,
+    "Diagram view",
+    VIEW_URI,
+    {
+      description: "Shows the diagram, its loops and a link to open it.",
+      _meta: { ui: { csp: VIEW_CSP } },
+    },
+    () => ({
+      contents: [
+        {
+          uri: VIEW_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: viewHtml(),
+          _meta: { ui: { csp: VIEW_CSP } },
+        },
+      ],
+    }),
+  );
+  registerAppTool(
+    server,
     "create_diagram",
     {
       description: TOOL_DESCRIPTIONS.create_diagram,
@@ -44,24 +73,29 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
         commands,
       },
       annotations: { destructiveHint: false },
+      _meta: showsView,
     },
     (input) => safely("create_diagram", () => createDiagram(deps, input)),
   );
-  server.registerTool(
+  registerAppTool(
+    server,
     "edit_diagram",
     {
       description: TOOL_DESCRIPTIONS.edit_diagram,
       inputSchema: { diagram, commands },
       annotations: { destructiveHint: true },
+      _meta: showsView,
     },
     (input) => safely("edit_diagram", () => editDiagram(deps, input)),
   );
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_diagram",
     {
       description: TOOL_DESCRIPTIONS.get_diagram,
       inputSchema: { diagram },
       annotations: { readOnlyHint: true },
+      _meta: showsView,
     },
     (input) => safely("get_diagram", () => getDiagram(deps, input)),
   );
