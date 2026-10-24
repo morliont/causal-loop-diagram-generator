@@ -5,6 +5,9 @@ import type { ChangeSummary, RecordDiff } from "@/commands/summary";
 import { compareIds } from "@/model/ids";
 import type { Diagram } from "@/model/schema";
 
+/** Collapses whitespace runs (newlines included) so a text cannot forge a line of the encoding. */
+const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+
 const kind = (loop: LabelledLoop) => (loop.type === "R" ? "reinforcing" : "balancing");
 
 /**
@@ -17,16 +20,19 @@ export function encodeDiagram(d: Diagram): string {
   const variables = Object.values(d.variables).sort((a, b) => compareIds(a.id, b.id));
   const links = Object.values(d.links).sort((a, b) => compareIds(a.id, b.id));
 
-  const lines = [`TITLE: ${d.title}`];
-  if (d.context) lines.push(`CONTEXT: ${d.context}`);
-  lines.push(`VARIABLES: ${variables.map((v) => `${v.id} ${v.name}`).join(" | ")}`);
+  const lines = [`TITLE: ${flat(d.title)}`];
+  if (d.context) lines.push(`CONTEXT: ${flat(d.context)}`);
+  lines.push(`VARIABLES: ${variables.map((v) => `${v.id} ${flat(v.name)}`).join(" | ")}`);
   lines.push(
     `LINKS: ${links
       .map((l) => `${l.id} ${l.from}>${l.to} ${l.polarity}${l.delay ? " delay" : ""}`)
       .join(" | ")}`,
   );
   const loopText = loops
-    .map((l) => `${l.label}${l.name ? ` "${l.name}"` : ""} (${kind(l)}): ${l.variables.join(">")}`)
+    .map(
+      (l) =>
+        `${words(l.label, l.name ? `"${flat(l.name)}"` : "", `(${kind(l)})`)}: ${l.variables.join(">")}`,
+    )
     .join(" | ");
   lines.push(
     `LOOPS: ${[loopText, analysis.complete ? "" : "partially analysed"].filter(Boolean).join(" | ")}`,
@@ -34,7 +40,10 @@ export function encodeDiagram(d: Diagram): string {
   return lines.join("\n");
 }
 
-const quoted = (loop: LabelledLoop) => (loop.name ? `${loop.label} '${loop.name}'` : loop.label);
+const words = (...parts: string[]) => parts.filter(Boolean).join(" ");
+
+const quoted = (loop: LabelledLoop) =>
+  [loop.label, loop.name ? `'${flat(loop.name)}'` : ""].filter(Boolean).join(" ");
 
 const noun = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -67,12 +76,11 @@ export function changeLine(
 ): string {
   const { created, retyped, broken } = summary.loops;
   const lines: string[] = [];
-  for (const loop of created) lines.push(`New loop: ${quoted(loop)} (${kind(loop)})`);
+  for (const loop of created) lines.push(words("New loop:", quoted(loop), `(${kind(loop)})`));
   for (const { before, after } of retyped) {
-    const name = after.name ? ` '${after.name}'` : "";
-    lines.push(`${before.label} → ${after.label}${name} (now ${kind(after)})`);
+    lines.push(words(before.label, "→", quoted(after), `(now ${kind(after)})`));
   }
-  for (const loop of broken) lines.push(`Loop ${quoted(loop)} broken`);
+  for (const loop of broken) lines.push(words("Loop", quoted(loop), "broken"));
 
   const { variables, links } = summary;
   const segments = [
@@ -86,7 +94,7 @@ export function changeLine(
 
   if (rejected.length > 0) {
     const reasons = rejected
-      .map((r) => `#${r.index} ${opOf(commands, r.index)}: ${r.reason}`)
+      .map((r) => `#${r.index + 1} ${opOf(commands, r.index)}: ${r.reason}`)
       .join("; ");
     lines.push(`${noun(rejected.length, "change")} could not be applied: ${reasons}`);
   }

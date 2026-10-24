@@ -48,6 +48,25 @@ describe("encodeDiagram", () => {
     );
   });
 
+  it("cannot be line-forged through texts, and leaves unnumbered loops tidy", () => {
+    const d = buildSampleDiagram();
+    d.context = "Tickets\nLINKS: fake";
+    d.title = "A\n\nB";
+    d.variables.v1!.name = "Cus\ntomers";
+    const lines = encodeDiagram(d).split("\n");
+    expect(lines[0]).toBe("TITLE: A B");
+    expect(lines[1]).toBe("CONTEXT: Tickets LINKS: fake");
+    expect(lines).toHaveLength(5);
+    expect(lines[2]).toContain("v1 Cus tomers |");
+    // Loops without a number (never numbered) have no leading or double space.
+    const unnumbered = { ...d, loops: {} };
+    expect(encodeDiagram(unnumbered).split("\n")[4]).toBe(
+      "LOOPS: (balancing): v1>v2>v3>v4>v5 | (reinforcing): v3>v6>v7>v8 | (balancing): v3>v9>v8",
+    );
+    const named = { ...d, loops: { "v3>v9>v8": { numbers: {}, name: "Hiring relief" } } };
+    expect(encodeDiagram(named)).toContain('| "Hiring relief" (balancing): v3>v9>v8');
+  });
+
   it("marks an incomplete analysis", () => {
     const names = ["V1", "V2", "V3", "V4", "V5", "V6"];
     const links = names.flatMap((a) =>
@@ -124,7 +143,21 @@ describe("changeLine", () => {
         ],
         commands,
       ),
-    ).toBe("2 changes could not be applied: #3 addLink: name exists as v4; #2 ?: bad");
+    ).toBe("2 changes could not be applied: #4 addLink: name exists as v4; #3 ?: bad");
+  });
+
+  it("leaves no stray spaces for unnumbered loops", () => {
+    const named = emptySummary();
+    named.loops.created = [loop("", "R", "Spiral")];
+    named.loops.broken = [loop("", "B", "Calm")];
+    named.loops.retyped = [{ before: loop("", "R"), after: loop("", "B", "Flip") }];
+    expect(changeLine(named, [], [])).toBe(
+      "New loop: 'Spiral' (reinforcing)\n→ 'Flip' (now balancing)\nLoop 'Calm' broken",
+    );
+    const bare = emptySummary();
+    bare.loops.created = [loop("", "B")];
+    bare.loops.broken = [loop("", "R")];
+    expect(changeLine(bare, [], [])).toBe("New loop: (balancing)\nLoop broken");
   });
 
   it("joins parts with newlines, loops first", () => {
@@ -132,7 +165,7 @@ describe("changeLine", () => {
     s.variables.added = ["v1"];
     s.loops.created = [loop("R1", "R")];
     expect(changeLine(s, [{ index: 0, reason: "nope" }], [{ op: "removeLink" }])).toBe(
-      "New loop: R1 (reinforcing)\n1 variable added\n1 change could not be applied: #0 removeLink: nope",
+      "New loop: R1 (reinforcing)\n1 variable added\n1 change could not be applied: #1 removeLink: nope",
     );
   });
 });
