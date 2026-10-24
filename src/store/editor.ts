@@ -129,7 +129,9 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         labelLoops(before, findLoops(before)),
         labelLoops(after, findLoops(after)),
       );
-      const counts = changeLine(summary, [], []).split("\n").join(" ");
+      const line = changeLine(summary, [], []);
+      // A revision that changed nothing countable (e.g. positions only) is still loaded.
+      const counts = line === "No changes." ? "layout" : line.split("\n").join(" · ");
       const source = action.label === "chat" ? "from the chat" : "elsewhere";
       const step: Step = { diagram: after, source: "ai", changeSetId: action.changeSetId, summary };
       const dropped = changeSets(s.history.future).filter((id) => !s.discarded.includes(id));

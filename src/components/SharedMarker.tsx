@@ -13,8 +13,8 @@ export function SharedMarker({
   onRemove,
 }: {
   sharedId: string;
-  /** The public origin of this site (PUBLIC_BASE_URL), as the server reads it. */
-  origin: string;
+  /** The public origin of this site (PUBLIC_BASE_URL); this page's own when it is unset. */
+  origin: string | undefined;
   /** Deletes the server copy; true when it is gone. */
   onRemove: () => Promise<boolean>;
 }) {
@@ -44,7 +44,8 @@ export function SharedMarker({
     setMessage(null);
     if (refocus) toggle.current?.focus();
   }
-  const link = shareLink(origin, sharedId);
+  const where = origin ?? window.location.origin;
+  const link = shareLink(where, sharedId);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -96,7 +97,7 @@ export function SharedMarker({
       </button>
       {open && (
         <div id="cld-shared-menu" className="cld-menu-panel cld-shared-panel">
-          <p className="cld-shared-text">{sharePopoverText(shareHost(origin))}</p>
+          <p className="cld-shared-text">{sharePopoverText(shareHost(where))}</p>
           {message && (
             <p
               className="cld-menu-message"

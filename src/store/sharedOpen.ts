@@ -52,11 +52,28 @@ export type ImportResult =
 
 const bodySchema = z.object({ rev: z.number().int().min(1), diagram: z.unknown() });
 
+const inFlight = new Map<string, Promise<ImportResult>>();
+
 /**
  * Opening /d/{id} (spec §6.1): reuses the local diagram linked to this shared id, else
  * reads the server copy and keeps it as a new local diagram with a link record.
  */
-export async function importShared(
+export function importShared(
+  kv: KeyValueStore,
+  fetchFn: typeof fetch,
+  sharedId: string,
+  opts: { now: string; newId: () => string },
+): Promise<ImportResult> {
+  // React runs effects twice in development: one import, so one local diagram, per link.
+  let running = inFlight.get(sharedId);
+  if (!running) {
+    running = runImport(kv, fetchFn, sharedId, opts).finally(() => inFlight.delete(sharedId));
+    inFlight.set(sharedId, running);
+  }
+  return running;
+}
+
+async function runImport(
   kv: KeyValueStore,
   fetchFn: typeof fetch,
   sharedId: string,
