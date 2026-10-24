@@ -394,3 +394,26 @@ describe("editDiagram", () => {
     });
   });
 });
+
+describe("limit check failures", () => {
+  const broken: Limits = {
+    allow: async () => {
+      throw new Error("redis down");
+    },
+  };
+
+  it("create_diagram answers with the storage failure text instead of throwing", async () => {
+    const res = await createDiagram(deps({ limits: broken }), { title: "T", commands: [] });
+    expect(res.isError).toBe(true);
+    expect(res.text).toBe("The diagram could not be stored. Please try again.");
+  });
+
+  it("edit_diagram answers with the storage failure text instead of throwing", async () => {
+    const res = await editDiagram(deps({ limits: broken }), {
+      diagram: newSharedId(),
+      commands: [],
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toBe("The diagram could not be stored. Please try again.");
+  });
+});

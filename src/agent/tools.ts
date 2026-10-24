@@ -23,6 +23,21 @@ export interface AgentDeps {
 
 const linkFor = (deps: AgentDeps, id: string) => `${deps.baseUrl}/d/${id}`;
 
+const STORE_FAILED = "The diagram could not be stored. Please try again.";
+
+/** `allow` can throw when Redis is down; that counts as a storage failure, never a 500. */
+async function checkLimit(
+  deps: AgentDeps,
+  kind: "dailyCreate" | "diagramWrite",
+  key: string,
+): Promise<"allowed" | "denied" | "failed"> {
+  try {
+    return (await deps.limits.allow(kind, key)) ? "allowed" : "denied";
+  } catch {
+    return "failed";
+  }
+}
+
 const GONE =
   "That diagram is no longer on the server. Diagrams are removed 90 days after they were last used.";
 
@@ -40,7 +55,9 @@ export async function createDiagram(
   input: { title: string; context?: string; commands: unknown[] },
 ): Promise<ToolResponse> {
   // The fuse counts attempts, not successes, on purpose.
-  if (!(await deps.limits.allow("dailyCreate", "global"))) {
+  const fuse = await checkLimit(deps, "dailyCreate", "global");
+  if (fuse === "failed") return errorResponse(STORE_FAILED);
+  if (fuse === "denied") {
     return errorResponse("The diagram tool is busy today. Please try again tomorrow.");
   }
   const now = deps.now();
@@ -80,7 +97,7 @@ export async function createDiagram(
         ? "The diagram tool is full right now. Please try again later."
         : stored.reason === "tooLarge"
           ? "That diagram is too large to store."
-          : "The diagram could not be stored. Please try again.",
+          : STORE_FAILED,
     );
   }
   return buildResponse({
@@ -160,7 +177,9 @@ export async function editDiagram(
   const ref = parseSharedRef(input.diagram);
   if (!ref.ok) return errorResponse(ref.error);
   const id = ref.value;
-  if (!(await deps.limits.allow("diagramWrite", id))) {
+  const writes = await checkLimit(deps, "diagramWrite", id);
+  if (writes === "failed") return errorResponse(STORE_FAILED);
+  if (writes === "denied") {
     return errorResponse("This diagram is changing too fast. Wait a minute and try again.");
   }
 
@@ -205,7 +224,7 @@ export async function editDiagram(
           ? "This change would make the diagram too large."
           : written.reason === "missing"
             ? GONE
-            : "The diagram could not be stored. Please try again.",
+            : STORE_FAILED,
       );
     }
     return buildResponse({
