@@ -37,6 +37,7 @@ export async function createDiagram(
   deps: AgentDeps,
   input: { title: string; context?: string; commands: unknown[] },
 ): Promise<ToolResponse> {
+  // The fuse counts attempts, not successes, on purpose.
   if (!(await deps.limits.allow("dailyCreate", "global"))) {
     return errorResponse("The diagram tool is busy today. Please try again tomorrow.");
   }
@@ -44,19 +45,19 @@ export async function createDiagram(
   const prefix: unknown[] = [{ op: "setTitle", title: input.title }];
   if (input.context !== undefined) prefix.push({ op: "setContext", text: input.context });
 
-  const result = applyBatch(
-    createEmptyDiagram({ id: newUuid(), now }),
-    [...prefix, ...input.commands],
-    { source: "ai", now },
-  );
-  const failedPrefix = result.rejected.find((r) => r.index < prefix.length);
+  // Title and context go in their own batch so they do not count toward the caller's cap.
+  const head = applyBatch(createEmptyDiagram({ id: newUuid(), now }), prefix, {
+    source: "ai",
+    now,
+  });
+  const failedPrefix = head.rejected[0];
   if (failedPrefix) {
     return errorResponse(
       `The diagram was not created: ${failedPrefix.index === 0 ? "title" : "context"} ${failedPrefix.reason}.`,
     );
   }
-  // Report rejections by the caller's own command numbers, not the prepended ones.
-  const rejected = result.rejected.map((r) => ({ ...r, index: r.index - prefix.length }));
+  const result = applyBatch(head.diagram, input.commands, { source: "ai", now });
+  const rejected = result.rejected;
   const diagram = placeBatch(result);
 
   const id = newSharedId();

@@ -17,7 +17,12 @@ export interface SharedRepo {
   create(r: SharedRecord): Promise<WriteOutcome>;
   /** Compare-and-set on the stored rev. `next.rev` must be `expectedRev + 1`. */
   replace(id: string, expectedRev: number, next: SharedRecord): Promise<WriteOutcome>;
-  /** Records what an LLM last saw. Bookkeeping only: the revision is unchanged. */
+  /**
+   * Records what an LLM last saw. Bookkeeping only: the revision is unchanged. Only moves
+   * forward: writes only if `rev > (agentBase?.rev ?? 0)` and `rev <= current rev`, else
+   * returns false (also for a missing id). A shared-store implementation must check and
+   * write atomically.
+   */
   setAgentBase(id: string, rev: number, diagram: Diagram): Promise<boolean>;
   remove(id: string): Promise<boolean>;
 }
@@ -56,6 +61,7 @@ export function createMemoryRepo(opts: { maxRecords?: number } = {}): SharedRepo
     async setAgentBase(id, rev, diagram) {
       const current = records.get(id);
       if (!current) return false;
+      if (rev <= (current.agentBase?.rev ?? 0) || rev > current.rev) return false;
       records.set(id, { ...current, agentBase: structuredClone({ rev, diagram }) });
       return true;
     },

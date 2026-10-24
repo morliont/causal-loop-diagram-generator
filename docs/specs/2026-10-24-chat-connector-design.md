@@ -198,7 +198,7 @@ The model never needs to compute loops: they are in every response.
 
 **Assumed usage (Claude's call):** one person, one chat, one browser per diagram. Several chats or browsers on one link must stay correct, but the notes may be less precise. So there is one `agentBase` per diagram (not per conversation), and the wording is neutral.
 
-On `edit_diagram` and `get_diagram`, if `agentBase.rev < rev` and any revision since was written by someone other than this call's predecessor, the server diffs `agentBase.diagram` against the latest (reusing `summarize`/`diffRecords`/`diffLoops` from `src/commands/summary.ts`) and adds: "Since your last call this diagram was changed outside this chat (usually by the person on the site): <change line>. Work from the current diagram below." After responding, `agentBase` is set to the returned revision.
+On `edit_diagram` and `get_diagram`, if `agentBase.rev < rev` and any revision since was written by someone other than this call's predecessor, the server diffs `agentBase.diagram` against the latest (reusing `summarize`/`diffRecords`/`diffLoops` from `src/commands/summary.ts`) and adds: "Since your last call this diagram was changed outside this chat (usually by the person on the site):", then the change line, then "Work from the current diagram below." The change line goes on its own line(s) because it can span several. After responding, `agentBase` is set to the returned revision.
 
 This is why the LLM can't miss site edits: `edit_diagram` always applies to the latest version, and the response always shows the current state and what changed.
 

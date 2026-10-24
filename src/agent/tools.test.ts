@@ -72,6 +72,27 @@ describe("createDiagram", () => {
     expect(res.text).toContain("1 change could not be applied: #2 addLink:");
   });
 
+  it("accepts exactly 200 caller commands and reports the cap against the batch at 201", async () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ op: "setContext", text: `Context ${i}` }));
+    const ok200 = await createDiagram(deps(), { title: "T", commands: many(200) });
+    expect(ok200.isError).toBe(false);
+    expect(ok200.structured!.rejected).toEqual([]);
+
+    const over = await createDiagram(deps(), { title: "T", commands: many(201) });
+    expect(over.isError).toBe(false);
+    expect(over.structured!.rejected).toEqual([
+      { index: 0, reason: "too many commands (max 200)" },
+    ]);
+  });
+
+  it("does not create the diagram when the title is invalid", async () => {
+    const d = deps();
+    const res = await createDiagram(d, { title: "x".repeat(81), commands: [] });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/^The diagram was not created: title /);
+  });
+
   it("refuses when the daily fuse is blown", async () => {
     const limits: Limits = { allow: async (kind) => kind !== "dailyCreate" };
     const d = deps({ limits });

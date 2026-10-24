@@ -122,6 +122,19 @@ export function describeRepo(name: string, make: (opts?: { maxRecords?: number }
       expect(stored?.rev).toBe(1);
     });
 
+    it("only moves the agent base forward and never beyond the current revision", async () => {
+      const repo = make();
+      const record = makeRecord();
+      await repo.create(record);
+      await repo.replace(record.id, 1, { ...record, rev: 2 });
+      const newer = emptyDiagram("Newer");
+      expect(await repo.setAgentBase(record.id, 2, newer)).toBe(true);
+      expect(await repo.setAgentBase(record.id, 1, emptyDiagram("Older"))).toBe(false);
+      expect(await repo.setAgentBase(record.id, 2, emptyDiagram("Same"))).toBe(false);
+      expect(await repo.setAgentBase(record.id, 3, emptyDiagram("Future"))).toBe(false);
+      expect((await repo.get(record.id))?.agentBase).toEqual({ rev: 2, diagram: newer });
+    });
+
     it("returns false when setting the agent base of a missing id", async () => {
       const repo = make();
       expect(await repo.setAgentBase(newSharedId(), 1, emptyDiagram("x"))).toBe(false);
