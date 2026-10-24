@@ -26,18 +26,18 @@ People who are not fluent in causal loop diagrams (CLDs) can still describe what
 
 ## 2. Decisions summary
 
-| #   | Decision            | Choice                                                                                                              |
-| --- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| D1  | First project       | Plain language → diagram + loop-aware editor                                                                        |
-| D2  | Audience / access   | Owner + invited people, one shared access code, no accounts                                                         |
-| D3  | Conversation model  | Ongoing chat; every turn builds on the current diagram                                                              |
-| D4  | Applying AI changes | Apply immediately, highlight, explain, one-step undo                                                                |
-| D5  | Language            | English UI; conversation and variable names follow the user's language                                              |
-| D6  | Notation            | Variables, +/− links, delays (∥), auto R/B with editable loop names, per-link explanation                           |
-| D7  | Layout              | Positions are the user's; new elements placed around existing; "Tidy up" on demand                                  |
-| D8  | Persistence         | Multiple diagrams in browser storage; PNG/SVG/JSON export; JSON import                                              |
-| D9  | AI integration      | AI emits validated **edit commands** (not whole diagrams)                                                           |
-| D10 | Stack               | Next.js 16 (App Router, TypeScript) on Vercel; React Flow; Zustand; Tailwind + shadcn/ui; Vercel AI SDK + Anthropic |
+| #   | Decision            | Choice                                                                                                                                                                                                                                                    |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | First project       | Plain language → diagram + loop-aware editor                                                                                                                                                                                                              |
+| D2  | Audience / access   | Owner + invited people, one shared access code, no accounts. _Amended 2026-10-24: the site is open to everyone with no code; see the [chat connector design](2026-10-24-chat-connector-design.md)._                                                       |
+| D3  | Conversation model  | Ongoing chat; every turn builds on the current diagram                                                                                                                                                                                                    |
+| D4  | Applying AI changes | Apply immediately, highlight, explain, one-step undo                                                                                                                                                                                                      |
+| D5  | Language            | English UI; conversation and variable names follow the user's language                                                                                                                                                                                    |
+| D6  | Notation            | Variables, +/− links, delays (∥), auto R/B with editable loop names, per-link explanation                                                                                                                                                                 |
+| D7  | Layout              | Positions are the user's; new elements placed around existing; "Tidy up" on demand                                                                                                                                                                        |
+| D8  | Persistence         | Multiple diagrams in browser storage; PNG/SVG/JSON export; JSON import. _Amended 2026-10-24: diagrams made through the Claude connector are also stored on the server for 90 days; see the [chat connector design](2026-10-24-chat-connector-design.md)._ |
+| D9  | AI integration      | AI emits validated **edit commands** (not whole diagrams)                                                                                                                                                                                                 |
+| D10 | Stack               | Next.js 16 (App Router, TypeScript) on Vercel; React Flow; Zustand; Tailwind + shadcn/ui; Vercel AI SDK + Anthropic                                                                                                                                       |
 
 ## 3. Architecture
 
@@ -443,6 +443,7 @@ Default: Claude Sonnet 5.5 via the AI SDK Anthropic provider. Claude Haiku 4.5 i
 - Server logs contain token counts, timings, `visitorId` and error codes — never message or diagram content.
 - Sentry: errors and stack traces only; breadcrumbs, session replay and DOM text capture disabled.
 - Diagrams are stored only in the user's browser.
+- _Amended 2026-10-24:_ diagrams shared through the Claude connector are stored on the server (Upstash, EU) for 90 days after last use; see the [chat connector design](2026-10-24-chat-connector-design.md) §9.4 and `/privacy`.
 
 ## 10. Error handling
 
