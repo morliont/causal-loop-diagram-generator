@@ -20,6 +20,19 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Chat connector
+
+Claude can create and edit causal loop diagrams through an MCP connector. The diagrams are stored on the server and open and sync on the site at `/d/{id}`. The design is in [`docs/specs/2026-10-24-chat-connector-design.md`](docs/specs/2026-10-24-chat-connector-design.md).
+
+- `/connect` explains how to add the connector in Claude. The MCP endpoint is `${PUBLIC_BASE_URL}/mcp`.
+- `/privacy` states what is stored and for how long.
+
+Environment variables:
+
+- `PUBLIC_BASE_URL`: the public origin, for example `https://loops.thijsmorlion.com`, without a trailing slash. Required in production; in production, requests on a `*.vercel.app` host are redirected to it by `src/proxy.ts`.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: the Upstash Redis store. Required in production. Without them outside production, an in-memory store is used.
+- Optional limits: `LIMIT_DIAGRAM_WRITE_PER_MIN`, `LIMIT_DAILY_CREATE`, `LIMIT_SITE_IP_PER_MIN`, `LIMIT_SITE_404_PER_HOUR`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
