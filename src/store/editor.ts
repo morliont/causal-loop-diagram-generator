@@ -1,6 +1,9 @@
+import { findLoops } from "@/analysis/loops";
+import { labelLoops } from "@/analysis/numbering";
+import { changeLine } from "@/agent/encode";
 import { applyBatch, type Source } from "@/commands/apply";
 import type { Command } from "@/commands/schema";
-import type { ChangeSummary } from "@/commands/summary";
+import { summarize, type ChangeSummary } from "@/commands/summary";
 import { placeBatch } from "@/layout/placeBatch";
 import type { Diagram } from "@/model/schema";
 import { commit, redo, startHistory, undo, type History } from "./history";
@@ -49,6 +52,11 @@ export const isLocked = (s: EditorState): boolean => s.pending !== null;
  */
 export type EditorAction =
   | { type: "apply"; commands: Command[]; now: string; source?: Source; changeSetId?: string }
+  /**
+   * A newer server version of a shared diagram (spec §6.3), taken as one AI step.
+   * `changeSetId` is passed in, like `now`, so the reducer stays pure.
+   */
+  | { type: "loadRemote"; diagram: Diagram; label: "chat" | "elsewhere"; changeSetId: string }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "note"; text: string; tone: EditorNote["tone"] }
@@ -109,6 +117,27 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         history: commit(s.history, step),
         note: text === undefined ? s.note : text ? withNote(s, text, "info") : null,
         discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
+      };
+    }
+    case "loadRemote": {
+      if (isLocked(s)) return s;
+      const before = s.history.present.diagram;
+      const after = action.diagram;
+      const summary = summarize(
+        before,
+        after,
+        labelLoops(before, findLoops(before)),
+        labelLoops(after, findLoops(after)),
+      );
+      const counts = changeLine(summary, [], []).split("\n").join(" ");
+      const source = action.label === "chat" ? "from the chat" : "elsewhere";
+      const step: Step = { diagram: after, source: "ai", changeSetId: action.changeSetId, summary };
+      const dropped = changeSets(s.history.future).filter((id) => !s.discarded.includes(id));
+      return {
+        ...s,
+        history: commit(s.history, step),
+        discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
+        note: withNote(s, `Updated ${source}: ${counts}`, "info"),
       };
     }
     case "undo":

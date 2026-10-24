@@ -122,6 +122,9 @@ describe("apiPut", () => {
     const body = res.body as { rev: number; diagram: { title: string } };
     expect(body.rev).toBe(2);
     expect(body.diagram.title).toBe("A");
+    expect((res.body as { writers: unknown }).writers).toEqual(
+      expect.arrayContaining([{ rev: 2, by: "site" }]),
+    );
   });
 
   it("returns 400 for an invalid diagram or body shape", async () => {

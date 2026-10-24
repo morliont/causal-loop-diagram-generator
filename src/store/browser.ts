@@ -2,6 +2,8 @@ import { delMany, get, keys, promisifyRequest, setMany, type UseStore } from "id
 import { CAPS } from "@/model/caps";
 import type { Diagram } from "@/model/schema";
 import { newUuid } from "@/model/uuid";
+import { readLink, type LinkRecord } from "./sharedLink";
+import { importShared } from "./sharedOpen";
 import {
   copyTitle,
   deleteSaved,
@@ -147,6 +149,14 @@ export interface OpenedWorkspace {
   /** A blank new diagram: not in storage until its first change. */
   unsaved?: boolean;
   problem?: string;
+  /** Set when the diagram is shared (spec §6.1): its server copy and last known revision. */
+  link?: LinkRecord;
+}
+
+/** The diagram's link record, as a field to spread into an OpenedWorkspace. */
+async function linkField(store: KeyValueStore, id: string): Promise<{ link?: LinkRecord }> {
+  const link = await readLink(store, id).catch(() => null);
+  return link ? { link } : {};
 }
 
 export const CANNOT_SAVE = "This browser can't save diagrams, so changes are lost on reload.";
@@ -205,6 +215,7 @@ export async function openWorkspace(
       owner,
       isNew: opened.kind === "new",
       ...(problem ? { problem } : {}),
+      ...(await linkField(store, opened.diagram.id)),
     };
   } catch {
     return { diagram: fresh(), store: null, owner: true, isNew: true, problem: CANNOT_SAVE };
@@ -222,7 +233,30 @@ export async function openExisting(id: string): Promise<OpenedWorkspace | null> 
     if (!diagram) return null;
     const owner = await claimDiagram(id);
     rememberOpen(id, owner);
-    return { diagram, store, owner, isNew: false };
+    return { diagram, store, owner, isNew: false, ...(await linkField(store, id)) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The diagram behind a /d/{id} link (spec §6.1): the local diagram already linked to it,
+ * or a new one made from the server copy. "gone" when the server no longer has it; null
+ * when it could not be opened for another reason.
+ */
+export async function openShared(sharedId: string): Promise<OpenedWorkspace | "gone" | null> {
+  try {
+    const store = await getStore();
+    const result = await importShared(store, (...args) => fetch(...args), sharedId, {
+      now: new Date().toISOString(),
+      newId: newUuid,
+    });
+    if (result.kind === "gone") return "gone";
+    if (result.kind === "failed") return null;
+    if (result.kind === "local") return await openExisting(result.localId);
+    const owner = await claimDiagram(result.diagram.id);
+    rememberOpen(result.diagram.id, owner);
+    return { diagram: result.diagram, store, owner, isNew: false, link: result.link };
   } catch {
     return null;
   }

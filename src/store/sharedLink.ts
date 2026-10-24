@@ -42,13 +42,39 @@ export async function findLocalFor(kv: KeyValueStore, sharedId: string): Promise
   return null;
 }
 
+/** Where newer revisions came from, for the change note (spec §6.3). */
+export type ChangeLabel = "chat" | "elsewhere";
+
+const writersSchema = z.array(
+  z.object({ rev: z.number().int().min(1), by: z.enum(["agent", "site"]) }),
+);
+
+/**
+ * "chat" when every revision after `known` up to `latest` was written by the agent;
+ * "elsewhere" otherwise, also when the list is missing, malformed or has a gap (the
+ * server keeps only the latest writers).
+ */
+export function writersLabel(writers: unknown, known: number, latest: number): ChangeLabel {
+  const parsed = writersSchema.safeParse(writers);
+  if (!parsed.success) return "elsewhere";
+  const newer = parsed.data.filter((w) => w.rev > known && w.rev <= latest);
+  const covered = new Set(newer.map((w) => w.rev)).size === latest - known;
+  return covered && newer.length > 0 && newer.every((w) => w.by === "agent") ? "chat" : "elsewhere";
+}
+
+export interface NewerDiagram {
+  newer: Diagram;
+  rev: number;
+  label: ChangeLabel;
+}
+
 export type ShareStatus = "shared" | "pushing" | "retrying" | "removed";
 
 export interface SharedSync {
   /** Queues the diagram; sent about 1 s after the last call. */
   push(d: Diagram): void;
   /** Pushes anything pending, then reads the revision; the newer diagram when there is one. */
-  check(): Promise<{ newer: Diagram; rev: number } | null>;
+  check(): Promise<NewerDiagram | null>;
   /** Deletes the server copy and the link record. True when it is gone. */
   remove(): Promise<boolean>;
   status(): ShareStatus;
@@ -58,7 +84,11 @@ export interface SharedSync {
 const DEBOUNCE_MS = 1000;
 
 const revBody = z.object({ rev: z.number().int().min(1) });
-const fullBody = z.object({ rev: z.number().int().min(1), diagram: z.unknown() });
+const fullBody = z.object({
+  rev: z.number().int().min(1),
+  diagram: z.unknown(),
+  writers: z.unknown().optional(),
+});
 
 export function createSharedSync(opts: {
   kv: KeyValueStore;
@@ -66,7 +96,7 @@ export function createSharedSync(opts: {
   link: LinkRecord;
   fetch: typeof fetch;
   /** The server held a newer revision than this one; the caller keeps the person's version. */
-  onConflict: (latest: Diagram, mine: Diagram) => void;
+  onConflict: (latest: Diagram, mine: Diagram, label: ChangeLabel) => void;
   setTimeout?: typeof setTimeout;
   clearTimeout?: typeof clearTimeout;
 }): SharedSync {
@@ -77,7 +107,7 @@ export function createSharedSync(opts: {
   let pending: Diagram | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
-  let checking: Promise<{ newer: Diagram; rev: number } | null> | null = null;
+  let checking: Promise<NewerDiagram | null> | null = null;
   const listeners = new Set<(s: ShareStatus) => void>();
 
   function setStatus(next: ShareStatus) {
@@ -137,6 +167,7 @@ export function createSharedSync(opts: {
         const body = fullBody.safeParse(await res.json().catch(() => null));
         const latest = body.success ? loadDiagram(body.data.diagram) : null;
         if (!body.success || !latest?.ok) return setStatus("retrying");
+        const label = writersLabel(body.data.writers, rev, body.data.rev);
         persisted = (await adopt(body.data.rev)) && persisted;
         if (isRemoved()) return;
         // The person's newest version, which may be newer than the one that was sent.
@@ -144,7 +175,7 @@ export function createSharedSync(opts: {
         pending = null;
         cancelTimer();
         try {
-          onConflict(latest.value, mine);
+          onConflict(latest.value, mine, label);
         } catch {
           // The caller's problem; the rev is adopted and the push is settled.
         }
@@ -170,7 +201,7 @@ export function createSharedSync(opts: {
     return running;
   }
 
-  async function readNewer(): Promise<{ newer: Diagram; rev: number } | null> {
+  async function readNewer(): Promise<NewerDiagram | null> {
     if (isRemoved()) return null;
     if (pending) {
       await flush();
@@ -193,8 +224,9 @@ export function createSharedSync(opts: {
     if (!body.success || !loaded?.ok) return null;
     // A local edit arrived during the reads: keep the old rev, so its push gets the 409.
     if (pending !== null || running !== null || isRemoved()) return null;
+    const label = writersLabel(body.data.writers, rev, body.data.rev);
     await adopt(body.data.rev);
-    return { newer: loaded.value, rev: body.data.rev };
+    return { newer: loaded.value, rev: body.data.rev, label };
   }
 
   return {
