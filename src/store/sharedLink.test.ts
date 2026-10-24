@@ -301,6 +301,85 @@ describe("check", () => {
   });
 });
 
+describe("unpushed marker", () => {
+  it("is set in the link record when a push is queued and cleared once the server has it", async () => {
+    const { sync, kv } = setup([{ status: 200, body: { rev: 4 } }]);
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await readLink(kv, LOCAL))?.unpushed).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await readLink(kv, LOCAL)).toEqual({ sharedId: SHARED, rev: 4 });
+  });
+
+  it("starts set when the stored link says so, and clears after the next push lands", async () => {
+    const { kv } = memoryStore();
+    const f = fakeFetch([{ status: 200, body: { rev: 4 } }]);
+    const marked: LinkRecord = { ...link, unpushed: true };
+    const sync = createSharedSync({
+      kv,
+      localId: LOCAL,
+      link: marked,
+      fetch: f.impl,
+      onConflict: vi.fn(),
+    });
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await readLink(kv, LOCAL))?.unpushed).toBeUndefined();
+  });
+
+  it("stays set while the push fails", async () => {
+    const { sync, kv } = setup([{ status: 500 }]);
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await readLink(kv, LOCAL))?.unpushed).toBe(true);
+  });
+
+  it("is cleared by a conflict, which saves the person's version elsewhere", async () => {
+    const { sync, kv } = setup([{ status: 409, body: { rev: 4, diagram: retitled("s") } }]);
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await readLink(kv, LOCAL))?.unpushed).toBeUndefined();
+  });
+});
+
+describe("check racing a local edit", () => {
+  it("returns null and keeps the old rev when an edit arrives while the new rev is written", async () => {
+    const { kv } = memoryStore();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const slow: KeyValueStore = {
+      ...kv,
+      setMany: async (entries) => {
+        await gate;
+        return kv.setMany(entries);
+      },
+    };
+    const onConflict = vi.fn();
+    const f = fakeFetch([
+      { status: 200, body: { rev: 5 } },
+      { status: 200, body: { rev: 5, diagram: retitled("chat") } },
+      { status: 409, body: { rev: 5, diagram: retitled("chat") } },
+    ]);
+    const sync = createSharedSync({
+      kv: slow,
+      localId: LOCAL,
+      link,
+      fetch: f.impl,
+      onConflict,
+    });
+    const checking = sync.check();
+    // Let the reads finish and the link write begin.
+    await vi.advanceTimersByTimeAsync(20);
+    sync.push(retitled("mine"));
+    release();
+    expect(await checking).toBeNull();
+    // The push goes out on the old rev, so the server's 409 keeps the chat edit safe.
+    await sync.check();
+    expect(f.calls.find((c) => c.method === "PUT")?.body?.baseRev).toBe(3);
+    expect(onConflict).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("remove", () => {
   it("deletes on the server and the link record", async () => {
     const { sync, kv, calls } = setup([{ status: 204 }]);

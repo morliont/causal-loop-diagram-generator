@@ -64,6 +64,28 @@ describe("importShared", () => {
     expect(r).toEqual({ kind: "local", localId: L1 });
   });
 
+  it("shares one in-flight import per shared id (a double effect makes one diagram)", async () => {
+    const { kv, map } = memoryStore();
+    let calls = 0;
+    const slow = (async () => {
+      calls += 1;
+      await new Promise((r) => setTimeout(r, 10));
+      return new Response(JSON.stringify({ rev: 4, diagram: server, writers: [] }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    let n = 0;
+    const ids = [L1, L2];
+    const opts = { now: NOW, newId: () => ids[n++]! };
+    const [a, b] = await Promise.all([
+      importShared(kv, slow, SHARED, opts),
+      importShared(kv, slow, SHARED, opts),
+    ]);
+    expect(calls).toBe(1);
+    expect(a).toEqual(b);
+    expect([...map.keys()].filter((k) => k.startsWith("diagram:"))).toHaveLength(1);
+  });
+
   it("drops a link record whose diagram cannot be opened and imports afresh", async () => {
     const { kv } = memoryStore();
     await writeLink(kv, "broken", { sharedId: SHARED, rev: 2 });

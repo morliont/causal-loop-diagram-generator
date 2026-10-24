@@ -11,12 +11,21 @@ import type { KeyValueStore } from "./storage";
 export interface LinkRecord {
   sharedId: string;
   rev: number;
+  /**
+   * A local edit was queued for the server and not yet confirmed (the tab may have closed
+   * first). Missing means false. The next open pushes the local diagram before reading.
+   */
+  unpushed?: boolean;
 }
 
 const LINK_PREFIX = "shared-link:";
 const linkKey = (localId: string) => `${LINK_PREFIX}${localId}`;
 
-const linkSchema = z.object({ sharedId: z.string().min(1), rev: z.number().int().min(1) });
+const linkSchema = z.object({
+  sharedId: z.string().min(1),
+  rev: z.number().int().min(1),
+  unpushed: z.literal(true).optional(),
+});
 
 /** The link of a local diagram, or null when it is not shared or the record is damaged. */
 export async function readLink(kv: KeyValueStore, localId: string): Promise<LinkRecord | null> {
@@ -105,6 +114,8 @@ export function createSharedSync(opts: {
   let rev = opts.link.rev;
   let status: ShareStatus = "shared";
   let pending: Diagram | null = null;
+  // Mirrors the link record's `unpushed`: true from a queued push until the server has it.
+  let dirty = opts.link.unpushed === true;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
   let checking: Promise<NewerDiagram | null> | null = null;
@@ -133,16 +144,25 @@ export function createSharedSync(opts: {
     }
   }
 
-  /** Takes the rev in memory first; false when it could not be saved in the link record. */
-  async function adopt(newRev: number): Promise<boolean> {
-    rev = newRev;
+  /** Saves the link record with a rev; false when that failed. */
+  async function persist(atRev: number): Promise<boolean> {
     if (isRemoved()) return true;
     try {
-      await writeLink(kv, localId, { sharedId: opts.link.sharedId, rev });
+      await writeLink(kv, localId, {
+        sharedId: opts.link.sharedId,
+        rev: atRev,
+        ...(dirty ? { unpushed: true as const } : {}),
+      });
       return true;
     } catch {
       return false;
     }
+  }
+
+  /** Takes the rev in memory first; false when it could not be saved in the link record. */
+  function adopt(newRev: number): Promise<boolean> {
+    rev = newRev;
+    return persist(rev);
   }
 
   async function pushPending() {
@@ -160,6 +180,9 @@ export function createSharedSync(opts: {
       if (res.status === 200) {
         const body = revBody.safeParse(await res.json().catch(() => null));
         if (!body.success) return setStatus("retrying");
+        // A push during the write below sets `dirty` again and writes its own record.
+        const settled = pending === sent;
+        if (settled) dirty = false;
         persisted = (await adopt(body.data.rev)) && persisted;
         // Pushed again meanwhile: the loop sends that one, on the new rev.
         if (pending === sent) pending = null;
@@ -168,6 +191,8 @@ export function createSharedSync(opts: {
         const latest = body.success ? loadDiagram(body.data.diagram) : null;
         if (!body.success || !latest?.ok) return setStatus("retrying");
         const label = writersLabel(body.data.writers, rev, body.data.rev);
+        // The caller keeps the person's version elsewhere, so nothing is left to push.
+        dirty = false;
         persisted = (await adopt(body.data.rev)) && persisted;
         if (isRemoved()) return;
         // The person's newest version, which may be newer than the one that was sent.
@@ -225,7 +250,11 @@ export function createSharedSync(opts: {
     // A local edit arrived during the reads: keep the old rev, so its push gets the 409.
     if (pending !== null || running !== null || isRemoved()) return null;
     const label = writersLabel(body.data.writers, rev, body.data.rev);
-    await adopt(body.data.rev);
+    // The write is awaited before the rev is taken: an edit arriving meanwhile is pushed
+    // on the old rev and meets the server's 409 instead of overwriting the newer version.
+    await persist(body.data.rev);
+    if (pending !== null || running !== null || isRemoved()) return null;
+    rev = body.data.rev;
     return { newer: loaded.value, rev: body.data.rev, label };
   }
 
@@ -233,6 +262,8 @@ export function createSharedSync(opts: {
     push(d) {
       if (isRemoved()) return;
       pending = d;
+      dirty = true;
+      void persist(rev);
       setStatus("pushing");
       cancelTimer();
       timer = (opts.setTimeout ?? globalThis.setTimeout)(() => void flush(), DEBOUNCE_MS);

@@ -67,7 +67,7 @@ const SHARED_FAILED =
  * `sharedId` opens a shared diagram instead (/d/{id}, spec §6.1); `shareOrigin` is the
  * public origin shown in the Shared marker.
  */
-export function Workspace({ sharedId, shareOrigin }: { sharedId?: string; shareOrigin: string }) {
+export function Workspace({ sharedId, shareOrigin }: { sharedId?: string; shareOrigin?: string }) {
   const [opened, setOpened] = useState<OpenedWorkspace | null>(null);
   // A shared link that could not be opened: gone from the server, or not reachable.
   const [unavailable, setUnavailable] = useState<"gone" | "failed" | null>(null);
@@ -354,7 +354,7 @@ function Editor({
   onExample: (key: string) => Promise<string | null>;
   menu: MenuState;
   onMenu: (update: (s: MenuState) => MenuState) => void;
-  shareOrigin: string;
+  shareOrigin: string | undefined;
 }) {
   const [{ history, note, pending }, dispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
