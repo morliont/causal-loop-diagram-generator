@@ -10,8 +10,8 @@ const name = z.string().max(CAPS.nameLength);
 const description = z.string().max(CAPS.descriptionLength);
 const explanation = z.string().max(CAPS.explanationLength);
 
-/** Domain edit commands, shared by manual edits, AI batches and the AI tool contract. */
-export const commandSchema = z.discriminatedUnion("op", [
+/** The commands an AI may send: everything except layout (`moveVariable`, `setLinkBend`). */
+export const aiCommandSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("addVariable"),
     tempId: z.string().regex(TEMP_ID).optional(),
@@ -50,6 +50,11 @@ export const commandSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("setContext"), text: z.string().max(CAPS.contextLength) }),
   z.object({ op: z.literal("setTitle"), title: z.string().min(1).max(CAPS.titleLength) }),
+]);
+
+/** Domain edit commands, shared by manual edits, AI batches and the AI tool contract. */
+export const commandSchema = z.discriminatedUnion("op", [
+  ...aiCommandSchema.options,
   z.object({ op: z.literal("moveVariable"), variable: variableRef, position: positionSchema }),
   z.object({ op: z.literal("setLinkBend"), link: linkRef, bend: z.number().min(-1).max(1) }),
 ]);
