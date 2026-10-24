@@ -16,6 +16,11 @@ export interface LinkRecord {
    * first). Missing means false. The next open pushes the local diagram before reading.
    */
   unpushed?: boolean;
+  /**
+   * The id the server's diagram carries. The local copy has its own id, and the server
+   * only accepts a push under its own, so pushes are sent with this one.
+   */
+  diagramId?: string;
 }
 
 const LINK_PREFIX = "shared-link:";
@@ -25,6 +30,7 @@ const linkSchema = z.object({
   sharedId: z.string().min(1),
   rev: z.number().int().min(1),
   unpushed: z.literal(true).optional(),
+  diagramId: z.string().min(1).optional(),
 });
 
 /** The link of a local diagram, or null when it is not shared or the record is damaged. */
@@ -144,6 +150,10 @@ export function createSharedSync(opts: {
     }
   }
 
+  /** The diagram as the server knows it: under its own id. */
+  const onTheWire = (d: Diagram): Diagram =>
+    opts.link.diagramId ? { ...d, id: opts.link.diagramId } : d;
+
   /** Saves the link record with a rev; false when that failed. */
   async function persist(atRev: number): Promise<boolean> {
     if (isRemoved()) return true;
@@ -151,6 +161,7 @@ export function createSharedSync(opts: {
       await writeLink(kv, localId, {
         sharedId: opts.link.sharedId,
         rev: atRev,
+        ...(opts.link.diagramId ? { diagramId: opts.link.diagramId } : {}),
         ...(dirty ? { unpushed: true as const } : {}),
       });
       return true;
@@ -173,7 +184,7 @@ export function createSharedSync(opts: {
       const res = await send(url, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ baseRev: rev, diagram: sent }),
+        body: JSON.stringify({ baseRev: rev, diagram: onTheWire(sent) }),
       });
       if (isRemoved()) return;
       if (!res) return setStatus("retrying");

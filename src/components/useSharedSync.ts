@@ -22,6 +22,7 @@ export const POLL_MS = 60_000;
 export function useSharedSync(
   opened: OpenedWorkspace,
   diagram: Diagram,
+  locked: boolean,
   dispatch: Dispatch<EditorAction>,
 ): {
   status: ShareStatus | null;
@@ -44,6 +45,7 @@ export function useSharedSync(
       fetch: (...args) => fetch(...args),
       localId,
       initial: opened.diagram,
+      locked,
       visible: () => document.visibilityState === "visible",
       loadRemote: (diagram, label) =>
         dispatch({ type: "loadRemote", diagram, label, changeSetId: newUuid() }),
@@ -79,7 +81,9 @@ export function useSharedSync(
   // After the effect above, so the first render (the diagram as opened) is not pushed.
   useEffect(() => {
     follower.current?.diagramChanged(diagram);
-  }, [diagram]);
+    // A batched AI apply and unlock arrive in one render: the unlock is acted on only now.
+    follower.current?.settle();
+  }, [diagram, locked]);
 
   const tracked = useCallback(
     (action: EditorAction) => trackLock(dispatch, () => follower.current)(action),

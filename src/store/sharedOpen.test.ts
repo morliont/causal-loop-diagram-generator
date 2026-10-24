@@ -45,10 +45,13 @@ describe("importShared", () => {
       now: NOW,
       newId: () => L1,
     });
-    expect(r).toMatchObject({ kind: "opened", link: { sharedId: SHARED, rev: 4 } });
+    expect(r).toMatchObject({
+      kind: "opened",
+      link: { sharedId: SHARED, rev: 4, diagramId: server.id },
+    });
     const saved = await openSaved(kv, L1);
     expect(saved?.title).toBe("From chat");
-    expect(await readLink(kv, L1)).toEqual({ sharedId: SHARED, rev: 4 });
+    expect(await readLink(kv, L1)).toEqual({ sharedId: SHARED, rev: 4, diagramId: server.id });
   });
 
   it("reopens the local diagram that is already linked, without fetching", async () => {
