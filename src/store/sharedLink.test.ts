@@ -301,6 +301,38 @@ describe("check", () => {
   });
 });
 
+describe("diagram id on the wire", () => {
+  const SERVER_ID = "99999999-9999-4999-8999-999999999999";
+  const withId = { ...link, diagramId: SERVER_ID };
+
+  it("pushes the diagram under the server's id, whatever the local id is", async () => {
+    const { kv } = memoryStore();
+    const f = fakeFetch([{ status: 200, body: { rev: 4 } }]);
+    const sync = createSharedSync({
+      kv,
+      localId: LOCAL,
+      link: withId,
+      fetch: f.impl,
+      onConflict: vi.fn(),
+    });
+    expect(base.id).not.toBe(SERVER_ID);
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.calls[0]?.body?.diagram.id).toBe(SERVER_ID);
+    expect(await readLink(kv, LOCAL)).toEqual({ ...withId, rev: 4 });
+  });
+
+  it("hands onConflict the person's diagram with its own id", async () => {
+    const { kv } = memoryStore();
+    const f = fakeFetch([{ status: 409, body: { rev: 4, diagram: retitled("s") } }]);
+    const onConflict = vi.fn();
+    const sync = createSharedSync({ kv, localId: LOCAL, link: withId, fetch: f.impl, onConflict });
+    sync.push(retitled("mine"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onConflict.mock.calls[0]![1].id).toBe(base.id);
+  });
+});
+
 describe("unpushed marker", () => {
   it("is set in the link record when a push is queued and cleared once the server has it", async () => {
     const { sync, kv } = setup([{ status: 200, body: { rev: 4 } }]);

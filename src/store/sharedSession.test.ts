@@ -37,6 +37,7 @@ describe("openSharedSession", () => {
       fetch: fetchFn,
       localId: LOCAL,
       initial: base,
+      locked: false,
       visible: () => true,
       loadRemote,
       note: vi.fn(),

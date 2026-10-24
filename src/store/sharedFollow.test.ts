@@ -21,6 +21,7 @@ function setup(over: Partial<FollowerDeps> = {}, over2: { unpushed?: boolean } =
     localId: LOCAL,
     initial: base,
     unpushed: over2.unpushed ?? false,
+    locked: false,
     visible: () => true,
     loadRemote,
     note,
@@ -105,6 +106,7 @@ describe("polling", () => {
     await polling;
     expect(loadRemote).not.toHaveBeenCalled();
     f.setLocked(false);
+    f.settle();
     expect(loadRemote).toHaveBeenCalledTimes(1);
   });
 });
@@ -157,6 +159,7 @@ describe("conflicts", () => {
     expect(loadRemote).not.toHaveBeenCalled();
     expect(saveCopy).toHaveBeenCalledTimes(1);
     f.setLocked(false);
+    f.settle();
     expect(loadRemote).toHaveBeenCalledTimes(1);
     expect(saveLocal).not.toHaveBeenCalled();
   });
@@ -180,6 +183,7 @@ describe("held pushes while a server version is deferred", () => {
     f.diagramChanged(aiResult);
     expect(push).not.toHaveBeenCalled();
     f.setLocked(false);
+    f.settle();
     expect(loadRemote).toHaveBeenCalledWith(expect.objectContaining({ title: "S" }), "chat");
     expect(saveCopy).toHaveBeenCalledTimes(2);
     const [first, second] = saveCopy.mock.calls.map((c) => (c as unknown as [Diagram])[0]);
@@ -203,6 +207,7 @@ describe("held pushes while a server version is deferred", () => {
     f.diagramChanged(titled("AI"));
     expect(push).not.toHaveBeenCalled();
     f.setLocked(false);
+    f.settle();
     expect(saveCopy).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(note).toHaveBeenCalled());
   });
@@ -238,6 +243,77 @@ describe("trackLock", () => {
     f.conflict(server("S"), titled("mine"), "chat");
     expect(loadRemote).not.toHaveBeenCalled();
     wrapped({ type: "unlock" });
+    f.settle();
     expect(loadRemote).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("batched apply and unlock", () => {
+  it("keeps the AI result in the copy when apply and unlock happen with no diagramChanged between", () => {
+    const { f, push, loadRemote, saveCopy } = setup();
+    f.setLocked(true);
+    f.conflict(server("S"), titled("mine"), "chat");
+    // React batched the AI apply and the unlock: the follower hears of the unlock first.
+    f.setLocked(false);
+    expect(loadRemote).not.toHaveBeenCalled();
+    const aiResult = titled("after the AI reply");
+    f.diagramChanged(aiResult);
+    f.settle();
+    expect(push).not.toHaveBeenCalled();
+    expect(loadRemote).toHaveBeenCalledWith(expect.objectContaining({ title: "S" }), "chat");
+    const last = (saveCopy.mock.calls.at(-1) as unknown as [Diagram])[0];
+    expect(last.variables).toEqual(aiResult.variables);
+    expect(last.title).toBe("mine (your version)");
+  });
+
+  it("a server version arriving between unlock and settle is deferred, not dropped", async () => {
+    const { f, check, loadRemote } = setup();
+    f.setLocked(true);
+    f.setLocked(false);
+    check.mockResolvedValueOnce({ newer: server("S"), rev: 5, label: "chat" });
+    await f.poll();
+    expect(loadRemote).not.toHaveBeenCalled();
+    f.settle();
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+
+  it("settle with nothing due does nothing", () => {
+    const { f, loadRemote } = setup();
+    f.settle();
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+});
+
+describe("start state and copies", () => {
+  it("starts locked when the editor is locked at creation", async () => {
+    const { f, check } = setup({ locked: true });
+    await f.poll();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("keeps the copy's createdAt when updating it with the held diagram", () => {
+    let t = 0;
+    const { f, saveCopy } = setup({ now: () => `2026-10-24T10:00:0${t++}.000Z` });
+    f.setLocked(true);
+    f.conflict(server("S"), titled("mine"), "chat");
+    f.diagramChanged(titled("AI"));
+    f.setLocked(false);
+    f.settle();
+    const [first, second] = saveCopy.mock.calls.map((c) => (c as unknown as [Diagram])[0]);
+    expect(second!.createdAt).toBe(first!.createdAt);
+  });
+});
+
+describe("concurrent polls", () => {
+  it("two polls at once load the newer diagram once", async () => {
+    const { f, check, loadRemote } = setup();
+    let resolve: (v: NewerDiagram) => void = () => {};
+    check.mockReturnValue(new Promise((r) => (resolve = r)));
+    const a = f.poll();
+    const b = f.poll();
+    resolve({ newer: server("S"), rev: 5, label: "chat" });
+    await Promise.all([a, b]);
+    expect(loadRemote).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });

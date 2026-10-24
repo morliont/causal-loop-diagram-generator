@@ -363,7 +363,7 @@ function Editor({
   // While an AI reply is in flight (spec §3) the title and the open diagram stay put.
   const locked = pending !== null;
   const status = useAutosave(diagram, opened, onSaver);
-  const shared = useSharedSync(opened, diagram, rawDispatch);
+  const shared = useSharedSync(opened, diagram, locked, rawDispatch);
   const dispatch = shared.dispatch;
   const sharedId = opened.link?.sharedId;
   const removeShared = async () => {

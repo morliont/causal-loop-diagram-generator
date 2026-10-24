@@ -97,7 +97,7 @@ async function runImport(
   const loaded = body.success ? loadDiagram(body.data.diagram) : null;
   if (!body.success || !loaded?.ok) return { kind: "failed" };
   const diagram: Diagram = { ...loaded.value, id: opts.newId() };
-  const link: LinkRecord = { sharedId, rev: body.data.rev };
+  const link: LinkRecord = { sharedId, rev: body.data.rev, diagramId: loaded.value.id };
   try {
     await saveDiagram(kv, diagram, opts.now);
     await writeLink(kv, diagram.id, link);
