@@ -5,8 +5,8 @@ import { labelLoops } from "@/analysis/numbering";
 import { applyBatch } from "@/commands/apply";
 import { allowAll, type Limits } from "@/limits/limits";
 import { newSharedId, pushWriter } from "@/shared/record";
-import { createMemoryRepo } from "@/shared/repo";
-import { createDiagram, getDiagram, type AgentDeps } from "./tools";
+import { createMemoryRepo, type SharedRepo } from "@/shared/repo";
+import { createDiagram, editDiagram, getDiagram, type AgentDeps } from "./tools";
 
 const NOW = "2026-10-24T10:00:00.000Z";
 const BASE = "https://loops.example.com";
@@ -170,5 +170,155 @@ describe("getDiagram", () => {
     const second = await getDiagram(d, { diagram: id });
     expect(second.text).not.toContain(SITE_NOTE);
     expect(second.structured!.siteEdits).toBeUndefined();
+  });
+});
+
+describe("editDiagram", () => {
+  const three = [
+    { op: "addVariable", tempId: "t1", name: "A", description: "a" },
+    { op: "addVariable", tempId: "t2", name: "B", description: "b" },
+    { op: "addVariable", tempId: "t3", name: "C", description: "c" },
+  ];
+
+  it("applies to the latest revision after a site write and explains stale references", async () => {
+    const d = deps();
+    const created = await createDiagram(d, { title: "T", commands: three });
+    const id = created.structured!.id;
+    const record = (await d.repo.get(id))!;
+    expect(Object.keys(record.diagram.variables)).toContain("v3");
+    const { diagram: edited } = applyBatch(
+      record.diagram,
+      [{ op: "removeVariable", variable: "v3" }],
+      { source: "user", now: NOW },
+    );
+    const site = await d.repo.replace(id, 1, {
+      ...record,
+      rev: 2,
+      diagram: edited,
+      writers: pushWriter(record, "site"),
+    });
+    expect(site.ok).toBe(true);
+
+    const res = await editDiagram(d, {
+      diagram: id,
+      commands: [
+        { op: "addLink", from: "v3", to: "v1", polarity: "+", explanation: "x" },
+        { op: "addVariable", tempId: "t1", name: "D", description: "d" },
+      ],
+    });
+    expect(res.isError).toBe(false);
+    expect(res.structured!.rev).toBe(3);
+    expect(res.structured!.rejected).toEqual([
+      { index: 0, reason: "v3 no longer exists; see current diagram below" },
+    ]);
+    expect(res.text).toContain("v3 no longer exists; see current diagram below");
+    expect(res.text).toContain(`\n\n${SITE_NOTE}\n`);
+    expect(res.structured!.variables.map((v) => v.name).sort()).toEqual(["A", "B", "D"]);
+
+    const stored = (await d.repo.get(id))!;
+    expect(stored.rev).toBe(3);
+    expect(stored.agentBase?.rev).toBe(3);
+    expect(stored.writers.at(-1)).toEqual({ rev: 3, by: "agent" });
+  });
+
+  it("has no site note when nothing changed outside the chat", async () => {
+    const d = deps();
+    const created = await createDiagram(d, { title: "T", commands: three });
+    const res = await editDiagram(d, {
+      diagram: created.structured!.id,
+      commands: [{ op: "addVariable", tempId: "t1", name: "D", description: "d" }],
+    });
+    expect(res.isError).toBe(false);
+    expect(res.structured!.rev).toBe(2);
+    expect(res.text).not.toContain(SITE_NOTE);
+  });
+
+  /** A repo whose first `n` replace calls first land another edit, so they conflict. */
+  function racing(inner: SharedRepo, id: string, n: number): SharedRepo {
+    let left = n;
+    return {
+      ...inner,
+      replace: async (rid, expected, next) => {
+        if (left > 0) {
+          left--;
+          const cur = (await inner.get(id))!;
+          const { diagram } = applyBatch(
+            cur.diagram,
+            [{ op: "addVariable", tempId: "t1", name: `Interleaved ${left}`, description: "i" }],
+            { source: "ai", now: NOW },
+          );
+          await inner.replace(id, cur.rev, {
+            ...cur,
+            rev: cur.rev + 1,
+            diagram,
+            writers: pushWriter({ ...cur, rev: cur.rev + 1 }, "agent"),
+          });
+        }
+        return inner.replace(rid, expected, next);
+      },
+    };
+  }
+
+  it("retries on a conflict and keeps both edits", async () => {
+    const inner = createMemoryRepo();
+    const created = await createDiagram(deps({ repo: inner }), { title: "T", commands: three });
+    const id = created.structured!.id;
+    const d = deps({ repo: racing(inner, id, 1) });
+    const res = await editDiagram(d, {
+      diagram: id,
+      commands: [{ op: "addVariable", tempId: "t1", name: "Ours", description: "o" }],
+    });
+    expect(res.isError).toBe(false);
+    const stored = (await inner.get(id))!;
+    expect(stored.rev).toBe(3);
+    const names = Object.values(stored.diagram.variables).map((v) => v.name);
+    expect(names).toContain("Interleaved 0");
+    expect(names).toContain("Ours");
+  });
+
+  it("gives up after three conflicts", async () => {
+    const inner = createMemoryRepo();
+    const created = await createDiagram(deps({ repo: inner }), { title: "T", commands: three });
+    const id = created.structured!.id;
+    const res = await editDiagram(deps({ repo: racing(inner, id, 3) }), {
+      diagram: id,
+      commands: [{ op: "addVariable", tempId: "t1", name: "Ours", description: "o" }],
+    });
+    expect(res).toEqual({
+      isError: true,
+      text: "The diagram changed while saving. Please try again.",
+    });
+  });
+
+  it("says when the diagram is gone, or the reference is bad", async () => {
+    const gone = await editDiagram(deps(), { diagram: newSharedId(), commands: [] });
+    expect(gone.text).toBe(
+      "That diagram is no longer on the server. Diagrams are removed 90 days after they were last used.",
+    );
+    const bad = await editDiagram(deps(), { diagram: "nope", commands: [] });
+    expect(bad).toEqual({ isError: true, text: "That is not a diagram link or id." });
+  });
+
+  it("refuses when the diagram is being written too fast", async () => {
+    const limits: Limits = { allow: async (kind) => kind !== "diagramWrite" };
+    const res = await editDiagram(deps({ limits }), { diagram: newSharedId(), commands: [] });
+    expect(res).toEqual({
+      isError: true,
+      text: "This diagram is changing too fast. Wait a minute and try again.",
+    });
+  });
+
+  it("refuses a change that would make the diagram too large", async () => {
+    const inner = createMemoryRepo();
+    const created = await createDiagram(deps({ repo: inner }), { title: "T", commands: three });
+    const repo: SharedRepo = { ...inner, replace: async () => ({ ok: false, reason: "tooLarge" }) };
+    const res = await editDiagram(deps({ repo }), {
+      diagram: created.structured!.id,
+      commands: [{ op: "addVariable", tempId: "t1", name: "D", description: "d" }],
+    });
+    expect(res).toEqual({
+      isError: true,
+      text: "This change would make the diagram too large.",
+    });
   });
 });
