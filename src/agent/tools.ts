@@ -23,7 +23,7 @@ export interface AgentDeps {
 
 const linkFor = (deps: AgentDeps, id: string) => `${deps.baseUrl}/d/${id}`;
 
-const STORE_FAILED = "The diagram could not be stored. Please try again.";
+export const STORE_FAILED = "The diagram could not be stored. Please try again.";
 
 /** `allow` can throw when Redis is down; that counts as a storage failure, never a 500. */
 async function checkLimit(
