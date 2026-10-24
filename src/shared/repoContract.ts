@@ -85,6 +85,16 @@ export function describeRepo(name: string, make: (opts?: { maxRecords?: number }
       await expect(repo.replace(record.id, 1, { ...record, rev: 5 })).rejects.toThrow();
     });
 
+    it("throws when next.id differs from the id being replaced", async () => {
+      const repo = make();
+      const record = makeRecord();
+      await repo.create(record);
+      const other = { ...record, id: newSharedId(), rev: 2 };
+      await expect(repo.replace(record.id, 1, other)).rejects.toThrow();
+      expect(await repo.get(record.id)).toEqual(record);
+      expect(await repo.get(other.id)).toBeNull();
+    });
+
     it("returns full when the record cap is reached, but still replaces", async () => {
       const repo = make({ maxRecords: 2 });
       const first = makeRecord();
@@ -111,6 +121,20 @@ export function describeRepo(name: string, make: (opts?: { maxRecords?: number }
       expect(await repo.getRev(record.id)).toBe(1);
     });
 
+    it("checks size before existence on create and replace", async () => {
+      const repo = make();
+      const record = makeRecord();
+      const big = { ...record, diagram: { ...record.diagram, context: "x".repeat(140_000) } };
+      await repo.create(record);
+      expect(await repo.create(big)).toEqual({ ok: false, reason: "tooLarge" });
+      const missing = { ...big, id: newSharedId(), rev: 2 };
+      expect(await repo.replace(missing.id, 1, missing)).toEqual({ ok: false, reason: "tooLarge" });
+      expect(await repo.replace(record.id, 7, { ...big, rev: 8 })).toEqual({
+        ok: false,
+        reason: "tooLarge",
+      });
+    });
+
     it("sets the agent base without changing the revision", async () => {
       const repo = make();
       const record = makeRecord();
@@ -133,6 +157,15 @@ export function describeRepo(name: string, make: (opts?: { maxRecords?: number }
       expect(await repo.setAgentBase(record.id, 2, emptyDiagram("Same"))).toBe(false);
       expect(await repo.setAgentBase(record.id, 3, emptyDiagram("Future"))).toBe(false);
       expect((await repo.get(record.id))?.agentBase).toEqual({ rev: 2, diagram: newer });
+    });
+
+    it("refuses an agent base that would push the record over 128 KB", async () => {
+      const repo = make();
+      const record = makeRecord();
+      await repo.create(record);
+      const huge = { ...emptyDiagram("Huge"), context: "x".repeat(140_000) };
+      expect(await repo.setAgentBase(record.id, 1, huge)).toBe(false);
+      expect(await repo.get(record.id)).toEqual(record);
     });
 
     it("returns false when setting the agent base of a missing id", async () => {

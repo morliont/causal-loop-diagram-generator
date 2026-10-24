@@ -21,7 +21,7 @@ export interface SharedRepo {
    * Records what an LLM last saw. Bookkeeping only: the revision is unchanged. Only moves
    * forward: writes only if `rev > (agentBase?.rev ?? 0)` and `rev <= current rev`, else
    * returns false (also for a missing id). A shared-store implementation must check and
-   * write atomically.
+   * write atomically. Also false when the record would exceed the size cap.
    */
   setAgentBase(id: string, rev: number, diagram: Diagram): Promise<boolean>;
   remove(id: string): Promise<boolean>;
@@ -48,13 +48,14 @@ export function createMemoryRepo(opts: { maxRecords?: number } = {}): SharedRepo
       return { ok: true, record: structuredClone(r) };
     },
     async replace(id, expectedRev, next) {
+      if (next.id !== id) throw new Error(`replace: next.id ${next.id} is not ${id}`);
       if (next.rev !== expectedRev + 1) {
         throw new Error(`replace: next.rev ${next.rev} is not expectedRev ${expectedRev} + 1`);
       }
+      if (recordTooLarge(next)) return { ok: false, reason: "tooLarge" };
       const current = records.get(id);
       if (!current) return { ok: false, reason: "missing" };
       if (current.rev !== expectedRev) return { ok: false, reason: "conflict" };
-      if (recordTooLarge(next)) return { ok: false, reason: "tooLarge" };
       records.set(id, structuredClone(next));
       return { ok: true, record: structuredClone(next) };
     },
@@ -62,7 +63,9 @@ export function createMemoryRepo(opts: { maxRecords?: number } = {}): SharedRepo
       const current = records.get(id);
       if (!current) return false;
       if (rev <= (current.agentBase?.rev ?? 0) || rev > current.rev) return false;
-      records.set(id, { ...current, agentBase: structuredClone({ rev, diagram }) });
+      const updated = { ...current, agentBase: structuredClone({ rev, diagram }) };
+      if (recordTooLarge(updated)) return false;
+      records.set(id, updated);
       return true;
     },
     async remove(id) {
