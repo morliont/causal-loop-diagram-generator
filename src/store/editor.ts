@@ -1,8 +1,7 @@
-import { applyBatch, type ApplyResult, type Source } from "@/commands/apply";
+import { applyBatch, type Source } from "@/commands/apply";
 import type { Command } from "@/commands/schema";
 import type { ChangeSummary } from "@/commands/summary";
-import { placeNew } from "@/layout/place";
-import { tidyDiagram } from "@/layout/tidy";
+import { placeBatch } from "@/layout/placeBatch";
 import type { Diagram } from "@/model/schema";
 import { commit, redo, startHistory, undo, type History } from "./history";
 import { loopNote } from "./notes";
@@ -73,20 +72,6 @@ const withNote = (s: EditorState, text: string, tone: EditorNote["tone"]): Edito
   tone,
 });
 
-/**
- * Spec §7 placement: the AI never positions variables, so its new ones are placed
- * here, in the same undo step. A first draft (every variable is new, also when the
- * batch replaced the whole diagram) gets a full Tidy up; later batches place only the
- * new variables. Manual adds carry their own position.
- */
-function placed(result: ApplyResult, source: Source): Diagram {
-  const added = result.summary.variables.added;
-  if (source !== "ai" || added.length === 0) return result.diagram;
-  if (added.length === Object.keys(result.diagram.variables).length)
-    return tidyDiagram(result.diagram, result.analysis);
-  return placeNew(result.diagram, added);
-}
-
 const changeSets = (steps: Step[]) => steps.flatMap((step) => step.changeSetId ?? []);
 
 /** AI change sets undone but still redoable (spec §5: their chat entries show as undone). */
@@ -111,7 +96,7 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         return { ...s, note: withNote(s, "That change could not be made.", "error") };
       if (!result.changed) return s;
       const step: Step = {
-        diagram: placed(result, source),
+        diagram: source === "ai" ? placeBatch(result) : result.diagram,
         source,
         ...(action.changeSetId ? { changeSetId: action.changeSetId } : {}),
         summary: result.summary,
