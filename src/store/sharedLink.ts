@@ -68,15 +68,16 @@ export function createSharedSync(opts: {
   /** The server held a newer revision than this one; the caller keeps the person's version. */
   onConflict: (latest: Diagram, mine: Diagram) => void;
   setTimeout?: typeof setTimeout;
+  clearTimeout?: typeof clearTimeout;
 }): SharedSync {
   const { kv, localId, onConflict } = opts;
-  const schedule = opts.setTimeout ?? globalThis.setTimeout;
   const url = `/api/shared/${encodeURIComponent(opts.link.sharedId)}`;
   let rev = opts.link.rev;
   let status: ShareStatus = "shared";
   let pending: Diagram | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
+  let checking: Promise<{ newer: Diagram; rev: number } | null> | null = null;
   const listeners = new Set<(s: ShareStatus) => void>();
 
   function setStatus(next: ShareStatus) {
@@ -89,7 +90,7 @@ export function createSharedSync(opts: {
   const isRemoved = () => status === "removed";
 
   function cancelTimer() {
-    if (timer !== null) globalThis.clearTimeout(timer);
+    if (timer !== null) (opts.clearTimeout ?? globalThis.clearTimeout)(timer);
     timer = null;
   }
 
@@ -102,13 +103,21 @@ export function createSharedSync(opts: {
     }
   }
 
-  async function adopt(newRev: number) {
+  /** Takes the rev in memory first; false when it could not be saved in the link record. */
+  async function adopt(newRev: number): Promise<boolean> {
     rev = newRev;
-    await writeLink(kv, localId, { sharedId: opts.link.sharedId, rev });
+    if (isRemoved()) return true;
+    try {
+      await writeLink(kv, localId, { sharedId: opts.link.sharedId, rev });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async function pushPending() {
-    while (pending && status !== "removed") {
+    let persisted = true;
+    while (pending && !isRemoved()) {
       const sent = pending;
       setStatus("pushing");
       const res = await send(url, {
@@ -116,20 +125,29 @@ export function createSharedSync(opts: {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ baseRev: rev, diagram: sent }),
       });
+      if (isRemoved()) return;
       if (!res) return setStatus("retrying");
       if (res.status === 200) {
         const body = revBody.safeParse(await res.json().catch(() => null));
         if (!body.success) return setStatus("retrying");
-        await adopt(body.data.rev);
+        persisted = (await adopt(body.data.rev)) && persisted;
         // Pushed again meanwhile: the loop sends that one, on the new rev.
         if (pending === sent) pending = null;
       } else if (res.status === 409) {
         const body = fullBody.safeParse(await res.json().catch(() => null));
         const latest = body.success ? loadDiagram(body.data.diagram) : null;
         if (!body.success || !latest?.ok) return setStatus("retrying");
-        await adopt(body.data.rev);
+        persisted = (await adopt(body.data.rev)) && persisted;
+        if (isRemoved()) return;
+        // The person's newest version, which may be newer than the one that was sent.
+        const mine = pending ?? sent;
         pending = null;
-        onConflict(latest.value, sent);
+        cancelTimer();
+        try {
+          onConflict(latest.value, mine);
+        } catch {
+          // The caller's problem; the rev is adopted and the push is settled.
+        }
       } else if (res.status === 404) {
         pending = null;
         return setStatus("removed");
@@ -138,57 +156,73 @@ export function createSharedSync(opts: {
         return setStatus("retrying");
       }
     }
-    if (status !== "removed") setStatus("shared");
+    if (!isRemoved()) setStatus(persisted ? "shared" : "retrying");
   }
 
-  /** One push loop at a time; a caller during a run waits for it. */
+  /** One push loop at a time; a caller during a run waits for it. Never rejects. */
   function flush(): Promise<void> {
     cancelTimer();
-    running ??= pushPending().finally(() => {
-      running = null;
-    });
+    running ??= pushPending()
+      .catch(() => setStatus("retrying"))
+      .finally(() => {
+        running = null;
+      });
     return running;
+  }
+
+  async function readNewer(): Promise<{ newer: Diagram; rev: number } | null> {
+    if (isRemoved()) return null;
+    if (pending) {
+      await flush();
+      if (pending || isRemoved()) return null;
+    }
+    const head = await send(`${url}?rev`);
+    if (!head) return null;
+    if (head.status === 404) {
+      setStatus("removed");
+      return null;
+    }
+    const headBody = revBody.safeParse(
+      head.status === 200 ? await head.json().catch(() => null) : null,
+    );
+    if (!headBody.success || headBody.data.rev <= rev) return null;
+    const full = await send(url);
+    if (!full || full.status !== 200) return null;
+    const body = fullBody.safeParse(await full.json().catch(() => null));
+    const loaded = body.success ? loadDiagram(body.data.diagram) : null;
+    if (!body.success || !loaded?.ok) return null;
+    // A local edit arrived during the reads: keep the old rev, so its push gets the 409.
+    if (pending !== null || running !== null || isRemoved()) return null;
+    await adopt(body.data.rev);
+    return { newer: loaded.value, rev: body.data.rev };
   }
 
   return {
     push(d) {
-      if (status === "removed") return;
+      if (isRemoved()) return;
       pending = d;
       setStatus("pushing");
       cancelTimer();
-      timer = schedule(() => void flush(), DEBOUNCE_MS);
+      timer = (opts.setTimeout ?? globalThis.setTimeout)(() => void flush(), DEBOUNCE_MS);
     },
 
-    async check() {
-      if (status === "removed") return null;
-      if (pending) {
-        await flush();
-        if (pending || isRemoved()) return null;
-      }
-      const head = await send(`${url}?rev`);
-      if (!head) return null;
-      if (head.status === 404) {
-        setStatus("removed");
-        return null;
-      }
-      const headBody = revBody.safeParse(
-        head.status === 200 ? await head.json().catch(() => null) : null,
-      );
-      if (!headBody.success || headBody.data.rev <= rev) return null;
-      const full = await send(url);
-      if (!full || full.status !== 200) return null;
-      const body = fullBody.safeParse(await full.json().catch(() => null));
-      const loaded = body.success ? loadDiagram(body.data.diagram) : null;
-      if (!body.success || !loaded?.ok) return null;
-      await adopt(body.data.rev);
-      return { newer: loaded.value, rev: body.data.rev };
+    check() {
+      checking ??= readNewer().finally(() => {
+        checking = null;
+      });
+      return checking;
     },
 
     async remove() {
       cancelTimer();
-      pending = null;
+      if (running) await running;
       const res = await send(url, { method: "DELETE" });
-      if (!res || (res.status !== 204 && res.status !== 404)) return false;
+      if (!res || (res.status !== 204 && res.status !== 404)) {
+        if (pending) setStatus("retrying");
+        return false;
+      }
+      cancelTimer();
+      pending = null;
       await deleteLink(kv, localId);
       setStatus("removed");
       return true;

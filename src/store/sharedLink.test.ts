@@ -251,3 +251,164 @@ describe("remove", () => {
     expect(calls.map((c) => c.method)).toEqual(["DELETE"]);
   });
 });
+
+/** A fetch whose replies are settled by hand, to drive races. */
+function manualFetch() {
+  const calls: Call[] = [];
+  const waiting: ((r: Reply) => void)[] = [];
+  const impl = ((url: string, init?: RequestInit) => {
+    calls.push({
+      method: init?.method ?? "GET",
+      url,
+      body: init?.body ? JSON.parse(init.body as string) : undefined,
+    });
+    return new Promise<Response>((resolve, reject) => {
+      waiting.push((r) => {
+        if (r instanceof Error) return reject(r);
+        resolve(
+          new Response(r.body === undefined ? null : JSON.stringify(r.body), { status: r.status }),
+        );
+      });
+    });
+  }) as unknown as typeof fetch;
+  /** Answers the oldest unanswered request. */
+  const answer = async (r: Reply) => {
+    waiting.shift()?.(r);
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  return { impl, calls, answer };
+}
+
+function manualSetup(over: Partial<Parameters<typeof createSharedSync>[0]> = {}) {
+  const { kv } = memoryStore();
+  const f = manualFetch();
+  const onConflict = vi.fn();
+  const sync = createSharedSync({ kv, localId: LOCAL, link, fetch: f.impl, onConflict, ...over });
+  return { kv, sync, onConflict, ...f };
+}
+
+describe("races", () => {
+  it("check does not adopt a remote rev while a local edit is pending", async () => {
+    const { sync, answer, calls, kv, onConflict } = manualSetup();
+    const checking = sync.check();
+    await answer({ status: 200, body: { rev: 5 } });
+    sync.push(retitled("mine")); // edited while the full read is in flight
+    await answer({ status: 200, body: { rev: 5, diagram: retitled("server"), writers: [] } });
+    expect(await checking).toBeNull();
+    expect((await readLink(kv, LOCAL))?.rev ?? 3).toBe(3);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls[2]?.method).toBe("PUT");
+    expect(calls[2]?.body?.baseRev).toBe(3);
+    await answer({ status: 409, body: { rev: 5, diagram: retitled("server") } });
+    expect(onConflict).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 409 hands onConflict the newest local diagram and drops the newer push", async () => {
+    const { sync, answer, calls, onConflict } = manualSetup();
+    sync.push(retitled("A"));
+    await vi.advanceTimersByTimeAsync(1000);
+    sync.push(retitled("B")); // while A's PUT is in flight
+    await answer({ status: 409, body: { rev: 6, diagram: retitled("server") } });
+    expect(onConflict.mock.calls[0]![1].title).toBe("B");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toHaveLength(1);
+    expect(sync.status()).toBe("shared");
+  });
+
+  it("remove waits for a running push before it deletes", async () => {
+    const { sync, answer, calls, kv } = manualSetup();
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    const removing = sync.remove();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.map((c) => c.method)).toEqual(["PUT"]);
+    await answer({ status: 200, body: { rev: 4 } });
+    expect(calls.map((c) => c.method)).toEqual(["PUT", "DELETE"]);
+    await answer({ status: 204 });
+    expect(await removing).toBe(true);
+    expect(await readLink(kv, LOCAL)).toBeNull();
+    expect(sync.status()).toBe("removed");
+  });
+
+  it("a failed remove keeps the pending diagram and is retrying", async () => {
+    const { sync, answer, calls } = manualSetup();
+    sync.push(retitled("keep"));
+    const removing = sync.remove();
+    await answer({ status: 500 });
+    expect(await removing).toBe(false);
+    expect(sync.status()).toBe("retrying");
+    const checking = sync.check();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls[1]?.method).toBe("PUT");
+    expect(calls[1]?.body?.diagram.title).toBe("keep");
+    await answer({ status: 200, body: { rev: 4 } });
+    await answer({ status: 200, body: { rev: 4 } });
+    await checking;
+    expect(sync.status()).toBe("shared");
+  });
+
+  it("a failing link write keeps the rev in memory and ends retrying, without throwing", async () => {
+    const { kv } = memoryStore();
+    kv.setMany = async () => {
+      throw new Error("quota");
+    };
+    const f = fakeFetch([
+      { status: 200, body: { rev: 4 } },
+      { status: 200, body: { rev: 5 } },
+    ]);
+    const sync = createSharedSync({
+      kv,
+      localId: LOCAL,
+      link,
+      fetch: f.impl,
+      onConflict: vi.fn(),
+    });
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sync.status()).toBe("retrying");
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.calls[1]?.body?.baseRev).toBe(4);
+  });
+
+  it("a throwing onConflict is contained and the rev is still adopted", async () => {
+    const { kv } = memoryStore();
+    const f = fakeFetch([{ status: 409, body: { rev: 7, diagram: retitled("server") } }]);
+    const sync = createSharedSync({
+      kv,
+      localId: LOCAL,
+      link,
+      fetch: f.impl,
+      onConflict: () => {
+        throw new Error("boom");
+      },
+    });
+    sync.push(base);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await readLink(kv, LOCAL))?.rev).toBe(7);
+    expect(sync.status()).toBe("shared");
+  });
+
+  it("uses the injected clearTimeout", async () => {
+    const set = vi.fn(() => 1 as unknown as ReturnType<typeof setTimeout>);
+    const clear = vi.fn();
+    const { sync } = manualSetup({
+      setTimeout: set as unknown as typeof setTimeout,
+      clearTimeout: clear as unknown as typeof clearTimeout,
+    });
+    sync.push(base);
+    sync.push(base);
+    expect(set).toHaveBeenCalledTimes(2);
+    expect(clear).toHaveBeenCalledWith(1);
+  });
+
+  it("concurrent checks share one request", async () => {
+    const { sync, answer, calls } = manualSetup();
+    const a = sync.check();
+    const b = sync.check();
+    await answer({ status: 200, body: { rev: 3 } });
+    expect(await a).toBeNull();
+    expect(await b).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+});
