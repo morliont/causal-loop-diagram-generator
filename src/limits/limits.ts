@@ -82,9 +82,13 @@ export function createUpstashLimits(redis: Redis, config: LimitsConfig = DEFAULT
     async allow(kind, key) {
       if (kind === "dailyCreate") {
         const redisKey = `limit:create:${utcDay(Date.now())}:${key}`;
-        const count = await redis.incr(redisKey);
-        // Two days, so the key outlives its UTC day whatever the clock skew.
-        await redis.expire(redisKey, 2 * 24 * 60 * 60);
+        // One transaction, so the counter never exists without its expiry. Two days, so the
+        // key outlives its UTC day whatever the clock skew.
+        const [count] = await redis
+          .multi()
+          .incr(redisKey)
+          .expire(redisKey, 2 * 24 * 60 * 60)
+          .exec<[number, number]>();
         return count <= config.dailyCreate;
       }
       const { success } = await limiters[kind].limit(key);

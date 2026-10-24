@@ -11,8 +11,12 @@ import { createMemoryRepo, DEFAULT_MAX_RECORDS, type SharedRepo } from "./repo";
 
 /** A positive integer from the environment, or the default when unset or not a number. */
 function intFromEnv(name: string, fallback: number): number {
-  const n = Number(process.env[name]);
-  return Number.isInteger(n) && n > 0 ? n : fallback;
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (Number.isInteger(n) && n > 0) return n;
+  console.warn(`${name} is not a positive integer; using the default ${fallback}.`);
+  return fallback;
 }
 
 function limitsConfig(): LimitsConfig {
