@@ -1,4 +1,5 @@
 import { CAPS } from "@/model/caps";
+import { readCapped } from "@/shared/readCapped";
 
 export const MAX_BODY_BYTES = CAPS.requestBodyBytes;
 
@@ -19,12 +20,9 @@ export async function checkRequest(req: Request): Promise<Request | Response> {
   if (origin !== null && !ALLOWED_ORIGINS.has(origin)) return reject(403, "Origin not allowed.");
 
   if (req.method !== "POST") return req;
-  const declared = Number(req.headers.get("content-length"));
-  if (declared > MAX_BODY_BYTES) return reject(413, "Request too large.");
-  const body = await req.text();
-  if (new TextEncoder().encode(body).byteLength > MAX_BODY_BYTES) {
-    return reject(413, "Request too large.");
-  }
+  const read = await readCapped(req, MAX_BODY_BYTES);
+  if (!read.ok) return reject(413, "Request too large.");
+  const body = read.text;
   // The handler would hang on malformed JSON, so it is checked here.
   try {
     JSON.parse(body);
