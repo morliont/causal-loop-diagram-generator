@@ -3,7 +3,7 @@ import type { AgentDeps } from "@/agent/tools";
 import { createMemoryLimits, type Limits } from "@/limits/limits";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
-import { apiDelete, apiGet, apiPut } from "./api";
+import { apiDelete, apiGet, apiPut as apiPutRaw } from "./api";
 import { newSharedId, type SharedRecord } from "./record";
 import { createMemoryRepo, type SharedRepo } from "./repo";
 
@@ -23,6 +23,10 @@ function setup(over: Partial<AgentDeps> = {}) {
   };
   return { deps, repo, tick: (ms: number) => (t += ms) };
 }
+
+/** Test shorthand: the route hands apiPut the raw body text. */
+const apiPut = (deps: AgentDeps, ip: string, id: string, body: unknown) =>
+  apiPutRaw(deps, ip, id, JSON.stringify(body));
 
 async function seed(repo: SharedRepo, title = "Seeded"): Promise<SharedRecord> {
   const diagram = createEmptyDiagram({ id: newUuid(), now: NOW, title });
@@ -135,6 +139,16 @@ describe("apiPut", () => {
     const r = await seed(repo);
     const other = { ...r.diagram, id: newUuid() };
     expect((await apiPut(deps, IP, r.id, { baseRev: 1, diagram: other })).status).toBe(400);
+  });
+
+  it("counts oversize and non-JSON bodies toward the per-IP limit", async () => {
+    const { deps, repo } = setup();
+    const r = await seed(repo);
+    for (let i = 0; i < 60; i++) {
+      expect((await apiPutRaw(deps, IP, r.id, null)).status).toBe(413);
+      expect((await apiPutRaw(deps, IP, r.id, "{nope")).status).toBe(400);
+    }
+    expect((await apiPutRaw(deps, IP, r.id, "{nope")).status).toBe(429);
   });
 
   it("returns 413 over 64 KB", async () => {

@@ -67,17 +67,25 @@ const putBody = z.object({ baseRev: z.number().int().min(1), diagram: z.unknown(
 
 const latest = (r: SharedRecord) => ({ rev: r.rev, diagram: r.diagram });
 
+/** `raw` is the request body text, or null when it went over the size cap. */
 export async function apiPut(
   deps: AgentDeps,
   ip: string,
   id: string,
-  body: unknown,
+  raw: string | null,
 ): Promise<ApiResult<200 | 400 | 404 | 409 | 413 | 429 | 503 | 507>> {
   try {
     if (!(await counted(deps, "siteIp", ip))) return tooMany();
     if (!SHARED_ID.test(id)) return await notFound(deps, ip);
-    if (new TextEncoder().encode(JSON.stringify(body) ?? "").length > MAX_REQUEST_BYTES) {
+    // `raw` is null when the route already found the body over the cap.
+    if (raw === null || new TextEncoder().encode(raw).length > MAX_REQUEST_BYTES) {
       return { status: 413, body: { error: "Request too large." } };
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return { status: 400, body: { error: "The request body is not valid JSON." } };
     }
     const shape = putBody.safeParse(body);
     if (!shape.success) return { status: 400, body: { error: "Expected { baseRev, diagram }." } };
