@@ -4,6 +4,7 @@ import { applyBatch, type Rejection } from "@/commands/apply";
 import { summarize } from "@/commands/summary";
 import { placeBatch } from "@/layout/placeBatch";
 import { createEmptyDiagram } from "@/model/diagram";
+import { LINK_ID, VAR_ID, idNumber } from "@/model/ids";
 import { newUuid } from "@/model/uuid";
 import type { Limits } from "@/limits/limits";
 import type { Diagram } from "@/model/schema";
@@ -116,17 +117,28 @@ export async function getDiagram(
 
 const MAX_EDIT_ATTEMPTS = 3;
 
-const REF_FIELDS = ["from", "to", "id", "variable", "link"] as const;
-const STORED_ID = /^[vl]\d+$/;
+const REF_FIELDS = ["from", "to", "variable", "link", "loop"] as const;
 
-/** The first stored-style id (v1, l2) a command names that the diagram no longer has. */
+/** True when the id was handed out once (below the counter) but is no longer in the diagram. */
+function wasDeleted(ref: string, d: Diagram): boolean {
+  if (VAR_ID.test(ref)) {
+    return idNumber(ref) < d.counters.nextVariable && !Object.hasOwn(d.variables, ref);
+  }
+  if (LINK_ID.test(ref)) {
+    return idNumber(ref) < d.counters.nextLink && !Object.hasOwn(d.links, ref);
+  }
+  return false;
+}
+
+/** The first stored id (v1, l2) a command names that the site has since removed. */
 function missingId(command: unknown, diagram: Diagram): string | undefined {
   if (typeof command !== "object" || command === null) return undefined;
   for (const field of REF_FIELDS) {
     const value = (command as Record<string, unknown>)[field];
-    if (typeof value !== "string" || !STORED_ID.test(value)) continue;
-    const known = value.startsWith("v") ? diagram.variables : diagram.links;
-    if (!Object.hasOwn(known, value)) return value;
+    const refs = Array.isArray(value) ? value : [value];
+    for (const ref of refs) {
+      if (typeof ref === "string" && wasDeleted(ref, diagram)) return ref;
+    }
   }
   return undefined;
 }
@@ -161,6 +173,19 @@ export async function editDiagram(
     const now = deps.now();
     const result = applyBatch(latest.diagram, input.commands, { source: "ai", now });
     const rejected = explainStale(result.rejected, input.commands, latest.diagram);
+    if (!result.changed) {
+      // Nothing to write: no revision bump, but the LLM has now seen this revision.
+      await deps.repo.setAgentBase(id, latest.rev, latest.diagram);
+      return buildResponse({
+        id,
+        rev: latest.rev,
+        link: linkFor(deps, id),
+        diagram: latest.diagram,
+        changeLine: changeLine(result.summary, rejected, input.commands),
+        rejected,
+        ...(siteEdits !== undefined ? { siteEdits } : {}),
+      });
+    }
     const diagram = placeBatch(result);
     const rev = latest.rev + 1;
     const next: SharedRecord = {

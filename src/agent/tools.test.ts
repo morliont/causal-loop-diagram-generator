@@ -269,11 +269,83 @@ describe("editDiagram", () => {
       commands: [{ op: "addVariable", tempId: "t1", name: "Ours", description: "o" }],
     });
     expect(res.isError).toBe(false);
+    expect(res.text).toContain(SITE_NOTE);
     const stored = (await inner.get(id))!;
     expect(stored.rev).toBe(3);
     const names = Object.values(stored.diagram.variables).map((v) => v.name);
     expect(names).toContain("Interleaved 0");
     expect(names).toContain("Ours");
+  });
+
+  it("still succeeds on the third attempt", async () => {
+    const inner = createMemoryRepo();
+    const created = await createDiagram(deps({ repo: inner }), { title: "T", commands: three });
+    const id = created.structured!.id;
+    const res = await editDiagram(deps({ repo: racing(inner, id, 2) }), {
+      diagram: id,
+      commands: [{ op: "addVariable", tempId: "t1", name: "Ours", description: "o" }],
+    });
+    expect(res.isError).toBe(false);
+    expect((await inner.get(id))!.rev).toBe(4);
+  });
+
+  /** A diagram where the site removed v3, with the agent's base still at rev 1. */
+  async function siteRemovedV3() {
+    const d = deps();
+    const created = await createDiagram(d, { title: "T", commands: three });
+    const id = created.structured!.id;
+    const record = (await d.repo.get(id))!;
+    const { diagram } = applyBatch(record.diagram, [{ op: "removeVariable", variable: "v3" }], {
+      source: "user",
+      now: NOW,
+    });
+    await d.repo.replace(id, 1, {
+      ...record,
+      rev: 2,
+      diagram,
+      writers: pushWriter(record, "site"),
+      updatedAt: "2026-10-24T11:00:00.000Z",
+    });
+    return { d, id };
+  }
+
+  it("does not write when nothing changed, and shows the note once", async () => {
+    const { d, id } = await siteRemovedV3();
+    const before = (await d.repo.get(id))!;
+    const bad = [{ op: "addLink", from: "v3", to: "v1", polarity: "+", explanation: "x" }];
+
+    const first = await editDiagram(d, { diagram: id, commands: bad });
+    expect(first.isError).toBe(false);
+    expect(first.structured!.rev).toBe(2);
+    expect(first.structured!.rejected).toHaveLength(1);
+    expect(first.text).toContain(SITE_NOTE);
+    const after = (await d.repo.get(id))!;
+    expect(after.rev).toBe(2);
+    expect(after.writers).toEqual(before.writers);
+    expect(after.updatedAt).toBe(before.updatedAt);
+    expect(after.agentBase?.rev).toBe(2);
+
+    const second = await editDiagram(d, { diagram: id, commands: [] });
+    expect(second.structured!.rev).toBe(2);
+    expect(second.text).not.toContain(SITE_NOTE);
+  });
+
+  it("explains a removed variable named in updateLoop, but not an id that never existed", async () => {
+    const { d, id } = await siteRemovedV3();
+    const res = await editDiagram(d, {
+      diagram: id,
+      commands: [
+        { op: "updateLoop", loop: ["v1", "v3"], name: "x" },
+        { op: "removeVariable", variable: "v9" },
+      ],
+    });
+    const [stale, never] = res.structured!.rejected;
+    expect(stale).toEqual({
+      index: 0,
+      reason: "v3 no longer exists; see current diagram below",
+    });
+    expect(never!.index).toBe(1);
+    expect(never!.reason).not.toContain("no longer exists");
   });
 
   it("gives up after three conflicts", async () => {
