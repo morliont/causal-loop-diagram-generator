@@ -69,13 +69,15 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     server,
     "create_diagram",
     {
+      title: "Create diagram",
       description: TOOL_DESCRIPTIONS.create_diagram,
       inputSchema: z.object({
         title: z.string().min(1).max(CAPS.titleLength),
         context: z.string().max(CAPS.contextLength).optional(),
         commands,
       }),
-      annotations: { destructiveHint: false },
+      // Each call stores a new diagram, so a repeat is not a no-op.
+      annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
       _meta: showsView,
     },
     (input) => safely("create_diagram", () => createDiagram(deps, input)),
@@ -84,9 +86,10 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     server,
     "edit_diagram",
     {
+      title: "Edit diagram",
       description: TOOL_DESCRIPTIONS.edit_diagram,
       inputSchema: z.object({ diagram, commands }),
-      annotations: { destructiveHint: true },
+      annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: false },
       _meta: showsView,
     },
     (input) => safely("edit_diagram", () => editDiagram(deps, input)),
@@ -95,9 +98,10 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     server,
     "get_diagram",
     {
+      title: "Read diagram",
       description: TOOL_DESCRIPTIONS.get_diagram,
       inputSchema: z.object({ diagram }),
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
       _meta: showsView,
     },
     (input) => safely("get_diagram", () => getDiagram(deps, input)),
