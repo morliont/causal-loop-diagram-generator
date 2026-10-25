@@ -991,6 +991,16 @@ p.cld-menu-meta {
   color: var(--accent);
   text-decoration: underline;
 }
+.cld-page pre {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+}
 .cld-copyfield-row {
   display: flex;
   align-items: center;
