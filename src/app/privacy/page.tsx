@@ -41,6 +41,10 @@ export default function Privacy() {
         descriptions or explanations.
       </p>
       <p>
+        Visits to this site are counted with Vercel Web Analytics: page, country, browser and
+        referrer, without cookies. Diagram links are counted without their id.
+      </p>
+      <p>
         <Link href="/connect">Connect to Claude</Link>
       </p>
     </main>
