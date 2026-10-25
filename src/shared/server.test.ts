@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { baseUrl, publicOrigin } from "./server";
+import { baseUrl, getRepo, publicOrigin } from "./server";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -33,5 +33,23 @@ describe("baseUrl", () => {
     expect(publicOrigin()).toBeUndefined();
     expect(error.mock.calls[0]?.[0]).toContain("PUBLIC_BASE_URL");
     error.mockRestore();
+  });
+});
+
+describe("getRepo", () => {
+  it("uses memory on a preview without a database", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("KV_REST_API_URL", "");
+    expect(() => getRepo()).not.toThrow();
+  });
+
+  it("throws in production without a database", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("KV_REST_API_URL", "");
+    expect(() => getRepo()).toThrow(/must be set in production/);
   });
 });
