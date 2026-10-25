@@ -51,6 +51,12 @@ describe("MCP server", () => {
     expect(by.get_diagram?.readOnlyHint).toBe(true);
     expect(by.edit_diagram?.destructiveHint).toBe(true);
     expect(by.create_diagram?.destructiveHint).toBe(false);
+    expect(by.get_diagram?.idempotentHint).toBe(true);
+    expect(by.create_diagram?.idempotentHint).toBe(false);
+    for (const t of tools) {
+      expect(t.title).toMatch(/^[A-Z][a-z]+ diagram$/);
+      expect(t.annotations?.openWorldHint).toBe(false);
+    }
   });
 
   it("create_diagram then get_diagram with the link returns the same rev and loops", async () => {
