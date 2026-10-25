@@ -9,6 +9,8 @@ import { buildSampleDiagram } from "@/sample/supportOverload";
 import { createAutosaver, type Autosaver, type SaveStatus } from "@/store/autosave";
 import { DiagramMenu, type DeleteResult, type MenuState } from "@/components/DiagramMenu";
 import { ExportMenu } from "@/components/ExportMenu";
+import { SharedMarker } from "@/components/SharedMarker";
+import { useSharedSync } from "@/components/useSharedSync";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
@@ -19,6 +21,7 @@ import {
   duplicateDiagram,
   openBlank,
   openExisting,
+  openShared,
   restoreDiagram,
   savedDiagrams,
   openWorkspace,
@@ -28,6 +31,7 @@ import {
 import { editorReducer, startEditor, type EditorNote } from "@/store/editor";
 import { canRedo, canUndo } from "@/store/history";
 import { hasUnsavedText, historyShortcut } from "@/store/shortcuts";
+import { SHARED_GONE, SHARE_STATUS_TEXT } from "@/store/sharedOpen";
 import { saveDiagram } from "@/store/storage";
 
 const noSubscribe = () => () => {};
@@ -55,9 +59,18 @@ async function openExample(key: string): Promise<OpenedWorkspace | null> {
   return copy ? openBlank(copy) : null;
 }
 
-/** Opens the saved diagram (spec §8), then hands it to the editor; switches diagrams. */
-export function Workspace() {
+const SHARED_FAILED =
+  "This diagram could not be opened. Check your connection and reload the page.";
+
+/**
+ * Opens the saved diagram (spec §8), then hands it to the editor; switches diagrams.
+ * `sharedId` opens a shared diagram instead (/d/{id}, spec §6.1); `shareOrigin` is the
+ * public origin shown in the Shared marker.
+ */
+export function Workspace({ sharedId, shareOrigin }: { sharedId?: string; shareOrigin?: string }) {
   const [opened, setOpened] = useState<OpenedWorkspace | null>(null);
+  // A shared link that could not be opened: gone from the server, or not reachable.
+  const [unavailable, setUnavailable] = useState<"gone" | "failed" | null>(null);
   // The open editor's autosaver: switching saves the last change before letting go.
   const saver = useRef<Autosaver | null>(null);
   const onSaver = useCallback((s: Autosaver | null) => {
@@ -77,6 +90,13 @@ export function Workspace() {
     if (focusMenu.current) {
       focusMenu.current = false;
       document.querySelector<HTMLButtonElement>(".cld-menu > button")?.focus();
+    }
+    // The address names what is open: a shared diagram's link, or the plain site. A
+    // reload then reopens the same diagram.
+    if (opened) {
+      const wanted = opened.link ? `/d/${opened.link.sharedId}` : "/";
+      if (location.pathname !== wanted && (opened.link || location.pathname.startsWith("/d/")))
+        history.replaceState(null, "", wanted);
     }
   }, [opened]);
 
@@ -180,6 +200,13 @@ export function Workspace() {
     // removed, so a reload opens the copy (once changed) rather than another one.
     const example = new URLSearchParams(location.search).get("example");
     void (async () => {
+      if (sharedId) {
+        const shared = await openShared(sharedId);
+        if (!live) return;
+        if (shared === "gone" || shared === null) setUnavailable(shared ?? "failed");
+        else setOpened(shared);
+        return;
+      }
       const o =
         (example ? await openExample(example) : null) ??
         (await openWorkspace(newDiagram, lastOpenId(), true));
@@ -190,7 +217,24 @@ export function Workspace() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [sharedId]);
+  if (!opened && unavailable)
+    return (
+      <main className="cld-shared-gone">
+        <p role="alert">{unavailable === "gone" ? SHARED_GONE : SHARED_FAILED}</p>
+        <button
+          type="button"
+          onClick={() =>
+            void openBlankDiagram().then((o) => {
+              setUnavailable(null);
+              setOpened(o);
+            })
+          }
+        >
+          New diagram
+        </button>
+      </main>
+    );
   if (!opened)
     return (
       <main className="flex h-dvh flex-col">
@@ -211,6 +255,7 @@ export function Workspace() {
       onExample={onExample}
       menu={menu}
       onMenu={setMenu}
+      shareOrigin={shareOrigin}
     />
   );
 }
@@ -298,6 +343,7 @@ function Editor({
   onExample,
   menu,
   onMenu,
+  shareOrigin,
 }: {
   opened: OpenedWorkspace;
   onSaver: (saver: Autosaver | null) => void;
@@ -308,14 +354,24 @@ function Editor({
   onExample: (key: string) => Promise<string | null>;
   menu: MenuState;
   onMenu: (update: (s: MenuState) => MenuState) => void;
+  shareOrigin: string | undefined;
 }) {
-  const [{ history, note, pending }, dispatch] = useReducer(editorReducer, opened, (o) =>
+  const [{ history, note, pending }, rawDispatch] = useReducer(editorReducer, opened, (o) =>
     startEditor(o.diagram, o.problem),
   );
   const diagram = history.present.diagram;
   // While an AI reply is in flight (spec §3) the title and the open diagram stay put.
   const locked = pending !== null;
   const status = useAutosave(diagram, opened, onSaver);
+  const shared = useSharedSync(opened, diagram, locked, rawDispatch);
+  const dispatch = shared.dispatch;
+  const sharedId = opened.link?.sharedId;
+  const removeShared = async () => {
+    const done = await shared.remove();
+    // The address still names the removed link: a reload would show it as expired.
+    if (done) window.history.replaceState(null, "", "/");
+    return done;
+  };
   const saveText =
     opened.store === null
       ? "Not saved"
@@ -331,12 +387,18 @@ function Editor({
   const undoable = canUndo(history) && !dragging;
   const redoable = canRedo(history) && !dragging;
 
-  const onCommands = useCallback((commands: Command[]) => {
-    dispatch({ type: "apply", commands, now: new Date().toISOString() });
-  }, []);
-  const onNote = useCallback((text: string, tone: EditorNote["tone"]) => {
-    dispatch({ type: "note", text, tone });
-  }, []);
+  const onCommands = useCallback(
+    (commands: Command[]) => {
+      dispatch({ type: "apply", commands, now: new Date().toISOString() });
+    },
+    [dispatch],
+  );
+  const onNote = useCallback(
+    (text: string, tone: EditorNote["tone"]) => {
+      dispatch({ type: "note", text, tone });
+    },
+    [dispatch],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -347,7 +409,7 @@ function Editor({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dragging]);
+  }, [dragging, dispatch]);
 
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
@@ -361,6 +423,18 @@ function Editor({
           onCommit={(title) => onCommands([{ op: "setTitle", title }])}
         />
         <p data-tone={warning ? "warning" : undefined}>{saveText}</p>
+        {shared.status && (
+          <p
+            data-tone={
+              shared.status === "shared" || shared.status === "pushing" ? undefined : "warning"
+            }
+          >
+            {SHARE_STATUS_TEXT[shared.status]}
+          </p>
+        )}
+        {sharedId && shared.status && shared.status !== "removed" && (
+          <SharedMarker sharedId={sharedId} origin={shareOrigin} onRemove={removeShared} />
+        )}
         {/* Only warnings are announced; "Saving…" after every edit would be noise. */}
         <span className="sr-only" role="status">
           {warning ? saveText : ""}

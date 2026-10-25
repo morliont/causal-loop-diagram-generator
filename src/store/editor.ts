@@ -1,8 +1,10 @@
-import { applyBatch, type ApplyResult, type Source } from "@/commands/apply";
+import { findLoops } from "@/analysis/loops";
+import { labelLoops } from "@/analysis/numbering";
+import { changeLine } from "@/agent/encode";
+import { applyBatch, type Source } from "@/commands/apply";
 import type { Command } from "@/commands/schema";
-import type { ChangeSummary } from "@/commands/summary";
-import { placeNew } from "@/layout/place";
-import { tidyDiagram } from "@/layout/tidy";
+import { summarize, type ChangeSummary } from "@/commands/summary";
+import { placeBatch } from "@/layout/placeBatch";
 import type { Diagram } from "@/model/schema";
 import { commit, redo, startHistory, undo, type History } from "./history";
 import { loopNote } from "./notes";
@@ -50,6 +52,11 @@ export const isLocked = (s: EditorState): boolean => s.pending !== null;
  */
 export type EditorAction =
   | { type: "apply"; commands: Command[]; now: string; source?: Source; changeSetId?: string }
+  /**
+   * A newer server version of a shared diagram (spec §6.3), taken as one AI step.
+   * `changeSetId` is passed in, like `now`, so the reducer stays pure.
+   */
+  | { type: "loadRemote"; diagram: Diagram; label: "chat" | "elsewhere"; changeSetId: string }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "note"; text: string; tone: EditorNote["tone"] }
@@ -72,20 +79,6 @@ const withNote = (s: EditorState, text: string, tone: EditorNote["tone"]): Edito
   text,
   tone,
 });
-
-/**
- * Spec §7 placement: the AI never positions variables, so its new ones are placed
- * here, in the same undo step. A first draft (every variable is new, also when the
- * batch replaced the whole diagram) gets a full Tidy up; later batches place only the
- * new variables. Manual adds carry their own position.
- */
-function placed(result: ApplyResult, source: Source): Diagram {
-  const added = result.summary.variables.added;
-  if (source !== "ai" || added.length === 0) return result.diagram;
-  if (added.length === Object.keys(result.diagram.variables).length)
-    return tidyDiagram(result.diagram, result.analysis);
-  return placeNew(result.diagram, added);
-}
 
 const changeSets = (steps: Step[]) => steps.flatMap((step) => step.changeSetId ?? []);
 
@@ -111,7 +104,7 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         return { ...s, note: withNote(s, "That change could not be made.", "error") };
       if (!result.changed) return s;
       const step: Step = {
-        diagram: placed(result, source),
+        diagram: source === "ai" ? placeBatch(result) : result.diagram,
         source,
         ...(action.changeSetId ? { changeSetId: action.changeSetId } : {}),
         summary: result.summary,
@@ -124,6 +117,29 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         history: commit(s.history, step),
         note: text === undefined ? s.note : text ? withNote(s, text, "info") : null,
         discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
+      };
+    }
+    case "loadRemote": {
+      if (isLocked(s)) return s;
+      const before = s.history.present.diagram;
+      const after = action.diagram;
+      const summary = summarize(
+        before,
+        after,
+        labelLoops(before, findLoops(before)),
+        labelLoops(after, findLoops(after)),
+      );
+      const line = changeLine(summary, [], []);
+      // A revision that changed nothing countable (e.g. positions only) is still loaded.
+      const counts = line === "No changes." ? "layout" : line.split("\n").join(" · ");
+      const source = action.label === "chat" ? "from the chat" : "elsewhere";
+      const step: Step = { diagram: after, source: "ai", changeSetId: action.changeSetId, summary };
+      const dropped = changeSets(s.history.future).filter((id) => !s.discarded.includes(id));
+      return {
+        ...s,
+        history: commit(s.history, step),
+        discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
+        note: withNote(s, `Updated ${source}: ${counts}`, "info"),
       };
     }
     case "undo":

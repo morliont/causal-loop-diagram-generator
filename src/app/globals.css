@@ -905,3 +905,121 @@ p.cld-menu-meta {
   font-size: 12px;
   text-align: center;
 }
+
+/* Shared marker (spec §6.5): a pill in the header with a small popover. */
+.cld-menu.cld-shared {
+  margin-left: 0;
+}
+.cld-menu.cld-shared > button {
+  border-radius: 999px;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cld-shared-panel {
+  right: auto;
+  left: 0;
+  width: 280px;
+}
+.cld-shared-text {
+  padding: 4px 6px 8px;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cld-shared-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 6px 4px;
+}
+.cld-shared-actions button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.cld-shared-gone {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 16px;
+  text-align: center;
+}
+.cld-shared-gone button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+/* Plain content pages: /connect and /privacy. */
+.cld-page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+  line-height: 1.55;
+}
+.cld-page h1 {
+  margin-bottom: 12px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.cld-page h2 {
+  margin: 28px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cld-page p,
+.cld-page ul,
+.cld-page ol {
+  margin-bottom: 12px;
+}
+.cld-page ul,
+.cld-page ol {
+  padding-left: 22px;
+}
+.cld-page ul {
+  list-style: disc;
+}
+.cld-page ol {
+  list-style: decimal;
+}
+.cld-page a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cld-copyfield-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cld-copyfield code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.cld-copyfield button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.cld-copyfield button:hover,
+.cld-copyfield button:focus-visible {
+  border-color: var(--accent);
+}
+.cld-copyfield-message {
+  min-height: 1.5em;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
