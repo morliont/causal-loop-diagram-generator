@@ -6,9 +6,11 @@ export type LimitKind = "diagramWrite" | "dailyCreate" | "siteIp" | "site404";
 /** Rate limits and fuses (spec §9.1). `allow` counts the call and says whether it may go ahead. */
 export interface Limits {
   allow(kind: LimitKind, key: string): Promise<boolean>;
+  /** True when a sliding-window budget is spent. Peeks: counts nothing, creates no key. */
+  exhausted(kind: Exclude<LimitKind, "dailyCreate">, key: string): Promise<boolean>;
 }
 
-export const allowAll: Limits = { allow: async () => true };
+export const allowAll: Limits = { allow: async () => true, exhausted: async () => false };
 
 export interface LimitsConfig {
   /** Writes per diagram per minute. */
@@ -67,6 +69,12 @@ export function createMemoryLimits(
       hits.set(mapKey, recent);
       return allowed;
     },
+    async exhausted(kind, key) {
+      const recent = (hits.get(`${kind}:${key}`) ?? []).filter(
+        (t) => t > clock() - WINDOWS[kind].ms,
+      );
+      return recent.length >= config[kind];
+    },
   };
 }
 
@@ -93,6 +101,10 @@ export function createUpstashLimits(redis: Redis, config: LimitsConfig = DEFAULT
       }
       const { success } = await limiters[kind].limit(key);
       return success;
+    },
+    async exhausted(kind, key) {
+      const { remaining } = await limiters[kind].getRemaining(key);
+      return remaining <= 0;
     },
   };
 }

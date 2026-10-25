@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { findLoops } from "@/analysis/loops";
 import { labelLoops } from "@/analysis/numbering";
 import { applyBatch } from "@/commands/apply";
@@ -94,13 +94,21 @@ describe("createDiagram", () => {
   });
 
   it("refuses when the daily fuse is blown", async () => {
-    const limits: Limits = { allow: async (kind) => kind !== "dailyCreate" };
+    const limits: Limits = { ...allowAll, allow: async (kind) => kind !== "dailyCreate" };
     const d = deps({ limits });
     const res = await createDiagram(d, { title: "T", commands: [] });
     expect(res).toEqual({
       isError: true,
       text: "The diagram tool is busy today. Please try again tomorrow.",
     });
+  });
+
+  it("logs one fixed, content-free warning when the daily fuse trips", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const limits: Limits = { ...allowAll, allow: async (kind) => kind !== "dailyCreate" };
+    await createDiagram(deps({ limits }), { title: "Secret title", commands: [] });
+    expect(warn.mock.calls).toEqual([["daily-create-fuse-tripped"]]);
+    warn.mockRestore();
   });
 
   it("says so when the repository is full", async () => {
@@ -371,9 +379,29 @@ describe("editDiagram", () => {
     expect(bad).toEqual({ isError: true, text: "That is not a diagram link or id." });
   });
 
-  it("refuses when the diagram is being written too fast", async () => {
-    const limits: Limits = { allow: async (kind) => kind !== "diagramWrite" };
+  it("leaves the write limiter alone for an unknown id", async () => {
+    const seen: string[] = [];
+    const limits: Limits = {
+      ...allowAll,
+      allow: async (kind, key) => {
+        seen.push(`${kind}:${key}`);
+        return true;
+      },
+    };
     const res = await editDiagram(deps({ limits }), { diagram: newSharedId(), commands: [] });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain("no longer on the server");
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses when the diagram is being written too fast", async () => {
+    const inner = createMemoryRepo();
+    const created = await createDiagram(deps({ repo: inner }), { title: "T", commands: three });
+    const limits: Limits = { ...allowAll, allow: async (kind) => kind !== "diagramWrite" };
+    const res = await editDiagram(deps({ repo: inner, limits }), {
+      diagram: created.structured!.id,
+      commands: [],
+    });
     expect(res).toEqual({
       isError: true,
       text: "This diagram is changing too fast. Wait a minute and try again.",
@@ -397,6 +425,7 @@ describe("editDiagram", () => {
 
 describe("limit check failures", () => {
   const broken: Limits = {
+    ...allowAll,
     allow: async () => {
       throw new Error("redis down");
     },
@@ -409,8 +438,13 @@ describe("limit check failures", () => {
   });
 
   it("edit_diagram answers with the storage failure text instead of throwing", async () => {
-    const res = await editDiagram(deps({ limits: broken }), {
-      diagram: newSharedId(),
+    const repo = createMemoryRepo();
+    const created = await createDiagram(deps({ repo }), {
+      title: "T",
+      commands: [{ op: "addVariable", tempId: "t1", name: "A", description: "a" }],
+    });
+    const res = await editDiagram(deps({ repo, limits: broken }), {
+      diagram: created.structured!.id,
       commands: [],
     });
     expect(res.isError).toBe(true);

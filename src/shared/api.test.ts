@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentDeps } from "@/agent/tools";
-import { createMemoryLimits, type Limits } from "@/limits/limits";
+import { allowAll, createMemoryLimits, type Limits } from "@/limits/limits";
 import { createEmptyDiagram } from "@/model/diagram";
 import { newUuid } from "@/model/uuid";
 import { apiDelete, apiGet, apiPut as apiPutRaw } from "./api";
@@ -89,7 +89,7 @@ describe("apiGet", () => {
   });
 
   it("returns 503 when the limiter throws", async () => {
-    const limits: Limits = { allow: () => Promise.reject(new Error("redis down")) };
+    const limits: Limits = { ...allowAll, allow: () => Promise.reject(new Error("redis down")) };
     const { deps } = setup({ limits });
     const res = await apiGet(deps, IP, newSharedId(), false);
     expect(res.status).toBe(503);
@@ -171,6 +171,25 @@ describe("apiPut", () => {
     expect((await apiPut(deps, IP, newSharedId(), body)).status).toBe(429);
   });
 
+  it("leaves no write-limiter key behind for an unknown id", async () => {
+    const { deps, repo } = setup();
+    const r = await seed(repo);
+    const keys: string[] = [];
+    const inner = deps.limits;
+    const limits = {
+      ...inner,
+      allow: (kind: Parameters<typeof inner.allow>[0], key: string) => {
+        if (kind === "diagramWrite") keys.push(key);
+        return inner.allow(kind, key);
+      },
+    };
+    const body = { baseRev: 1, diagram: r.diagram };
+    expect((await apiPut({ ...deps, limits }, IP, newSharedId(), body)).status).toBe(404);
+    expect(keys).toEqual([]);
+    expect((await apiPut({ ...deps, limits }, IP, r.id, body)).status).toBe(200);
+    expect(keys).toEqual([r.id]);
+  });
+
   it("shares the per-diagram write limit and refuses the 31st write in a minute", async () => {
     const { deps, repo } = setup();
     const r = await seed(repo);
@@ -193,6 +212,22 @@ describe("apiPut", () => {
       diagram: r.diagram,
     });
     expect(res.status).toBe(503);
+  });
+});
+
+describe("404 budget", () => {
+  it("refuses every request from a spent IP, hits included, until the window resets", async () => {
+    const { deps, repo, tick } = setup();
+    const r = await seed(repo);
+    for (let i = 0; i < 30; i++)
+      expect((await apiGet(deps, IP, newSharedId(), false)).status).toBe(404);
+    expect((await apiGet(deps, IP, newSharedId(), false)).status).toBe(429);
+    expect((await apiGet(deps, IP, r.id, false)).status).toBe(429);
+    expect((await apiGet(deps, IP, r.id, true)).status).toBe(429);
+    expect((await apiDelete(deps, IP, r.id)).status).toBe(429);
+    expect((await apiGet(deps, "198.51.100.1", r.id, false)).status).toBe(200);
+    tick(60 * 60_000 + 1);
+    expect((await apiGet(deps, IP, r.id, false)).status).toBe(200);
   });
 });
 

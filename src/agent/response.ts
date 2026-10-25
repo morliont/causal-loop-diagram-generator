@@ -10,6 +10,8 @@ export interface ToolResponse {
   isError: boolean;
   /** What the model reads (spec §7.2). */
   text: string;
+  /** Size of the diagram's JSON in bytes, for the content-free call log. */
+  bytes?: number;
   structured?: {
     id: string;
     rev: number;
@@ -61,6 +63,7 @@ export function buildResponse(input: ResponseInput): ToolResponse {
   return {
     isError: false,
     text: parts.join("\n"),
+    bytes: new TextEncoder().encode(JSON.stringify(d)).length,
     structured: {
       id: input.id,
       rev: input.rev,

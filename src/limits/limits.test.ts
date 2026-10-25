@@ -28,6 +28,18 @@ describe("memory limits", () => {
     expect(await limits.allow("diagramWrite", "d1")).toBe(true);
   });
 
+  it("exhausted peeks without counting", async () => {
+    const { limits, advance } = setup({ ...DEFAULT_LIMITS, site404: 2 });
+    expect(await limits.exhausted("site404", "ip")).toBe(false);
+    await limits.allow("site404", "ip");
+    expect(await limits.exhausted("site404", "ip")).toBe(false);
+    await limits.allow("site404", "ip");
+    expect(await limits.exhausted("site404", "ip")).toBe(true);
+    expect(await limits.exhausted("site404", "ip")).toBe(true);
+    advance(HOUR);
+    expect(await limits.exhausted("site404", "ip")).toBe(false);
+  });
+
   it("slides the window instead of resetting it", async () => {
     const { limits, advance } = setup();
     for (let i = 0; i < 15; i++) await limits.allow("diagramWrite", "d1");

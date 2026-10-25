@@ -117,6 +117,25 @@ describe("MCP server", () => {
     expect(text).toBe("The diagram could not be stored. Please try again.");
   });
 
+  it("logs one content-free line per tool call: tool, outcome, size", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const client = await connect();
+    await client.callTool({
+      name: "create_diagram",
+      arguments: { title: "Very secret title", commands },
+    });
+    await client.callTool({
+      name: "get_diagram",
+      arguments: { diagram: "AAAAAAAAAAAAAAAAAAAAAA" },
+    });
+    const lines = info.mock.calls.map((c) => String(c[0]));
+    info.mockRestore();
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^mcp: tool=create_diagram outcome=ok bytes=\d+$/);
+    expect(lines[1]).toBe("mcp: tool=get_diagram outcome=error bytes=0");
+    expect(lines.join("\n")).not.toMatch(/secret|Orders|Backlog/);
+  });
+
   it("keeps instructions and descriptions short", () => {
     expect(SERVER_INSTRUCTIONS.length).toBeLessThan(2500);
     expect(SERVER_INSTRUCTIONS).toContain("second and third loop");
@@ -200,6 +219,15 @@ describe("handleMcp", () => {
     expect(text).not.toContain("UPSTASH");
     expect(JSON.parse(text).error).toEqual({ code: -32603, message: "Internal error" });
   });
+
+  it.each(["{}", "[]", '"x"', "null", "1"])(
+    "answers the JSON that is not JSON-RPC %s at once instead of hanging",
+    async (body) => {
+      const res = await handleMcp(post(body), () => deps());
+      expect([400, 202]).toContain(res.status);
+    },
+    2_000,
+  );
 
   it("serves a valid request", async () => {
     const res = await handleMcp(post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'), () =>

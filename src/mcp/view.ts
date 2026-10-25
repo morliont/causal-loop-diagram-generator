@@ -19,20 +19,15 @@ export const VIEW_CSP = { connectDomains: [], resourceDomains: [] };
 const PROTOCOL_VERSION = "2026-01-26";
 
 const STYLE = `
-:root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --line: #d0d7de;
+:root { color-scheme: light; --fg: #1f2328; --muted: #59636e; --line: #d0d7de;
   --accent: #0969da; --accent-fg: #ffffff; }
-:root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d;
   --accent: #4493f8; --accent-fg: #0d1117; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --fg: #e6edf3; --muted: #9198a1; --line: #3d444d;
-    --accent: #4493f8; --accent-fg: #0d1117; }
-}
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
 body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); }
 main { padding: 12px; }
-h1 { font-size: 16px; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
+.linktext { margin: 8px 0 0; overflow-wrap: anywhere; user-select: all; }
 .card { background: #ffffff; border: 1px solid var(--line); border-radius: 8px; padding: 8px;
   overflow: auto; }
 .card svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
@@ -62,10 +57,19 @@ const SCRIPT = `
   function notify(method, params) {
     send({ jsonrpc: "2.0", method: method, params: params || {} });
   }
-  function request(method, params) {
+  function request(method, params, timeoutMs) {
     var id = nextId++;
     send({ jsonrpc: "2.0", id: id, method: method, params: params });
-    return new Promise(function (resolve, reject) { pending[id] = { resolve: resolve, reject: reject }; });
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      if (timeoutMs) {
+        setTimeout(function () {
+          if (!pending[id]) return;
+          delete pending[id];
+          reject(new Error("timeout"));
+        }, timeoutMs);
+      }
+    });
   }
 
   function reportSize() {
@@ -124,7 +128,8 @@ const SCRIPT = `
     if (typeof link !== "string") return null;
     try {
       var url = new URL(link);
-      return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+      var local = url.protocol === "http:" && url.hostname === "localhost";
+      return url.protocol === "https:" || local ? url.href : null;
     } catch (e) {
       return null;
     }
@@ -132,19 +137,23 @@ const SCRIPT = `
 
   function render(result) {
     var data = result && result.structuredContent;
-    if (!data || typeof data !== "object" || result.isError) {
-      var text = result && result.content && result.content[0] && result.content[0].text;
+    if (result && result.isError) {
+      var text = result.content && result.content[0] && result.content[0].text;
       status(typeof text === "string" ? text : "This result has no diagram to show.");
       return;
     }
-    el("title").textContent = typeof data.title === "string" ? data.title : "";
+    if (!data || typeof data !== "object") {
+      status("This result has no diagram to show.");
+      return;
+    }
+    var title = typeof data.title === "string" ? data.title : "";
 
     var picture = el("picture");
     picture.textContent = "";
     var svg = cleanSvg(data.svg);
     if (svg) {
       svg.setAttribute("role", "img");
-      svg.setAttribute("aria-label", "Causal loop diagram: " + el("title").textContent);
+      svg.setAttribute("aria-label", "Causal loop diagram: " + title);
       picture.appendChild(svg);
     } else {
       picture.textContent = "The picture could not be shown.";
@@ -176,20 +185,28 @@ const SCRIPT = `
     if (link) open.setAttribute("href", link);
     else open.removeAttribute("href");
     open.hidden = !link;
+    el("linkText").hidden = true;
 
     el("status").hidden = true;
     el("view").hidden = false;
     reportSize();
   }
 
-  // Ask the host to open the link; the plain target=_blank link is the fallback.
+  // Ask the host to open the link; if it fails or stays silent, show the URL as text.
   el("open").addEventListener("click", function (event) {
     var link = el("open").getAttribute("href");
     if (!link || !canOpenLinks) return;
     event.preventDefault();
-    request("ui/open-link", { url: link }).then(
-      function (result) { if (result && result.isError) window.open(link, "_blank", "noopener"); },
-      function () { window.open(link, "_blank", "noopener"); }
+    function fallback() {
+      window.open(link, "_blank", "noopener");
+      el("linkText").textContent = link;
+      el("linkText").hidden = false;
+      reportSize();
+    }
+    // A host that never answers gets 3 s, then the URL is shown as text to copy.
+    request("ui/open-link", { url: link }, 3000).then(
+      function (result) { if (result && result.isError) fallback(); },
+      fallback
     );
   });
 
@@ -229,6 +246,7 @@ const SCRIPT = `
     canOpenLinks = !!(result && result.hostCapabilities && result.hostCapabilities.openLinks);
     applyContext(result && result.hostContext);
     notify("ui/notifications/initialized");
+    lastHeight = -1; // a size sent before the handshake may have been dropped: send it again
     reportSize();
   }, function () {
     status("This chat app could not start the diagram view. Use the link in the reply instead.");
@@ -248,10 +266,10 @@ const HTML = `<!doctype html>
 <main>
 <p id="status" class="status">Loading the diagram…</p>
 <section id="view" hidden>
-<h1 id="title"></h1>
 <div id="picture" class="card"></div>
 <ul id="loops"></ul>
 <a id="open" class="button" target="_blank" rel="noopener noreferrer">Open and edit</a>
+<p id="linkText" class="linktext" hidden></p>
 </section>
 </main>
 <script>${SCRIPT}</script>
