@@ -3,6 +3,7 @@ import { applyBatch } from "@/commands/apply";
 import { buildSampleDiagram } from "@/sample/supportOverload";
 import {
   copyTitle,
+  suffixTitle,
   deleteSaved,
   listSaved,
   openLatest,
@@ -149,5 +150,12 @@ describe("deleteSaved and copyTitle", () => {
   it("titles a copy within the cap", () => {
     expect(copyTitle("Support overload", 80)).toBe("Support overload (copy)");
     expect(copyTitle("x".repeat(80), 80)).toHaveLength(80);
+  });
+
+  it("adds any suffix within the cap", () => {
+    expect(suffixTitle("Support", " (your version)", 80)).toBe("Support (your version)");
+    const long = suffixTitle("x".repeat(80), " (your version)", 80);
+    expect(long).toHaveLength(80);
+    expect(long.endsWith(" (your version)")).toBe(true);
   });
 });

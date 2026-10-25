@@ -122,9 +122,14 @@ export async function deleteSaved(kv: KeyValueStore, id: string): Promise<Diagra
   return removed;
 }
 
+/** The title with a suffix added, the title shortened so the result stays within `max`. */
+export function suffixTitle(title: string, suffix: string, max: number): string {
+  const base = title.slice(0, Math.max(0, max - suffix.length)).trimEnd();
+  return base ? `${base}${suffix}` : suffix.trim();
+}
+
 /** A copy's title: "<title> (copy)", shortened so it stays within the title cap. */
 export function copyTitle(title: string, max: number): string {
-  const suffix = " (copy)";
-  const base = title.slice(0, Math.max(0, max - suffix.length)).trimEnd();
-  return base ? `${base}${suffix}` : "Copy";
+  const copy = suffixTitle(title, " (copy)", max);
+  return copy === "(copy)" ? "Copy" : copy;
 }

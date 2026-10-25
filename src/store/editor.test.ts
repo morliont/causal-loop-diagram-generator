@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { applyBatch } from "@/commands/apply";
 import type { Command } from "@/commands/schema";
 import { analyseView, structureKey } from "@/canvas/view";
 import { findLoops } from "@/analysis/loops";
@@ -280,5 +281,66 @@ describe("AI steps", () => {
     expect(editorReducer(start, ai("c1", title))).toBe(start);
     const locked = editorReducer(start, { type: "lock", changeSetId: "c2" });
     expect(editorReducer(locked, ai("c1", title))).toBe(locked);
+  });
+});
+
+describe("loadRemote", () => {
+  const sample = buildSampleDiagram();
+  const remote: Diagram = { ...sample, title: "From the server" };
+  const load = (label: "chat" | "elsewhere", diagram = remote): EditorAction => ({
+    type: "loadRemote",
+    diagram,
+    label,
+    changeSetId: "remote-1",
+  });
+
+  it("commits one AI step with the summary and a chat note", () => {
+    const s = editorReducer(startEditor(sample), load("chat"));
+    expect(s.history.present.diagram).toBe(remote);
+    expect(s.history.present.source).toBe("ai");
+    expect(s.history.present.changeSetId).toBe("remote-1");
+    expect(s.history.present.summary?.titleChanged).toBe(true);
+    expect(s.history.past).toHaveLength(1);
+    expect(s.note).toMatchObject({ text: "Updated from the chat: title changed", tone: "info" });
+  });
+
+  it("names another source 'elsewhere'", () => {
+    const s = editorReducer(startEditor(sample), load("elsewhere"));
+    expect(s.note?.text).toBe("Updated elsewhere: title changed");
+  });
+
+  it("joins the change lines with a middle dot", () => {
+    const result = applyBatch(
+      sample,
+      [
+        { op: "removeLink", link: "l1" },
+        { op: "setTitle", title: "Other" },
+      ],
+      { source: "ai", now: NOW },
+    );
+    const s = editorReducer(startEditor(sample), load("chat", result.diagram));
+    expect(s.note?.text).toMatch(/broken · \d/);
+    expect(s.note?.text).not.toContain("\n");
+  });
+
+  it("still loads a revision with no countable change, as one step with a layout note", () => {
+    const touched: Diagram = { ...sample, updatedAt: "2027-01-01T00:00:00.000Z" };
+    const s = editorReducer(startEditor(sample), load("elsewhere", touched));
+    expect(s.history.present.diagram).toBe(touched);
+    expect(s.history.past).toHaveLength(1);
+    expect(s.note?.text).toBe("Updated elsewhere: layout");
+    expect(editorReducer(startEditor(sample), load("chat", touched)).note?.text).toBe(
+      "Updated from the chat: layout",
+    );
+  });
+
+  it("is ignored while locked", () => {
+    const locked = editorReducer(startEditor(sample), { type: "lock", changeSetId: "c1" });
+    expect(editorReducer(locked, load("chat"))).toBe(locked);
+  });
+
+  it("undo returns to the previous diagram", () => {
+    const s = editorReducer(editorReducer(startEditor(sample), load("chat")), { type: "undo" });
+    expect(s.history.present.diagram).toBe(sample);
   });
 });
