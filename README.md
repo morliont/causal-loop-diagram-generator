@@ -35,6 +35,7 @@ Environment variables:
 - Previews: when `VERCEL_ENV` is `preview`, links use `https://${VERCEL_BRANCH_URL}` (or `VERCEL_URL`), whatever `PUBLIC_BASE_URL` says.
 - Logs: one line per MCP tool call, `mcp: tool=<name> outcome=<ok|error|failed> bytes=<diagram size>`; nothing else about the call.
 - Optional limits: `LIMIT_DIAGRAM_WRITE_PER_MIN`, `LIMIT_DAILY_CREATE`, `LIMIT_SITE_IP_PER_MIN`, `LIMIT_SITE_404_PER_HOUR`.
+- Optional alert: `ALERT_WEBHOOK_URL` gets one plain-text POST per day when the daily cap on new diagrams trips (an [ntfy.sh](https://ntfy.sh) topic URL works).
 
 ## Learn More
 
