@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.morliont/loops",
+  "title": "Loops: causal loop diagrams",
+  "description": "Draw causal loop diagrams in the chat and edit them on a shared link.",
+  "version": "1.0.0",
+  "websiteUrl": "https://loops.thijsmorlion.com/connect",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://loops.thijsmorlion.com/mcp"
+    }
+  ]
+}
