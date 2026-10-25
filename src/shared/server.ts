@@ -66,12 +66,30 @@ export function getLimits(): Limits {
   return (globals.__sharedLimits ??= createMemoryLimits(Date.now, limitsConfig()));
 }
 
-/** The public origin without a trailing slash, from PUBLIC_BASE_URL. */
+/**
+ * The public origin without a trailing slash. A Vercel preview uses its own URL (its records
+ * live in the preview database), otherwise PUBLIC_BASE_URL. Missing in production: one error
+ * line naming the variable, then a throw; pages use publicOrigin(), which falls back.
+ */
 export function baseUrl(): string {
+  if (process.env.VERCEL_ENV === "preview") {
+    const host = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+    if (host) return `https://${host}`;
+  }
   const url = process.env.PUBLIC_BASE_URL;
   if (url) return url.replace(/\/+$/, "");
   if (process.env.NODE_ENV === "production") {
+    console.error("PUBLIC_BASE_URL is not set; it is required in production.");
     throw new Error("PUBLIC_BASE_URL must be set in production");
   }
   return "http://localhost:3000";
+}
+
+/** baseUrl(), or undefined when it is not configured: pages then use window.location.origin. */
+export function publicOrigin(): string | undefined {
+  try {
+    return baseUrl();
+  } catch {
+    return undefined;
+  }
 }

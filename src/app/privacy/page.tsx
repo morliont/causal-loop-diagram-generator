@@ -36,8 +36,9 @@ export default function Privacy() {
       </ul>
       <p>
         Your conversations stay with Claude. This site only receives the diagram edits, and our logs
-        hold tool names, timings, status codes and diagram sizes, never names, descriptions or
-        explanations.
+        hold, for each tool call, the tool name, whether it worked and the diagram size in bytes,
+        plus the hosting provider&rsquo;s request log (path, status code, timing). Never names,
+        descriptions or explanations.
       </p>
       <p>
         <Link href="/connect">Connect to Claude</Link>

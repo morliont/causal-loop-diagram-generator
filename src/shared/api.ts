@@ -38,6 +38,12 @@ function unavailable(e: unknown): ApiResult<503> {
 
 const counted = (deps: AgentDeps, kind: LimitKind, key: string) => deps.limits.allow(kind, key);
 
+/** The per-IP gate: the request limit, then a spent 404 budget blocks everything, hits too. */
+async function ipAllowed(deps: AgentDeps, ip: string): Promise<boolean> {
+  if (!(await counted(deps, "siteIp", ip))) return false;
+  return !(await deps.limits.exhausted("site404", ip));
+}
+
 export async function apiGet(
   deps: AgentDeps,
   ip: string,
@@ -45,7 +51,7 @@ export async function apiGet(
   revOnly: boolean,
 ): Promise<ApiResult<200 | 404 | 429 | 503>> {
   try {
-    if (!(await counted(deps, "siteIp", ip))) return tooMany();
+    if (!(await ipAllowed(deps, ip))) return tooMany();
     if (!SHARED_ID.test(id)) return await notFound(deps, ip);
     if (revOnly) {
       const rev = await deps.repo.getRev(id);
@@ -75,7 +81,7 @@ export async function apiPut(
   raw: string | null,
 ): Promise<ApiResult<200 | 400 | 404 | 409 | 413 | 429 | 503 | 507>> {
   try {
-    if (!(await counted(deps, "siteIp", ip))) return tooMany();
+    if (!(await ipAllowed(deps, ip))) return tooMany();
     if (!SHARED_ID.test(id)) return await notFound(deps, ip);
     // `raw` is null when the route already found the body over the cap.
     if (raw === null || new TextEncoder().encode(raw).length > MAX_REQUEST_BYTES) {
@@ -91,10 +97,10 @@ export async function apiPut(
     if (!shape.success) return { status: 400, body: { error: "Expected { baseRev, diagram }." } };
     const loaded = loadDiagram(shape.data.diagram);
     if (!loaded.ok) return { status: 400, body: { error: `Invalid diagram: ${loaded.error}` } };
-    if (!(await counted(deps, "diagramWrite", id))) return tooMany();
-
+    // Existence first: unknown ids must not create limiter keys.
     const current = await deps.repo.get(id);
     if (!current) return await notFound(deps, ip);
+    if (!(await counted(deps, "diagramWrite", id))) return tooMany();
     if (loaded.value.id !== current.diagram.id) {
       return { status: 400, body: { error: "The diagram id does not match the shared diagram." } };
     }
@@ -133,7 +139,7 @@ export async function apiDelete(
   id: string,
 ): Promise<ApiResult<204 | 404 | 429 | 503>> {
   try {
-    if (!(await counted(deps, "siteIp", ip))) return tooMany();
+    if (!(await ipAllowed(deps, ip))) return tooMany();
     if (!SHARED_ID.test(id)) return await notFound(deps, ip);
     if (!(await deps.repo.remove(id))) return await notFound(deps, ip);
     return { status: 204 };

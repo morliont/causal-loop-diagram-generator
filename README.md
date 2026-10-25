@@ -31,6 +31,9 @@ Environment variables:
 
 - `PUBLIC_BASE_URL`: the public origin, for example `https://loops.thijsmorlion.com`, without a trailing slash. Required in production; in production, requests on a `*.vercel.app` host are redirected to it by `src/proxy.ts`.
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: the Upstash Redis store. Required in production. Without them outside production, an in-memory store is used.
+- Alert: when the daily creation limit trips, `create_diagram` logs the fixed line `daily-create-fuse-tripped` (a warning, no content). Match that exact string in a Vercel log alert.
+- Previews: when `VERCEL_ENV` is `preview`, links use `https://${VERCEL_BRANCH_URL}` (or `VERCEL_URL`), whatever `PUBLIC_BASE_URL` says.
+- Logs: one line per MCP tool call, `mcp: tool=<name> outcome=<ok|error|failed> bytes=<diagram size>`; nothing else about the call.
 - Optional limits: `LIMIT_DIAGRAM_WRITE_PER_MIN`, `LIMIT_DAILY_CREATE`, `LIMIT_SITE_IP_PER_MIN`, `LIMIT_SITE_404_PER_HOUR`.
 
 ## Learn More

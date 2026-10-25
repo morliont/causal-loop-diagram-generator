@@ -106,7 +106,7 @@ function fields(r: SharedRecord): string[] {
 }
 
 /**
- * Upstash Redis repository. Keys are `${prefix}diagram:{id}`. The record cap counts every
+ * Upstash Redis repository. Keys are `${prefix}shared:{id}`. The record cap counts every
  * key in the database (DBSIZE), rate-limit keys included: an accepted approximation. With
  * a non-empty `prefix` (tests, so runs do not see each other) only keys under it count.
  */
@@ -115,7 +115,7 @@ export function createRedisRepo(
   opts: { maxRecords: number; prefix?: string },
 ): SharedRepo {
   const prefix = opts.prefix ?? "";
-  const keyOf = (id: string) => `${prefix}diagram:${id}`;
+  const keyOf = (id: string) => `${prefix}shared:${id}`;
 
   /** Maps a full or over-quota database to "full"; anything else is a real failure. */
   async function guarded<T>(run: () => Promise<T>, onFull: T): Promise<T> {

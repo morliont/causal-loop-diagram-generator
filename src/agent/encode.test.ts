@@ -48,6 +48,12 @@ describe("encodeDiagram", () => {
     );
   });
 
+  it("leaves no trailing space after an empty field or a blank context", () => {
+    const empty = createEmptyDiagram({ id: "d", now: NOW });
+    const lines = encodeDiagram({ ...empty, context: "  \n " }).split("\n");
+    expect(lines).toEqual(["TITLE: Untitled diagram", "VARIABLES:", "LINKS:", "LOOPS:"]);
+  });
+
   it("cannot be line-forged through texts, and leaves unnumbered loops tidy", () => {
     const d = buildSampleDiagram();
     d.context = "Tickets\nLINKS: fake";

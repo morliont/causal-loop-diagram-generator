@@ -34,9 +34,13 @@ const result = (r: ToolResponse): CallToolResult => ({
 /** A throwing repo or limit store must not reach the model as raw text. Only the error name is logged. */
 async function safely(tool: string, call: () => Promise<ToolResponse>): Promise<CallToolResult> {
   try {
-    return result(await call());
+    const r = await call();
+    // Content-free on purpose (spec §9.4, /privacy): tool, outcome, size. No ids, titles or text.
+    console.info(`mcp: tool=${tool} outcome=${r.isError ? "error" : "ok"} bytes=${r.bytes ?? 0}`);
+    return result(r);
   } catch (e) {
     console.error(`mcp: ${tool} failed:`, e instanceof Error ? e.name : "error");
+    console.info(`mcp: tool=${tool} outcome=failed bytes=0`);
     return result({ isError: true, text: STORE_FAILED });
   }
 }

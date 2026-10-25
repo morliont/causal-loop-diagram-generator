@@ -2,21 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CopyField } from "@/components/CopyField";
-import { baseUrl } from "@/shared/server";
+import { publicOrigin } from "@/shared/server";
 
 export const metadata: Metadata = {
   title: "Connect to Claude · Causal Loop Diagram Generator",
   description: "Add the connector to Claude so it can draw causal loop diagrams for you.",
 };
-
-/** The public origin, or undefined when it is not configured. */
-function publicOrigin(): string | undefined {
-  try {
-    return baseUrl();
-  } catch {
-    return undefined;
-  }
-}
 
 export default async function Connect() {
   // The public origin comes from the environment at request time, not at build time.

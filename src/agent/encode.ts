@@ -20,13 +20,18 @@ export function encodeDiagram(d: Diagram): string {
   const variables = Object.values(d.variables).sort((a, b) => compareIds(a.id, b.id));
   const links = Object.values(d.links).sort((a, b) => compareIds(a.id, b.id));
 
+  /** "NAME: value", with no trailing space when the value is empty. */
+  const field = (name: string, value: string) => (value ? `${name}: ${value}` : `${name}:`);
   const lines = [`TITLE: ${flat(d.title)}`];
-  if (d.context) lines.push(`CONTEXT: ${flat(d.context)}`);
-  lines.push(`VARIABLES: ${variables.map((v) => `${v.id} ${flat(v.name)}`).join(" | ")}`);
+  if (flat(d.context ?? "")) lines.push(`CONTEXT: ${flat(d.context ?? "")}`);
+  lines.push(field("VARIABLES", variables.map((v) => `${v.id} ${flat(v.name)}`).join(" | ")));
   lines.push(
-    `LINKS: ${links
-      .map((l) => `${l.id} ${l.from}>${l.to} ${l.polarity}${l.delay ? " delay" : ""}`)
-      .join(" | ")}`,
+    field(
+      "LINKS",
+      links
+        .map((l) => `${l.id} ${l.from}>${l.to} ${l.polarity}${l.delay ? " delay" : ""}`)
+        .join(" | "),
+    ),
   );
   const loopText = loops
     .map(
@@ -35,7 +40,10 @@ export function encodeDiagram(d: Diagram): string {
     )
     .join(" | ");
   lines.push(
-    `LOOPS: ${[loopText, analysis.complete ? "" : "partially analysed"].filter(Boolean).join(" | ")}`,
+    field(
+      "LOOPS",
+      [loopText, analysis.complete ? "" : "partially analysed"].filter(Boolean).join(" | "),
+    ),
   );
   return lines.join("\n");
 }

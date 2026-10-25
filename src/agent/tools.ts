@@ -58,6 +58,8 @@ export async function createDiagram(
   const fuse = await checkLimit(deps, "dailyCreate", "global");
   if (fuse === "failed") return errorResponse(STORE_FAILED);
   if (fuse === "denied") {
+    // A fixed line a log alert can match (README, env section). No content.
+    console.warn("daily-create-fuse-tripped");
     return errorResponse("The diagram tool is busy today. Please try again tomorrow.");
   }
   const now = deps.now();
@@ -177,6 +179,14 @@ export async function editDiagram(
   const ref = parseSharedRef(input.diagram);
   if (!ref.ok) return errorResponse(ref.error);
   const id = ref.value;
+  // Unknown ids must not create limiter keys (random-id probes), so existence comes first.
+  let known: number | null;
+  try {
+    known = await deps.repo.getRev(id);
+  } catch {
+    return errorResponse(STORE_FAILED);
+  }
+  if (known === null) return errorResponse(GONE);
   const writes = await checkLimit(deps, "diagramWrite", id);
   if (writes === "failed") return errorResponse(STORE_FAILED);
   if (writes === "denied") {

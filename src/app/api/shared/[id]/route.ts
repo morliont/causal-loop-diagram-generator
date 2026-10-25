@@ -1,7 +1,7 @@
 import type { AgentDeps } from "@/agent/tools";
 import { apiDelete, apiGet, apiPut, MAX_REQUEST_BYTES } from "@/shared/api";
 import { readCapped } from "@/shared/readCapped";
-import { baseUrl, getLimits, getRepo } from "@/shared/server";
+import { getLimits, getRepo } from "@/shared/server";
 
 export const maxDuration = 30;
 
@@ -33,7 +33,7 @@ function guarded(run: (req: Request, id: string, deps: AgentDeps) => Promise<Res
         repo: getRepo(),
         limits: getLimits(),
         now: () => new Date().toISOString(),
-        baseUrl: baseUrl(),
+        baseUrl: "", // the site API never builds links
       };
       const { id } = await ctx.params;
       return await run(req, id, deps);
