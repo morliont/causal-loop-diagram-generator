@@ -39,8 +39,8 @@ export default async function Connect() {
         <li>Start a chat and describe a situation you want to understand.</li>
       </ol>
       <p>
-        In a Claude Team or Enterprise organization, only an owner can add custom connectors.
-        Ask yours to add it for the team.
+        In a Claude Team or Enterprise organization, only an owner can add custom connectors. Ask
+        yours to add it for the team.
       </p>
 
       <h2>Other assistants</h2>
