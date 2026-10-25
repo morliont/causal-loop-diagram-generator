@@ -9,6 +9,14 @@ export const metadata: Metadata = {
   description: "Add the connector to Claude so it can draw causal loop diagrams for you.",
 };
 
+/** Claude Desktop runs local servers only; mcp-remote bridges to this one. */
+function desktopConfig(url: string): string {
+  const config = {
+    mcpServers: { loops: { command: "npx", args: ["-y", "mcp-remote", url] } },
+  };
+  return JSON.stringify(config, null, 2);
+}
+
 export default async function Connect() {
   // The public origin comes from the environment at request time, not at build time.
   await connection();
@@ -40,8 +48,42 @@ export default async function Connect() {
       </ol>
       <p>
         In a Claude Team or Enterprise organization, only an owner can add custom connectors. Ask
-        yours to add it for the team.
+        yours to add it for the team, or use one of the setups below.
       </p>
+
+      {origin && (
+        <>
+          <h2>Claude Code</h2>
+          <p>Run this in a terminal, then start a new Claude Code session:</p>
+          <CopyField
+            value={`claude mcp add --scope user --transport http loops ${origin}/mcp`}
+            label="Claude Code command"
+          />
+
+          <h2>Claude Desktop</h2>
+          <p>
+            Claude Desktop also reads servers from its config file. It needs{" "}
+            <a href="https://nodejs.org">Node.js</a> installed.
+          </p>
+          <ol>
+            <li>
+              In Claude Desktop, go to Settings, then Developer, and choose Edit Config. This opens{" "}
+              <code>claude_desktop_config.json</code>.
+            </li>
+            <li>
+              Add the <code>loops</code> entry below under <code>mcpServers</code> and save.
+            </li>
+            <li>Quit and reopen Claude Desktop.</li>
+          </ol>
+          <pre>
+            <code>{desktopConfig(`${origin}/mcp`)}</code>
+          </pre>
+          <p>
+            Your organization&rsquo;s settings can still block these servers. The diagram view in
+            the chat depends on the app; the link to open the diagram here always works.
+          </p>
+        </>
+      )}
 
       <h2>Other assistants</h2>
       <p>ChatGPT: coming later.</p>
