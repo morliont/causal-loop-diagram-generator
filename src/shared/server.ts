@@ -29,10 +29,13 @@ function limitsConfig(): LimitsConfig {
 }
 
 function upstash(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // The Vercel marketplace integration may name them KV_REST_API_*.
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
   if (url && token) return new Redis({ url, token });
-  if (process.env.NODE_ENV === "production") {
+  // Previews run as production but have no database of their own (one free Upstash
+  // database, for production): they keep shared diagrams in memory.
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") {
     throw new Error(
       "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set in production",
     );
@@ -47,7 +50,7 @@ const globals = globalThis as typeof globalThis & {
   __sharedLimits?: Limits;
 };
 
-/** Upstash when configured, otherwise in memory (development and tests only). */
+/** Upstash when configured, otherwise in memory (development, previews and tests). */
 export function getRepo(): SharedRepo {
   const redis = upstash();
   if (redis) {

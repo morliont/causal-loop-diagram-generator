@@ -32,14 +32,16 @@ export default async function Connect() {
       )}
 
       <h2>Claude</h2>
-      {/* To be checked against the real Claude UI and plans after the Task 9 spike. */}
       <ol>
         <li>Open Claude and go to Settings, then Connectors.</li>
         <li>Choose to add a custom connector.</li>
         <li>Paste the URL above and save.</li>
         <li>Start a chat and describe a situation you want to understand.</li>
       </ol>
-      <p>Custom connectors are available on Claude&rsquo;s paid plans.</p>
+      <p>
+        In a Claude Team or Enterprise organization, only an owner can add custom connectors.
+        Ask yours to add it for the team.
+      </p>
 
       <h2>Other assistants</h2>
       <p>ChatGPT: coming later.</p>
