@@ -38,11 +38,11 @@ keeps returning.
 
 ## Tools
 
-| Tool             | What it does                                                                                              | Annotations            |
-| ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `create_diagram` | Creates a diagram from a title, optional context and a batch of commands; stores it on a new shared link. | destructiveHint: false |
-| `edit_diagram`   | Applies a batch of changes to an existing diagram by id or link; can remove variables or links.           | destructiveHint: true  |
-| `get_diagram`    | Reads the latest version of a diagram, including edits made on the site.                                  | readOnlyHint: true     |
+| Tool             | What it does                                                                                              | Annotations                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `create_diagram` | Creates a diagram from a title, optional context and a batch of commands; stores it on a new shared link. | title “Create diagram”; destructive false, idempotent false, open world false |
+| `edit_diagram`   | Applies a batch of changes to an existing diagram by id or link; can remove variables or links.           | title “Edit diagram”; destructive true, idempotent false, open world false    |
+| `get_diagram`    | Reads the latest version of a diagram, including edits made on the site.                                  | title “Read diagram”; read-only true, idempotent true, open world false       |
 
 ## Data handling
 
@@ -59,11 +59,11 @@ keeps returning.
 
 ## Before submitting
 
-- [ ] Add a `title` and the remaining annotations (`openWorldHint`, `idempotentHint`) to each
+- [x] Add a `title` and the remaining annotations (`openWorldHint`, `idempotentHint`) to each
       tool.
-- [ ] Merge the mcp-handler 2 / ext-apps 2 migration and re-check production.
+- [x] Merge the mcp-handler 2 / ext-apps 2 migration and re-check production.
 - [ ] Test end to end with a personal account in claude.ai (web) and Claude Desktop.
 - [ ] Fill in the support contact and logo.
 - [ ] Decide whether open-link editing is acceptable for a directory listing, or add an
       optional read-only share link first.
-- [ ] Publish `server.json` to the MCP Registry (`mcp-publisher publish`).
+- [x] Publish `server.json` to the MCP Registry (`mcp-publisher publish`).
