@@ -3,8 +3,7 @@ import {
   registerAppResource,
   registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   STORE_FAILED,
@@ -71,11 +70,11 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     "create_diagram",
     {
       description: TOOL_DESCRIPTIONS.create_diagram,
-      inputSchema: {
+      inputSchema: z.object({
         title: z.string().min(1).max(CAPS.titleLength),
         context: z.string().max(CAPS.contextLength).optional(),
         commands,
-      },
+      }),
       annotations: { destructiveHint: false },
       _meta: showsView,
     },
@@ -86,7 +85,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     "edit_diagram",
     {
       description: TOOL_DESCRIPTIONS.edit_diagram,
-      inputSchema: { diagram, commands },
+      inputSchema: z.object({ diagram, commands }),
       annotations: { destructiveHint: true },
       _meta: showsView,
     },
@@ -97,7 +96,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
     "get_diagram",
     {
       description: TOOL_DESCRIPTIONS.get_diagram,
-      inputSchema: { diagram },
+      inputSchema: z.object({ diagram }),
       annotations: { readOnlyHint: true },
       _meta: showsView,
     },
