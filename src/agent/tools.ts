@@ -10,6 +10,7 @@ import type { Limits } from "@/limits/limits";
 import type { Diagram } from "@/model/schema";
 import { newSharedId, parseSharedRef, pushWriter, type SharedRecord } from "@/shared/record";
 import type { SharedRepo } from "@/shared/repo";
+import { alertOncePerDay } from "@/shared/alert";
 import { changeLine } from "./encode";
 import { buildResponse, errorResponse, type ToolResponse } from "./response";
 
@@ -60,6 +61,10 @@ export async function createDiagram(
   if (fuse === "denied") {
     // A fixed line a log alert can match (README, env section). No content.
     console.warn("daily-create-fuse-tripped");
+    await alertOncePerDay(
+      "daily-create-fuse",
+      "Loops: the daily cap on new diagrams was reached. New diagrams are refused until tomorrow.",
+    );
     return errorResponse("The diagram tool is busy today. Please try again tomorrow.");
   }
   const now = deps.now();
