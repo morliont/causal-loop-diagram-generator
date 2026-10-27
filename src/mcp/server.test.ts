@@ -234,6 +234,30 @@ describe("handleMcp", () => {
     2_000,
   );
 
+  it("ends a 2026-07-28 subscriptions/listen stream at once instead of holding it open", async () => {
+    const version = "2026-07-28";
+    const req = post(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "listen:0",
+        method: "subscriptions/listen",
+        params: {
+          notifications: { toolsListChanged: true, resourcesListChanged: true },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+    );
+    req.headers.set("mcp-protocol-version", version);
+    req.headers.set("mcp-method", "subscriptions/listen");
+    const res = await handleMcp(req, () => deps());
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('"resultType":"complete"');
+  }, 2_000);
+
   it("serves a valid request", async () => {
     const res = await handleMcp(post('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'), () =>
       deps(),
