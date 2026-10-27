@@ -7,8 +7,11 @@ updates:
     cooldown:
       default-days: 3
     groups:
+      # Minor and patch updates together; each major gets its own PR, so one breaking major
+      # never holds back the safe updates.
       all-dependencies:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
