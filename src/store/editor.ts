@@ -5,6 +5,7 @@ import { applyBatch, type Source } from "@/commands/apply";
 import type { Command } from "@/commands/schema";
 import { summarize, type ChangeSummary } from "@/commands/summary";
 import { placeBatch } from "@/layout/placeBatch";
+import { tidyDiagram } from "@/layout/tidy";
 import type { Diagram } from "@/model/schema";
 import { commit, redo, startHistory, undo, type History } from "./history";
 import { loopNote } from "./notes";
@@ -57,6 +58,8 @@ export type EditorAction =
    * `changeSetId` is passed in, like `now`, so the reducer stays pure.
    */
   | { type: "loadRemote"; diagram: Diagram; label: "chat" | "elsewhere"; changeSetId: string }
+  /** Tidy up (spec §7): every variable laid out again and every bend reset, as one step. */
+  | { type: "tidy"; now: string }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "note"; text: string; tone: EditorNote["tone"] }
@@ -140,6 +143,21 @@ export function editorReducer(s: EditorState, action: EditorAction): EditorState
         history: commit(s.history, step),
         discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
         note: withNote(s, `Updated ${source}: ${counts}`, "info"),
+      };
+    }
+    case "tidy": {
+      if (isLocked(s)) return s;
+      const before = s.history.present.diagram;
+      const tidied = tidyDiagram(before, findLoops(before));
+      // Already tidy: no step, so undo does not land on an identical diagram.
+      if (JSON.stringify(tidied) === JSON.stringify(before)) return s;
+      const step: Step = { diagram: { ...tidied, updatedAt: action.now }, source: "user" };
+      const dropped = changeSets(s.history.future).filter((id) => !s.discarded.includes(id));
+      return {
+        ...s,
+        history: commit(s.history, step),
+        note: withNote(s, "Tidied up the layout.", "info"),
+        discarded: dropped.length ? [...s.discarded, ...dropped] : s.discarded,
       };
     }
     case "undo":
