@@ -151,6 +151,39 @@ describe("editorReducer", () => {
   });
 });
 
+describe("tidy", () => {
+  const tidy: EditorAction = { type: "tidy", now: NOW };
+  const messy = () =>
+    editorReducer(
+      startEditor(buildSampleDiagram()),
+      apply(
+        { op: "moveVariable", variable: "v1", position: { col: 90, row: 3 } },
+        { op: "setLinkBend", link: "l1", bend: 0.8 },
+      ),
+    );
+
+  it("lays every variable out again and resets every bend, as one undoable step", () => {
+    const before = messy();
+    const after = editorReducer(before, tidy);
+    const d = after.history.present.diagram;
+    const expected = tidyDiagram(before.history.present.diagram, findLoops(d));
+    expect(d.variables).toEqual(expected.variables);
+    expect(Object.values(d.links).every((l) => l.bend === undefined)).toBe(true);
+    expect(d.updatedAt).toBe(NOW);
+    expect(after.history.past).toHaveLength(before.history.past.length + 1);
+    expect(after.note?.text).toBe("Tidied up the layout.");
+    const undone = editorReducer(after, { type: "undo" });
+    expect(undone.history.present.diagram).toBe(before.history.present.diagram);
+  });
+
+  it("adds no step when the diagram is already tidy, and is ignored while locked", () => {
+    const tidied = editorReducer(messy(), tidy);
+    expect(editorReducer(tidied, tidy)).toBe(tidied);
+    const locked = editorReducer(messy(), { type: "lock", changeSetId: "c1" });
+    expect(editorReducer(locked, tidy)).toBe(locked);
+  });
+});
+
 describe("AI steps", () => {
   const ai = (changeSetId: string, ...commands: Command[]): EditorAction => ({
     type: "apply",
