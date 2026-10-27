@@ -21,6 +21,10 @@ export async function handleMcp(req: Request, resolveDeps: () => AgentDeps): Pro
   const handler = createMcpHandler((server) => registerTools(server, deps), {
     serverInfo: { name: "loops", version: "1.0.0" },
     instructions: SERVER_INSTRUCTIONS,
+    // Nothing here ever changes the tool or resource lists, so no list_changed notifications.
+    // The SDK would otherwise advertise them, and a 2026-07-28 client then holds a
+    // subscriptions/listen stream open until the platform kills the function at maxDuration.
+    capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
   });
   return handler(checked);
 }
