@@ -393,6 +393,10 @@ function Editor({
     },
     [dispatch],
   );
+  const onTidy = useCallback(
+    () => dispatch({ type: "tidy", now: new Date().toISOString() }),
+    [dispatch],
+  );
   const onNote = useCallback(
     (text: string, tone: EditorNote["tone"]) => {
       dispatch({ type: "note", text, tone });
@@ -486,6 +490,7 @@ function Editor({
           onCommands={onCommands}
           onNote={onNote}
           onDraggingChange={setDragging}
+          onTidy={onTidy}
         />
         {/* Spec §7 loop notes: what the last edit did to the loops, or why it failed. */}
         <div className="cld-note-region" role="status" aria-live="polite">

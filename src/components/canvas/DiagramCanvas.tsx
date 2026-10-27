@@ -4,6 +4,7 @@ import {
   Background,
   BackgroundVariant,
   BaseEdge,
+  ControlButton,
   Controls,
   Handle,
   useConnection,
@@ -199,9 +200,12 @@ export function DiagramCanvas({
   onCommands,
   onNote,
   onDraggingChange,
+  onTidy,
 }: {
   diagram: Diagram;
   onCommands: (commands: Command[]) => void;
+  /** Tidy up: lays the whole diagram out again as one undoable step. */
+  onTidy: () => void;
   /** Shows a short message under the canvas, e.g. why a link cannot be drawn. */
   onNote: (text: string, tone: "info" | "error") => void;
   /** Told when a drag starts and ends, so undo can wait until the box is dropped. */
@@ -288,6 +292,14 @@ export function DiagramCanvas({
   const onInit = useCallback((instance: ReactFlowInstance<VariableNode, ArcEdge>) => {
     flow.current = instance;
   }, []);
+  // After Tidy up the boxes land elsewhere: fit the view once the new layout is drawn.
+  const fitAfterTidy = useRef(false);
+  const fitTidied = useCallback(() => {
+    if (!fitAfterTidy.current) return;
+    fitAfterTidy.current = false;
+    void flow.current?.fitView({ ...fitViewOptions, duration: 300 });
+  }, [fitViewOptions]);
+  useEffect(fitTidied, [diagram, fitTidied]);
   const reveal = (next: NonNullable<Selection>) => {
     const canvas = canvasRef.current;
     const ids =
@@ -575,7 +587,25 @@ export function DiagramCanvas({
           minZoom={MIN_ZOOM}
         >
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
-          <Controls showInteractive={false} fitViewOptions={fitViewOptions} />
+          <Controls showInteractive={false} fitViewOptions={fitViewOptions}>
+            <ControlButton
+              onClick={() => {
+                fitAfterTidy.current = true;
+                onTidy();
+                // An already tidy diagram does not change: fit anyway, and clear the flag.
+                setTimeout(fitTidied, 0);
+              }}
+              title="Tidy up the layout"
+              aria-label="Tidy up the layout"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden>
+                <rect x="1.5" y="1.5" width="5" height="5" rx="1" />
+                <rect x="9.5" y="1.5" width="5" height="5" rx="1" />
+                <rect x="1.5" y="9.5" width="5" height="5" rx="1" />
+                <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
+              </svg>
+            </ControlButton>
+          </Controls>
           <ViewportPortal>
             {visibleMarkers(view.markers, active).map((m) => {
               const text = m.label || (m.type === "R" ? "Reinforcing" : "Balancing");
