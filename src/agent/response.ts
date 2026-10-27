@@ -5,6 +5,7 @@ import { diagramSvg } from "@/export/svg";
 import { compareIds } from "@/model/ids";
 import type { Diagram } from "@/model/schema";
 import { encodeDiagram } from "./encode";
+import { diagramHints } from "./hints";
 
 export interface ToolResponse {
   isError: boolean;
@@ -22,6 +23,8 @@ export interface ToolResponse {
     loops: { label: string; type: "R" | "B"; name?: string; variables: string[] }[];
     changeLine: string;
     rejected: { index: number; reason: string }[];
+    /** Next-step hints for the model; empty when there is nothing to suggest. */
+    hints: string[];
     /** The §7.3 change line, when present. */
     siteEdits?: string;
     svg: string;
@@ -57,9 +60,12 @@ export function buildResponse(input: ResponseInput): ToolResponse {
   if (siteEdits !== undefined) {
     parts.push(`${SITE_EDITS_NOTE}\n${siteEdits}\nWork from the current diagram below.`, "");
   }
-  parts.push(encodeDiagram(d), "", `Open and edit: ${input.link}`, DATA_NOTICE);
-
   const loops = labelLoops(d, findLoops(d));
+  const hints = diagramHints(d, loops);
+  parts.push(encodeDiagram(d), "");
+  if (hints.length > 0) parts.push("Next steps:", ...hints.map((h) => `- ${h}`), "");
+  parts.push(`Open and edit: ${input.link}`, DATA_NOTICE);
+
   return {
     isError: false,
     text: parts.join("\n"),
@@ -83,6 +89,7 @@ export function buildResponse(input: ResponseInput): ToolResponse {
       })),
       changeLine: input.changeLine,
       rejected: input.rejected.map(({ index, reason }) => ({ index, reason })),
+      hints,
       ...(siteEdits !== undefined ? { siteEdits } : {}),
       svg: diagramSvg(d).svg,
     },
