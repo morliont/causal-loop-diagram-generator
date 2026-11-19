@@ -3,6 +3,3 @@ ignoredBuiltDependencies:
   - unrs-resolver
 
 minimumReleaseAge: 4320
-
-minimumReleaseAgeExclude:
-  - "@napi-rs/wasm-runtime@1.2.5"
