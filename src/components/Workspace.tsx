@@ -237,7 +237,7 @@ export function Workspace({ sharedId, shareOrigin }: { sharedId?: string; shareO
     );
   if (!opened)
     return (
-      <main className="flex h-dvh flex-col">
+      <main className="flex min-h-0 flex-1 flex-col">
         <header className="cld-header">
           <p>Opening…</p>
         </header>
@@ -418,7 +418,7 @@ function Editor({
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
   return (
-    <main className="flex h-dvh flex-col">
+    <main className="flex min-h-0 flex-1 flex-col">
       <header className="cld-header">
         <h1 className="sr-only">{diagram.title}</h1>
         <TitleField

@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
+import {
+  GLAMA_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_OPEN_GRAPH,
+  SITE_TWITTER,
+} from "./site-metadata";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,15 +21,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Causal Loop Diagram Generator",
-  description: "Turn what you observe into causal loop diagrams.",
+  // Relative canonical and preview URLs resolve against the public site, not the build host.
+  metadataBase: new URL(process.env.PUBLIC_BASE_URL || "http://localhost:3000"),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  openGraph: SITE_OPEN_GRAPH,
+  twitter: SITE_TWITTER,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col">
         {children}
+        <footer className="cld-footer">
+          <a href={GLAMA_URL} target="_blank" rel="noopener noreferrer">
+            Loops on Glama
+          </a>
+        </footer>
         <SiteAnalytics />
       </body>
     </html>
