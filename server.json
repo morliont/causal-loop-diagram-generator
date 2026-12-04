@@ -3,8 +3,12 @@
   "name": "io.github.morliont/loops",
   "title": "Loops: causal loop diagrams",
   "description": "Draw causal loop diagrams in the chat and edit them on a shared link.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://loops.thijsmorlion.com/connect",
+  "repository": {
+    "url": "https://github.com/morliont/causal-loop-diagram-generator",
+    "source": "github"
+  },
   "remotes": [
     {
       "type": "streamable-http",
