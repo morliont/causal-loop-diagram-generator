@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CopyField } from "@/components/CopyField";
+import { pageMetadata } from "@/app/site-metadata";
 import { publicOrigin } from "@/shared/server";
 
-export const metadata: Metadata = {
-  title: "Connect to Claude · Causal Loop Diagram Generator",
+export const metadata: Metadata = pageMetadata({
+  title: "Connect to Claude",
   description: "Add the connector to Claude so it can draw causal loop diagrams for you.",
-};
+  path: "/connect",
+});
 
 /** Claude Desktop runs local servers only; mcp-remote bridges to this one. */
 function desktopConfig(url: string): string {
