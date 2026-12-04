@@ -7,6 +7,7 @@ import { SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS } from "./instructions";
 import { checkRequest, MAX_BODY_BYTES } from "./guards";
 import { handleMcp } from "./handle";
 import { buildMcpServer } from "./server";
+import { SERVER_VERSION } from "./version";
 
 const deps = (): AgentDeps => ({
   repo: createMemoryRepo(),
@@ -39,6 +40,13 @@ const commands = [
 type Structured = { id: string; rev: number; link: string; loops: unknown[] };
 
 describe("MCP server", () => {
+  it("reports the package version, not a hard-coded one", async () => {
+    expect((await connect()).getServerVersion()).toEqual({
+      name: "loops",
+      version: SERVER_VERSION,
+    });
+  });
+
   it("lists exactly the three tools with descriptions and annotations", async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -264,5 +272,30 @@ describe("handleMcp", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("create_diagram");
+  });
+
+  it("answers initialize with the package version, not a hard-coded one", async () => {
+    const res = await handleMcp(
+      post(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: "2026-07-28",
+            capabilities: {},
+            clientInfo: { name: "test", version: "1" },
+          },
+        }),
+      ),
+      () => deps(),
+    );
+    expect(res.status).toBe(200);
+    // Streamable HTTP answers on an SSE stream: one "data: <json>" line per message.
+    const data = (await res.text()).split("\n").find((line) => line.startsWith("data: "));
+    const message = JSON.parse(data?.slice("data: ".length) ?? "null") as {
+      result: { serverInfo: unknown };
+    };
+    expect(message.result.serverInfo).toEqual({ name: "loops", version: SERVER_VERSION });
   });
 });

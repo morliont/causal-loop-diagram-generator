@@ -3,6 +3,7 @@ import type { AgentDeps } from "@/agent/tools";
 import { checkRequest, jsonRpcError } from "./guards";
 import { SERVER_INSTRUCTIONS } from "./instructions";
 import { registerTools } from "./server";
+import { SERVER_VERSION } from "./version";
 
 /**
  * Guards, then the stateless MCP handler. Dependencies are resolved before the handler runs,
@@ -19,7 +20,7 @@ export async function handleMcp(req: Request, resolveDeps: () => AgentDeps): Pro
     return jsonRpcError(500, -32603, "Internal error");
   }
   const handler = createMcpHandler((server) => registerTools(server, deps), {
-    serverInfo: { name: "loops", version: "1.0.0" },
+    serverInfo: { name: "loops", version: SERVER_VERSION },
     instructions: SERVER_INSTRUCTIONS,
     // Nothing here ever changes the tool or resource lists, so no list_changed notifications.
     // The SDK would otherwise advertise them, and a 2026-07-28 client then holds a
