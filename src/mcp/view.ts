@@ -1,3 +1,5 @@
+import { SERVER_VERSION } from "./version";
+
 /**
  * The in-chat diagram view (spec §7.4): one self-contained MCP Apps page that hosts render in a
  * sandboxed iframe with each tool result. Protocol: MCP Apps 2026-01-26
@@ -239,7 +241,7 @@ const SCRIPT = `
   }
 
   request("ui/initialize", {
-    appInfo: { name: "loops-diagram", version: "1.0.0" },
+    appInfo: { name: "loops-diagram", version: "${SERVER_VERSION}" },
     appCapabilities: {},
     protocolVersion: "${PROTOCOL_VERSION}"
   }).then(function (result) {

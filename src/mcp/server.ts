@@ -16,6 +16,7 @@ import type { ToolResponse } from "@/agent/response";
 import { aiCommandSchema } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
 import { SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS } from "./instructions";
+import { SERVER_VERSION } from "./version";
 import { VIEW_CSP, VIEW_URI, viewHtml } from "./view";
 
 const commands = z.array(aiCommandSchema).max(CAPS.maxBatchCommands);
@@ -110,7 +111,7 @@ export function registerTools(server: McpServer, deps: AgentDeps): void {
 
 export function buildMcpServer(deps: AgentDeps): McpServer {
   const server = new McpServer(
-    { name: "loops", version: "1.0.0" },
+    { name: "loops", version: SERVER_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
   );
   registerTools(server, deps);
