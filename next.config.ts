@@ -1,14 +1,15 @@
 import type { NextConfig } from "next";
 
 // Next's own inline scripts need 'unsafe-inline' without nonces; the feedback form comes
-// from Tally. Development is left out: the dev server needs eval.
+// from Tally, events go to PostHog's EU ingestion host. Development is left out: the dev
+// server needs eval.
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://tally.so",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self' https://tally.so",
+  "connect-src 'self' https://tally.so https://eu.i.posthog.com https://eu-assets.i.posthog.com https://eu.posthog.com",
   "frame-src https://tally.so",
   "frame-ancestors 'none'",
   "base-uri 'self'",

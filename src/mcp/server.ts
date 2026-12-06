@@ -15,6 +15,7 @@ import {
 import type { ToolResponse } from "@/agent/response";
 import { aiCommandSchema } from "@/commands/schema";
 import { CAPS } from "@/model/caps";
+import { captureMcpToolCall } from "@/analytics/server";
 import { SERVER_INSTRUCTIONS, TOOL_DESCRIPTIONS } from "./instructions";
 import { SERVER_VERSION } from "./version";
 import { VIEW_CSP, VIEW_URI, viewHtml } from "./view";
@@ -37,10 +38,12 @@ async function safely(tool: string, call: () => Promise<ToolResponse>): Promise<
     const r = await call();
     // Content-free on purpose (spec §9.4, /privacy): tool, outcome, size. No ids, titles or text.
     console.info(`mcp: tool=${tool} outcome=${r.isError ? "error" : "ok"} bytes=${r.bytes ?? 0}`);
+    captureMcpToolCall(tool, r.isError ? "error" : "ok", r.bytes ?? 0);
     return result(r);
   } catch (e) {
     console.error(`mcp: ${tool} failed:`, e instanceof Error ? e.name : "error");
     console.info(`mcp: tool=${tool} outcome=failed bytes=0`);
+    captureMcpToolCall(tool, "failed", 0);
     return result({ isError: true, text: STORE_FAILED });
   }
 }
