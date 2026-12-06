@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { PostHogAnalytics } from "@/components/PostHogAnalytics";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import {
   GLAMA_URL,
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </a>
         </footer>
         <SiteAnalytics />
+        <PostHogAnalytics />
       </body>
     </html>
   );
