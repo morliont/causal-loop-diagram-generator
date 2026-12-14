@@ -130,6 +130,18 @@ describe("MCP server", () => {
     expect(text).toBe("The diagram could not be stored. Please try again.");
   });
 
+  it("answers get_diagram with a helpful, id-echoing error for an unknown id", async () => {
+    const client = await connect();
+    const id = "BBBBBBBBBBBBBBBBBBBBBB";
+    const res = await client.callTool({ name: "get_diagram", arguments: { diagram: id } });
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent).toBeUndefined();
+    const text = (res.content as { text: string }[])[0]?.text;
+    expect(text).toBe(
+      `Diagram \`${id}\` not found. It may have been deleted, or the share link is wrong. Create a new diagram with \`create_causal_loop_diagram\`, then share \`loops.thijsmorlion.com/d/<new-id>\`.`,
+    );
+  });
+
   it("logs one content-free line per tool call: tool, outcome, size", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const client = await connect();

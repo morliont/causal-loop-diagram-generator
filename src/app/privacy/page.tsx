@@ -45,9 +45,10 @@ export default function Privacy() {
         referrer, without cookies. Diagram links are counted without their id.
       </p>
       <p>
-        Product usage is counted with PostHog, hosted in the EU: page views and MCP tool calls
-        (tool, outcome and diagram size only). It runs without cookies or browser storage, keeps no
-        personal profiles and never receives a diagram link id.
+        Product usage is counted with PostHog, hosted in the EU: page views and aggregate usage
+        counts including anonymous client-class and a one-way session hash; no personal profiles. It
+        runs without cookies or browser storage, keeps no raw session ids and never receives a
+        diagram link id.
       </p>
       <p>
         <Link href="/connect">Connect to Claude</Link>
