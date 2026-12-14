@@ -42,6 +42,15 @@ async function checkLimit(
 const GONE =
   "That diagram is no longer on the server. Diagrams are removed 90 days after they were last used.";
 
+/** Fix #57: a missing get_diagram target is a dead end, so echo the id and point at the way out. */
+function notFound(id: string): string {
+  return (
+    `Diagram \`${id}\` not found. It may have been deleted, or the share link is wrong. ` +
+    "Create a new diagram with `create_causal_loop_diagram`, then share " +
+    "`loops.thijsmorlion.com/d/<new-id>`."
+  );
+}
+
 /** Spec §7.3: what changed on the site since the agent last looked, as a change line. */
 export function siteEditsLine(record: SharedRecord): string | undefined {
   const base = record.agentBase;
@@ -124,7 +133,7 @@ export async function getDiagram(
   const ref = parseSharedRef(input.diagram);
   if (!ref.ok) return errorResponse(ref.error);
   const record = await deps.repo.get(ref.value);
-  if (!record) return errorResponse(GONE);
+  if (!record) return errorResponse(notFound(ref.value));
 
   const siteEdits = siteEditsLine(record);
   await deps.repo.setAgentBase(record.id, record.rev, record.diagram);

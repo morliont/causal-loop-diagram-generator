@@ -129,12 +129,20 @@ describe("getDiagram", () => {
     expect(res).toEqual({ isError: true, text: "That is not a diagram link or id." });
   });
 
-  it("says when the diagram is gone", async () => {
-    const res = await getDiagram(deps(), { diagram: newSharedId() });
+  it("says which id is gone and how to recover", async () => {
+    const id = newSharedId();
+    const res = await getDiagram(deps(), { diagram: id });
     expect(res).toEqual({
       isError: true,
-      text: "That diagram is no longer on the server. Diagrams are removed 90 days after they were last used.",
+      text: `Diagram \`${id}\` not found. It may have been deleted, or the share link is wrong. Create a new diagram with \`create_causal_loop_diagram\`, then share \`loops.thijsmorlion.com/d/<new-id>\`.`,
     });
+  });
+
+  it("echoes the parsed id for a missing share link", async () => {
+    const id = newSharedId();
+    const res = await getDiagram(deps(), { diagram: `https://loops.thijsmorlion.com/d/${id}` });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain(`Diagram \`${id}\` not found.`);
   });
 
   it("accepts a site link and shows the current diagram", async () => {
