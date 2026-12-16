@@ -20,7 +20,7 @@
     "@upstash/ratelimit": "^2.2.3",
     "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
-    "@xyflow/react": "^12.12.0",
+    "@xyflow/react": "^13.0.3",
     "d3-force": "^3.0.1",
     "idb-keyval": "^6.3.0",
     "mcp-handler": "2.4.0",
