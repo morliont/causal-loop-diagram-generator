@@ -31,6 +31,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { coachingFor } from "@/analysis/patterns";
 import { moveCommand, snapToCell, withPosition } from "@/canvas/drag";
 import { analyseView, buildView, structureKey, type LinkView } from "@/canvas/view";
 import type { Command } from "@/commands/schema";
@@ -388,6 +389,12 @@ export function DiagramCanvas({
   const hoveredKey = view.loops.some((l) => l.key === hovered) ? hovered : null;
   const active = hoveredKey ?? selectedLoop;
   const names = useMemo(() => new Map(view.variables.map((v) => [v.id, v.name])), [view]);
+  // The behavior line for the loops panel (#70): from the live diagram, since it quotes
+  // variable names and delays, neither of which the cached analysis depends on.
+  const coaching = useMemo(
+    () => coachingFor(diagram, view.loops, view.complete)?.sentence,
+    [diagram, view.loops, view.complete],
+  );
 
   // Hover cards (spec §7): mouse only, after a short pause; switching between targets
   // while a card is open is instant. Never for the selected element or during a drag.
@@ -650,6 +657,7 @@ export function DiagramCanvas({
                 startCollapsed={narrow}
                 loops={view.loops}
                 complete={view.complete}
+                coaching={coaching}
                 hasDelays={view.links.some((l) => l.delay)}
                 names={names}
                 active={active}

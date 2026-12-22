@@ -20,7 +20,7 @@ const nameLoops = (d: Diagram, labels: string[]) =>
   ).diagram;
 
 describe("diagramHints", () => {
-  it("gives none for a small, named, fully linked, mixed diagram", () => {
+  it("gives only the behavior line for a small, named, fully linked diagram", () => {
     const d = makeDiagram(
       ["A", "B", "C"],
       [
@@ -30,7 +30,10 @@ describe("diagramHints", () => {
         ["C", "B", "-"],
       ],
     );
-    expect(hintsFor(nameLoops(d, ["R1", "B1"]))).toEqual([]);
+    const hints = hintsFor(nameLoops(d, ["R1", "B1"]));
+    // Nothing to tidy: no size, naming or loose-variable hint, so #70's line is all there is.
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).toContain("This shape usually climbs fast");
   });
 
   it("asks to simplify or split past the loop limit", () => {
@@ -104,7 +107,7 @@ describe("diagramHints behavior mode (#68)", () => {
     expect(hintsFor(nameLoops(d, ["B1", "B2"]))).toEqual([SETTLE_HINT]);
   });
 
-  it("says nothing about a mixed diagram", () => {
+  it("coaches mixed loops in plain words instead of staying silent", () => {
     const d = makeDiagram(
       ["A", "B", "C"],
       [
@@ -115,7 +118,11 @@ describe("diagramHints behavior mode (#68)", () => {
       ],
     );
     const hints = hintsFor(nameLoops(d, ["R1", "B1"]));
-    expect(hints).toEqual([]);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).toContain("A → B");
+    expect(hints[0]).toContain("B → C");
+    expect(hints[0]).not.toBe(SETTLE_HINT);
+    expect(hints[0]).not.toBe(RUNAWAY_HINT);
   });
 
   it("says nothing when the loop search stopped at a cap", () => {

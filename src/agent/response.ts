@@ -1,5 +1,6 @@
 import { findLoops } from "@/analysis/loops";
 import { labelLoops } from "@/analysis/numbering";
+import { coachingFor } from "@/analysis/patterns";
 import type { Rejection } from "@/commands/apply";
 import { diagramSvg } from "@/export/svg";
 import { compareIds } from "@/model/ids";
@@ -25,6 +26,12 @@ export interface ToolResponse {
     rejected: { index: number; reason: string }[];
     /** Next-step hints for the model; empty when there is nothing to suggest. */
     hints: string[];
+    /**
+     * The behavior pattern this structure fits (#70): a plain-words sentence about this
+     * diagram's own variables, the stories behind it, and the standard name the person
+     * only hears when they ask what the shape is called.
+     */
+    pattern?: { id: string; name: string; sentence: string; stories: string[] };
     /** The §7.3 change line, when present. */
     siteEdits?: string;
     svg: string;
@@ -63,6 +70,7 @@ export function buildResponse(input: ResponseInput): ToolResponse {
   const analysis = findLoops(d);
   const loops = labelLoops(d, analysis);
   const hints = diagramHints(d, loops, analysis.complete);
+  const coaching = coachingFor(d, loops, analysis.complete);
   parts.push(encodeDiagram(d), "");
   if (hints.length > 0) parts.push("Next steps:", ...hints.map((h) => `- ${h}`), "");
   parts.push(`Open and edit: ${input.link}`, DATA_NOTICE);
@@ -91,6 +99,16 @@ export function buildResponse(input: ResponseInput): ToolResponse {
       changeLine: input.changeLine,
       rejected: input.rejected.map(({ index, reason }) => ({ index, reason })),
       hints,
+      ...(coaching
+        ? {
+            pattern: {
+              id: coaching.pattern.id,
+              name: coaching.pattern.name,
+              sentence: coaching.sentence,
+              stories: [...coaching.pattern.stories],
+            },
+          }
+        : {}),
       ...(siteEdits !== undefined ? { siteEdits } : {}),
       svg: diagramSvg(d).svg,
     },

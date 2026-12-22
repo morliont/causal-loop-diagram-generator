@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { behaviorHint } from "@/analysis/behavior";
 import type { LabelledLoop } from "@/analysis/numbering";
 import { DELAY_NOTE } from "@/canvas/hover";
 
 interface Props {
   loops: LabelledLoop[];
   complete: boolean;
+  /**
+   * The behavior line for this structure (#68, #70): plain words about the diagram's own
+   * variables, from the pattern library. Absent when the shape says nothing useful.
+   */
+  coaching?: string;
   /** Some link has a delay: explain the mark. */
   hasDelays: boolean;
   names: Map<string, string>;
@@ -23,6 +27,7 @@ interface Props {
 export function LoopLegend({
   loops,
   complete,
+  coaching,
   hasDelays,
   names,
   active,
@@ -32,8 +37,6 @@ export function LoopLegend({
   startCollapsed = false,
 }: Props) {
   const [open, setOpen] = useState(!startCollapsed);
-  // The hint is a fixed string computed from the already-classified loops (issue #68).
-  const behavior = behaviorHint(loops, complete);
   return (
     <aside className="cld-legend" aria-label="Loops">
       <button
@@ -47,7 +50,7 @@ export function LoopLegend({
       </button>
       {open && (
         <>
-          {behavior && <p className="cld-legend-behavior">{behavior}</p>}
+          {coaching && <p className="cld-legend-behavior">{coaching}</p>}
           {loops.length === 0 && <p className="cld-legend-empty">No loops yet.</p>}
           <ul>
             {loops.map((loop) => (

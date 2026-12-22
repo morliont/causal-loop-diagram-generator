@@ -480,6 +480,79 @@ describe("behavior-mode hint (#68)", () => {
   });
 });
 
+describe("pattern coaching (#70)", () => {
+  const burnoutLoop = [
+    {
+      op: "addVariable",
+      tempId: "t1",
+      name: "Hours worked",
+      description: "Hours the team puts in.",
+    },
+    { op: "addVariable", tempId: "t2", name: "Burnout", description: "How worn down the team is." },
+    {
+      op: "addVariable",
+      tempId: "t3",
+      name: "Tickets closed",
+      description: "Tickets closed per week.",
+    },
+    {
+      op: "addLink",
+      from: "t1",
+      to: "t2",
+      polarity: "+",
+      explanation: "Longer hours wear people down.",
+    },
+    {
+      op: "addLink",
+      from: "t2",
+      to: "t1",
+      polarity: "-",
+      delay: true,
+      explanation: "Burnout shows up weeks later as fewer hours.",
+    },
+    {
+      op: "addLink",
+      from: "t3",
+      to: "t1",
+      polarity: "+",
+      explanation: "More closed tickets bring more work.",
+    },
+    {
+      op: "addLink",
+      from: "t1",
+      to: "t3",
+      polarity: "+",
+      explanation: "Longer hours close more tickets.",
+    },
+  ];
+
+  it("returns the overshoot sentence, about the diagram's own variables, in the text and the payload", async () => {
+    const res = await createDiagram(deps(), { title: "Support crunch", commands: burnoutLoop });
+    expect(res.isError).toBe(false);
+    const { pattern, hints } = res.structured!;
+    expect(pattern?.id).toBe("overshoot");
+    expect(pattern?.sentence).toContain("Hours worked → Tickets closed");
+    expect(pattern?.sentence).toContain("Burnout → Hours worked");
+    expect(pattern?.name).toBe("overshoot and collapse");
+    expect(pattern?.stories.length).toBeGreaterThanOrEqual(1);
+    // The assistant sees the same line in the hints, so plain wording reaches the person.
+    expect(hints[0]).toBe(pattern?.sentence);
+    expect(res.text).toContain(`Next steps:\n- ${pattern!.sentence}`);
+    // The person's variables are named; the jargon is nowhere in what they are told.
+    expect(res.text).not.toContain("overshoot");
+    expect(res.text).not.toContain(pattern!.name);
+  });
+
+  it("leaves the pattern out when a diagram has no loops yet", async () => {
+    const res = await createDiagram(deps(), {
+      title: "Empty",
+      commands: [{ op: "addVariable", tempId: "t1", name: "A", description: "a" }],
+    });
+    expect(res.structured!.pattern).toBeUndefined();
+    expect(res.structured!.hints.join(" ")).not.toContain("This shape");
+  });
+});
+
 describe("limit check failures", () => {
   const broken: Limits = {
     ...allowAll,
