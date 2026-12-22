@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { findLoops } from "@/analysis/loops";
 import { labelLoops } from "@/analysis/numbering";
+import { RUNAWAY_HINT, SETTLE_HINT } from "@/analysis/behavior";
 import { applyBatch } from "@/commands/apply";
 import { allowAll, type Limits } from "@/limits/limits";
 import { newSharedId, pushWriter } from "@/shared/record";
@@ -428,6 +429,54 @@ describe("editDiagram", () => {
       isError: true,
       text: "This change would make the diagram too large.",
     });
+  });
+});
+
+describe("behavior-mode hint (#68)", () => {
+  const twoVariables = [
+    { op: "addVariable", tempId: "t1", name: "Anxiety", description: "How keyed up I am." },
+    { op: "addVariable", tempId: "t2", name: "Study", description: "Hours of study." },
+  ];
+
+  it("puts the runaway hint in the text and the structured hints of an all-reinforcing diagram", async () => {
+    const res = await createDiagram(deps(), {
+      title: "Exam panic",
+      commands: [
+        ...twoVariables,
+        {
+          op: "addLink",
+          from: "t1",
+          to: "t2",
+          polarity: "+",
+          explanation: "Anxiety drives study.",
+        },
+        { op: "addLink", from: "t2", to: "t1", polarity: "+", explanation: "Study feeds anxiety." },
+      ],
+    });
+    expect(res.isError).toBe(false);
+    expect(res.structured!.hints[0]).toBe(RUNAWAY_HINT);
+    expect(res.text).toContain("Next steps:");
+    expect(res.text).toContain(`- ${RUNAWAY_HINT}`);
+  });
+
+  it("puts the settle hint in the response of an all-balancing diagram", async () => {
+    const res = await createDiagram(deps(), {
+      title: "Thermostat",
+      commands: [
+        ...twoVariables,
+        {
+          op: "addLink",
+          from: "t1",
+          to: "t2",
+          polarity: "+",
+          explanation: "Anxiety drives study.",
+        },
+        { op: "addLink", from: "t2", to: "t1", polarity: "-", explanation: "Study calms me." },
+      ],
+    });
+    expect(res.isError).toBe(false);
+    expect(res.structured!.hints[0]).toBe(SETTLE_HINT);
+    expect(res.text).toContain(`- ${SETTLE_HINT}`);
   });
 });
 

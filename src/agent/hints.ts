@@ -1,3 +1,4 @@
+import { behaviorHint } from "@/analysis/behavior";
 import type { LabelledLoop } from "@/analysis/numbering";
 import { compareIds } from "@/model/ids";
 import type { Diagram } from "@/model/schema";
@@ -19,8 +20,11 @@ const list = (items: string[]) =>
  * tool response, where the model decides what to do next, rather than only in the
  * instructions it read at the start. Content-free: labels and ids only, never names.
  */
-export function diagramHints(d: Diagram, loops: LabelledLoop[]): string[] {
+export function diagramHints(d: Diagram, loops: LabelledLoop[], loopsComplete = true): string[] {
   const hints: string[] = [];
+  // First: when the structure itself is one-sided, the behavior mode outranks tidying hints.
+  const behavior = behaviorHint(loops, loopsComplete);
+  if (behavior !== undefined) hints.push(behavior);
   const variables = Object.keys(d.variables).length;
   if (loops.length > LOOP_LIMIT || variables > VARIABLE_LIMIT) {
     hints.push(

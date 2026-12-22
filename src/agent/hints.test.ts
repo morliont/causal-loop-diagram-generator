@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findLoops } from "@/analysis/loops";
 import { labelLoops, numberLoops } from "@/analysis/numbering";
+import { RUNAWAY_HINT, SETTLE_HINT } from "@/analysis/behavior";
 import { applyBatch } from "@/commands/apply";
 import type { Diagram } from "@/model/schema";
 import { makeDiagram, T1 } from "@/test/fixtures";
@@ -11,21 +12,25 @@ const hintsFor = (d: Diagram) => {
   return diagramHints(numbered, labelLoops(numbered, findLoops(numbered)));
 };
 
+const nameLoops = (d: Diagram, labels: string[]) =>
+  applyBatch(
+    numberLoops(d, findLoops(d)),
+    labels.map((label) => ({ op: "updateLoop", loop: label, name: `Story ${label}` })),
+    { source: "ai", now: T1 },
+  ).diagram;
+
 describe("diagramHints", () => {
-  it("gives none for a small, named, fully linked diagram", () => {
+  it("gives none for a small, named, fully linked, mixed diagram", () => {
     const d = makeDiagram(
-      ["A", "B"],
+      ["A", "B", "C"],
       [
         ["A", "B", "+"],
         ["B", "A", "+"],
+        ["B", "C", "+"],
+        ["C", "B", "-"],
       ],
     );
-    const named = applyBatch(
-      numberLoops(d, findLoops(d)),
-      [{ op: "updateLoop", loop: "R1", name: "Growth" }],
-      { source: "ai", now: T1 },
-    );
-    expect(hintsFor(named.diagram)).toEqual([]);
+    expect(hintsFor(nameLoops(d, ["R1", "B1"]))).toEqual([]);
   });
 
   it("asks to simplify or split past the loop limit", () => {
@@ -37,7 +42,7 @@ describe("diagramHints", () => {
     const d = makeDiagram(names, links);
     const loops = findLoops(d).loops.length;
     expect(loops).toBeGreaterThan(LOOP_LIMIT);
-    expect(hintsFor(d)[0]).toBe(
+    expect(hintsFor(d)).toContain(
       `This diagram has ${loops} loops and 4 variables, more than most people can read. Before adding more, ask the person whether to simplify it (merge variables that say the same thing, drop side loops) or split it into a second diagram.`,
     );
   });
@@ -52,6 +57,7 @@ describe("diagramHints", () => {
     );
     const hints = hintsFor(d);
     expect(hints).toEqual([
+      SETTLE_HINT,
       "Loops without a name: B1. Name each with updateLoop and a one-sentence story.",
       "Variables without links: v3. Link them into the story or remove them.",
     ]);
@@ -63,5 +69,67 @@ describe("diagramHints", () => {
     expect(hintsFor(makeDiagram(names, []))).toContain(
       "Variables without links: v1, v2, v3, v4, v5 and 3 more. Link them into the story or remove them.",
     );
+  });
+});
+
+describe("diagramHints behavior mode (#68)", () => {
+  it("flags an all-reinforcing diagram as running away, before any tidying hint", () => {
+    // Two separate reinforcing loops, both unnamed: the behavior hint comes first.
+    const d = makeDiagram(
+      ["A", "B", "C", "D"],
+      [
+        ["A", "B", "+"],
+        ["B", "A", "+"],
+        ["C", "D", "+"],
+        ["D", "C", "+"],
+      ],
+    );
+    const hints = hintsFor(d);
+    expect(hints[0]).toBe(RUNAWAY_HINT);
+    expect(hints).toContain(
+      "Loops without a name: R1, R2. Name each with updateLoop and a one-sentence story.",
+    );
+  });
+
+  it("flags an all-balancing diagram as always settling", () => {
+    const d = makeDiagram(
+      ["A", "B", "C"],
+      [
+        ["A", "B", "+"],
+        ["B", "A", "-"],
+        ["B", "C", "+"],
+        ["C", "B", "-"],
+      ],
+    );
+    expect(hintsFor(nameLoops(d, ["B1", "B2"]))).toEqual([SETTLE_HINT]);
+  });
+
+  it("says nothing about a mixed diagram", () => {
+    const d = makeDiagram(
+      ["A", "B", "C"],
+      [
+        ["A", "B", "+"],
+        ["B", "A", "+"],
+        ["B", "C", "+"],
+        ["C", "B", "-"],
+      ],
+    );
+    const hints = hintsFor(nameLoops(d, ["R1", "B1"]));
+    expect(hints).toEqual([]);
+  });
+
+  it("says nothing when the loop search stopped at a cap", () => {
+    const d = makeDiagram(
+      ["A", "B"],
+      [
+        ["A", "B", "+"],
+        ["B", "A", "+"],
+      ],
+    );
+    const numbered = numberLoops(d, findLoops(d));
+    const loops = labelLoops(numbered, findLoops(numbered));
+    expect(loops).toHaveLength(1);
+    expect(diagramHints(numbered, loops, false)).not.toContain(RUNAWAY_HINT);
+    expect(diagramHints(numbered, loops, true)).toContain(RUNAWAY_HINT);
   });
 });
