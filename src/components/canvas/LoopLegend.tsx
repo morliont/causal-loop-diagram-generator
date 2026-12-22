@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { behaviorHint } from "@/analysis/behavior";
 import type { LabelledLoop } from "@/analysis/numbering";
 import { DELAY_NOTE } from "@/canvas/hover";
 
@@ -31,6 +32,8 @@ export function LoopLegend({
   startCollapsed = false,
 }: Props) {
   const [open, setOpen] = useState(!startCollapsed);
+  // The hint is a fixed string computed from the already-classified loops (issue #68).
+  const behavior = behaviorHint(loops, complete);
   return (
     <aside className="cld-legend" aria-label="Loops">
       <button
@@ -44,6 +47,7 @@ export function LoopLegend({
       </button>
       {open && (
         <>
+          {behavior && <p className="cld-legend-behavior">{behavior}</p>}
           {loops.length === 0 && <p className="cld-legend-empty">No loops yet.</p>}
           <ul>
             {loops.map((loop) => (

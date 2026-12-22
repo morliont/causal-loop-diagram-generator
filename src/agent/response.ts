@@ -60,8 +60,9 @@ export function buildResponse(input: ResponseInput): ToolResponse {
   if (siteEdits !== undefined) {
     parts.push(`${SITE_EDITS_NOTE}\n${siteEdits}\nWork from the current diagram below.`, "");
   }
-  const loops = labelLoops(d, findLoops(d));
-  const hints = diagramHints(d, loops);
+  const analysis = findLoops(d);
+  const loops = labelLoops(d, analysis);
+  const hints = diagramHints(d, loops, analysis.complete);
   parts.push(encodeDiagram(d), "");
   if (hints.length > 0) parts.push("Next steps:", ...hints.map((h) => `- ${h}`), "");
   parts.push(`Open and edit: ${input.link}`, DATA_NOTICE);
