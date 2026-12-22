@@ -1,9 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "@/shared/contentSecurityPolicy";
 import { domainRedirectTarget } from "@/shared/domainRedirect";
 
 /**
- * Sends the default *.vercel.app domain to the public origin (a proxy rather than a
- * next.config redirect: it needs the host and runtime environment variables).
+ * Runs before every request. Two jobs:
+ *
+ * 1. Sends the default *.vercel.app domain to the public origin (a proxy rather than a
+ *    next.config redirect: it needs the host and runtime environment variables).
+ * 2. Gives each production response its own content-security-policy with a fresh nonce,
+ *    so Next can mark its inline scripts instead of allowing all of them (see
+ *    src/shared/contentSecurityPolicy.ts). Next reads the policy from the request headers
+ *    to do so; development is left out, since the dev server needs eval.
  */
 export function proxy(request: NextRequest) {
   const target = domainRedirectTarget({
@@ -13,7 +20,20 @@ export function proxy(request: NextRequest) {
     path: request.nextUrl.pathname,
     search: request.nextUrl.search,
   });
-  return target ? NextResponse.redirect(target, 308) : NextResponse.next();
+  if (target) return NextResponse.redirect(target, 308);
+
+  if (process.env.NODE_ENV !== "production") return NextResponse.next();
+
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = contentSecurityPolicy(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", policy);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
 }
 
 export const config = {

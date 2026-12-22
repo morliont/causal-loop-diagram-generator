@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+// Dynamically rendered, so the nonce-CSP (src/proxy.ts) can mark this page's scripts.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Privacy · Causal Loop Diagram Generator",
   description: "What this site stores when you use it with Claude, and for how long.",
