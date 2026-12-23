@@ -48,6 +48,14 @@ describe("encodeDiagram", () => {
     );
   });
 
+  it("marks a locked variable so the model sees what is pinned (#72)", () => {
+    const d = buildSampleDiagram();
+    d.variables.v3!.locked = true;
+    const variables = encodeDiagram(d).split("\n")[1]!;
+    expect(variables).toContain("v3 Wait time [locked] |");
+    expect(variables).not.toContain("v1 Customers [locked]");
+  });
+
   it("leaves no trailing space after an empty field or a blank context", () => {
     const empty = createEmptyDiagram({ id: "d", now: NOW });
     const lines = encodeDiagram({ ...empty, context: "  \n " }).split("\n");

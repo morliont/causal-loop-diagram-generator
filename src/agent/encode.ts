@@ -24,7 +24,9 @@ export function encodeDiagram(d: Diagram): string {
   const field = (name: string, value: string) => (value ? `${name}: ${value}` : `${name}:`);
   const lines = [`TITLE: ${flat(d.title)}`];
   if (flat(d.context ?? "")) lines.push(`CONTEXT: ${flat(d.context ?? "")}`);
-  lines.push(field("VARIABLES", variables.map((v) => `${v.id} ${flat(v.name)}`).join(" | ")));
+  lines.push(
+    field("VARIABLES", variables.map((v) => `${v.id} ${flat(v.name)}${lockedMark(v)}`).join(" | ")),
+  );
   lines.push(
     field(
       "LINKS",
@@ -49,6 +51,9 @@ export function encodeDiagram(d: Diagram): string {
 }
 
 const words = (...parts: string[]) => parts.filter(Boolean).join(" ");
+
+/** #72: a locked variable is marked in the text the model reads, so it sees what is pinned. */
+const lockedMark = (v: { locked?: boolean }) => (v.locked ? " [locked]" : "");
 
 const quoted = (loop: LabelledLoop) =>
   [loop.label, loop.name ? `'${flat(loop.name)}'` : ""].filter(Boolean).join(" ");

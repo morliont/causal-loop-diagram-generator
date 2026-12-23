@@ -25,6 +25,13 @@ export const aiCommandSchema = z.discriminatedUnion("op", [
     description: description.optional(),
   }),
   z.object({ op: z.literal("removeVariable"), variable: variableRef }),
+  /**
+   * #72: pin a variable so assistant batches cannot change or remove it. The model may
+   * only do this when the person asks for it in so many words; the same commands serve
+   * the editor's inspector toggle.
+   */
+  z.object({ op: z.literal("lockVariable"), variable: variableRef }),
+  z.object({ op: z.literal("unlockVariable"), variable: variableRef }),
   z.object({
     op: z.literal("addLink"),
     from: variableRef,

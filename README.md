@@ -59,6 +59,9 @@ The diagram rules live in the **server**, not in a prompt you hope the model rem
   fix vs. the slow one).
 - Errors come back per-command with a reason and next steps, so the assistant fixes the
   one wrong command without redrawing everything.
+- **Pin a variable** (the inspector's _Locked_ toggle) and the assistant can no longer
+  rename or remove it: it reads the pin back and builds around it, so "rebuild everything
+  except this" is enforced by the server instead of asked nicely in the prompt.
 
 ## Connect it to your assistant
 
@@ -122,7 +125,8 @@ Three tools, all stateless JSON-RPC over HTTP:
 
 - **`create_diagram`** — batch commands to build a first draft; returns the diagram id.
 - **`edit_diagram`** — batch commands applied to the latest stored version (add/rename
-  variables and links, set delays, name loops).
+  variables and links, set delays, name loops). Variables a person locked in the editor
+  are refused instead of overwritten.
 - **`get_diagram`** — read a diagram by id, or by pasted `/d/…` link; useful for an
   assistant to pick up a human's hand edits. Carries a UI extension
   (`ui://loops/diagram.html`) for clients that support MCP apps.

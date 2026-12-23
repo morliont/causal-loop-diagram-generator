@@ -5,6 +5,7 @@ import type { LabelledLoop } from "@/analysis/numbering";
 import {
   descriptionEdit,
   explanationEdit,
+  lockEdit,
   loopDescriptionEdit,
   loopNameEdit,
   loopWalk,
@@ -157,6 +158,18 @@ function VariableFields({
         multiline
         onCommit={(raw) => commit(descriptionEdit(diagram, id, raw))}
       />
+      {/* #72: a lock binds the assistant, never this person's own edits or undo. */}
+      <label className="cld-check">
+        <input
+          type="checkbox"
+          checked={variable.locked === true}
+          onChange={(e) => commit(lockEdit(diagram, id, e.target.checked))}
+        />
+        Locked{" "}
+        <span className="cld-muted">
+          — the assistant will not change or remove it; you still can
+        </span>
+      </label>
     </>
   );
 }

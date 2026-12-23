@@ -6,6 +6,7 @@ import { buildSampleDiagram } from "@/sample/supportOverload";
 import {
   descriptionEdit,
   explanationEdit,
+  lockEdit,
   loopDescriptionEdit,
   loopNameEdit,
   loopWalk,
@@ -172,6 +173,28 @@ describe("loop edits", () => {
     expect(loopDescriptionEdit(loop, "x".repeat(CAPS.descriptionLength + 1))).toEqual({
       error: `Use at most ${CAPS.descriptionLength} characters.`,
     });
+  });
+});
+
+describe("lockEdit (#72)", () => {
+  it("pins and unpins a variable as one ordinary command", () => {
+    const edit = lockEdit(d, "v3", true);
+    expect(edit).toEqual({ command: { op: "lockVariable", variable: "v3" } });
+    const command = "command" in edit ? edit.command : null;
+    expect(command !== null && applies(command)).toBe(true);
+  });
+
+  it("does nothing when the state already matches, or for an unknown variable", () => {
+    expect(lockEdit(d, "v3", false)).toEqual({ command: null });
+    const locked = applyBatch(d, [{ op: "lockVariable", variable: "v3" }], {
+      source: "user",
+      now: d.updatedAt,
+    }).diagram;
+    expect(lockEdit(locked, "v3", true)).toEqual({ command: null });
+    expect(lockEdit(locked, "v3", false)).toEqual({
+      command: { op: "unlockVariable", variable: "v3" },
+    });
+    expect(lockEdit(d, "v99", true)).toEqual({ command: null });
   });
 });
 

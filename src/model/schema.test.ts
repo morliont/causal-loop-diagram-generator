@@ -35,6 +35,19 @@ describe("diagram schema", () => {
     d.links.l1!.bend = 1.5;
     expect(diagramSchema.safeParse(d).success).toBe(false);
   });
+
+  it("takes an optional locked flag on a variable (#72), so old diagrams still parse", () => {
+    const d = makeDiagram(["A", "B"], [["A", "B", "+"]]);
+    expect(d.variables.v1?.locked).toBeUndefined();
+    expect(diagramSchema.safeParse(d).success).toBe(true);
+    d.variables.v1!.locked = true;
+    const parsed = diagramSchema.safeParse(d);
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.variables.v1?.locked).toBe(true);
+    // Not a free-form field: only a boolean is a lock.
+    (d.variables.v1 as { locked: unknown }).locked = "yes";
+    expect(diagramSchema.safeParse(d).success).toBe(false);
+  });
 });
 
 describe("invariants", () => {

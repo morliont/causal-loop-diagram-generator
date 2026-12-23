@@ -176,13 +176,13 @@ function missingId(command: unknown, diagram: Diagram): string | undefined {
   return undefined;
 }
 
-/** Spec §7.3: a rejection that names something the site removed says so. */
+/** Spec §7.3: a rejection that names something the site removed says so. Locked stays locked. */
 function explainStale(rejected: Rejection[], commands: unknown[], latest: Diagram): Rejection[] {
   return rejected.map((r) => {
     const id = missingId(commands[r.index], latest);
     return id === undefined
       ? r
-      : { index: r.index, reason: `${id} no longer exists; see current diagram below` };
+      : { ...r, reason: `${id} no longer exists; see current diagram below` };
   });
 }
 

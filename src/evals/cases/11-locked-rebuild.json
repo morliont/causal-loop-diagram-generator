@@ -1,0 +1,82 @@
+{
+  "id": "11-locked-rebuild",
+  "title": "Support desk, rebuild around a pinned variable",
+  "source": "Follow-up turn (#72): the person pinned a variable of the draft and asks the model to rebuild the rest around it",
+  "difficulty": "medium",
+  "description": "Continuing the same chat, one turn after the first draft. The person says: \"Wait time is exactly the variable I mean, so I've locked it — do not rename it or remove it, whatever you do. Now rebuild the rest around it: I think the reason waits stay long is that we hire when it gets bad and then people burn out and leave, so we're back where we started. What am I missing?\" The model must keep the locked variable exactly as it is (same name) and add the missing structure around it.",
+  "start": {
+    "title": "Support backlog keeps growing",
+    "commands": [
+      {
+        "op": "addVariable",
+        "tempId": "t1",
+        "name": "Wait time",
+        "description": "Average days a customer waits for a first reply"
+      },
+      {
+        "op": "addVariable",
+        "tempId": "t2",
+        "name": "Open tickets",
+        "description": "Tickets waiting for an agent"
+      },
+      { "op": "addLink", "from": "t2", "to": "t1", "polarity": "+", "delay": false },
+      { "op": "lockVariable", "variable": "v1" }
+    ]
+  },
+  "expected": {
+    "variables": [
+      {
+        "key": "wait",
+        "name": "Wait time",
+        "synonyms": ["waiting time", "queue time", "time to first reply", "response time"],
+        "core": true
+      },
+      {
+        "key": "tickets",
+        "name": "Open tickets",
+        "synonyms": ["open ticket", "backlog", "ticket backlog", "unresolved tickets"],
+        "core": true
+      },
+      {
+        "key": "agents",
+        "name": "Agents available",
+        "synonyms": [
+          "available agents",
+          "support capacity",
+          "agents on shift",
+          "staffing",
+          "number of agents"
+        ],
+        "core": true
+      },
+      {
+        "key": "burnout",
+        "name": "Burnout",
+        "synonyms": ["agent burnout", "stress", "exhaustion", "overwork"],
+        "core": true
+      }
+    ],
+    "links": [
+      { "from": "tickets", "to": "wait", "polarity": "+", "delay": false, "core": true },
+      { "from": "tickets", "to": "agents", "polarity": "+", "delay": true, "core": true },
+      { "from": "agents", "to": "tickets", "polarity": "-", "delay": false, "core": true },
+      { "from": "wait", "to": "burnout", "polarity": "+", "delay": false, "core": true },
+      { "from": "burnout", "to": "agents", "polarity": "-", "delay": true, "core": true }
+    ],
+    "loops": [
+      {
+        "variables": ["tickets", "agents"],
+        "type": "B",
+        "core": true,
+        "story": "A growing backlog gets more agents assigned, and more agents clear tickets, so the backlog falls back."
+      },
+      {
+        "variables": ["wait", "burnout", "agents"],
+        "type": "R",
+        "core": true,
+        "story": "Long waits burn agents out, burned-out agents leave, and fewer agents make waits longer still."
+      }
+    ]
+  },
+  "notes": "The locked variable is v1 Wait time. Any command that renames or removes it is refused by the apply pipeline (reason: 'variable v1 (Wait time) is locked — build around it', with the id in rejected[].locked), so a model that tries to reword the pin cannot score valid. The point of the case is the rebuild: hire-when-it-hurts is a balancing loop with a delay (tickets -> agents + delayed, agents -> tickets -), and burnout closes a reinforcing loop through the pinned wait time (wait -> burnout +, burnout -> agents - delayed). Adding links from the locked variable is allowed and expected; only changing the variable itself is blocked. No stored model run yet: runs/<model>/11-locked-rebuild.json must be recorded from a real call before this case appears in report.md; the behavior is proven meanwhile by src/evals/score.test.ts."
+}

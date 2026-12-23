@@ -553,6 +553,113 @@ describe("pattern coaching (#70)", () => {
   });
 });
 
+describe("locked variables through the tools (#72)", () => {
+  /** A diagram whose v1 (Wait time) the person locked on the site, at rev 2. */
+  async function lockedOnSite() {
+    const d = deps();
+    const created = await createDiagram(d, {
+      title: "T",
+      commands: [
+        { op: "addVariable", tempId: "t1", name: "Wait time", description: "Days to first reply" },
+        { op: "addVariable", tempId: "t2", name: "Open tickets", description: "Waiting tickets" },
+        {
+          op: "addLink",
+          from: "t2",
+          to: "t1",
+          polarity: "+",
+          explanation: "More tickets queue up",
+        },
+      ],
+    });
+    const id = created.structured!.id;
+    const record = (await d.repo.get(id))!;
+    const { diagram } = applyBatch(record.diagram, [{ op: "lockVariable", variable: "v1" }], {
+      source: "user",
+      now: NOW,
+    });
+    await d.repo.replace(id, 1, {
+      ...record,
+      rev: 2,
+      diagram,
+      writers: pushWriter(record, "site"),
+      updatedAt: "2026-10-24T11:00:00.000Z",
+    });
+    return { d, id };
+  }
+
+  it("shows the pin in get_diagram, in the text, the structured data and a hint", async () => {
+    const { d, id } = await lockedOnSite();
+    const res = await getDiagram(d, { diagram: id });
+    expect(res.isError).toBe(false);
+    expect(res.text).toContain("v1 Wait time [locked]");
+    expect(res.structured!.variables).toEqual([
+      { id: "v1", name: "Wait time", locked: true },
+      { id: "v2", name: "Open tickets" },
+    ]);
+    expect(res.structured!.hints.join("\n")).toContain("Locked by the person: v1 Wait time");
+  });
+
+  it("refuses an edit_diagram batch that renames the pin, and applies the rest", async () => {
+    const { d, id } = await lockedOnSite();
+    const res = await editDiagram(d, {
+      diagram: id,
+      commands: [
+        { op: "updateVariable", variable: "v1", name: "Average wait" },
+        { op: "addVariable", tempId: "t9", name: "Agents", description: "Agents on shift" },
+        {
+          op: "addLink",
+          from: "t9",
+          to: "v1",
+          polarity: "-",
+          explanation: "More agents clear quicker",
+        },
+      ],
+    });
+    expect(res.isError).toBe(false);
+    expect(res.structured!.rejected).toEqual([
+      {
+        index: 0,
+        reason: "variable v1 (Wait time) is locked — build around it",
+        locked: ["v1"],
+      },
+    ]);
+    expect(res.structured!.rev).toBe(3);
+    expect(res.structured!.variables[0]).toEqual({ id: "v1", name: "Wait time", locked: true });
+    const record = (await d.repo.get(id))!;
+    expect(record.diagram.variables.v1?.name).toBe("Wait time");
+    expect(record.diagram.links.l2).toMatchObject({ from: "v3", to: "v1", polarity: "-" });
+    expect(res.text).toContain("variable v1 (Wait time) is locked — build around it");
+  });
+
+  it("does not write a revision when every command was refused by a lock", async () => {
+    const { d, id } = await lockedOnSite();
+    const res = await editDiagram(d, {
+      diagram: id,
+      commands: [{ op: "removeVariable", variable: "v1" }],
+    });
+    expect(res.structured!.rev).toBe(2);
+    expect(res.structured!.rejected[0]?.locked).toEqual(["v1"]);
+    expect((await d.repo.get(id))!.rev).toBe(2);
+  });
+
+  it("lets the model pin and unpin a variable on request", async () => {
+    const { d, id } = await lockedOnSite();
+    const unpinned = await editDiagram(d, {
+      diagram: id,
+      commands: [{ op: "unlockVariable", variable: "v1" }],
+    });
+    expect(unpinned.structured!.rejected).toEqual([]);
+    expect(unpinned.structured!.variables[0]).toEqual({ id: "v1", name: "Wait time" });
+
+    const renamed = await editDiagram(d, {
+      diagram: id,
+      commands: [{ op: "updateVariable", variable: "v1", name: "Average wait" }],
+    });
+    expect(renamed.structured!.rejected).toEqual([]);
+    expect(renamed.structured!.variables[0]).toEqual({ id: "v1", name: "Average wait" });
+  });
+});
+
 describe("limit check failures", () => {
   const broken: Limits = {
     ...allowAll,
