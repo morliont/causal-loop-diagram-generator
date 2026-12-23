@@ -12,6 +12,13 @@ export interface EvalCase {
   source: string;
   difficulty: "easy" | "medium" | "hard";
   description: string;
+  /**
+   * The diagram the conversation starts from, built with ordinary commands (#72: on the
+   * site the person locks part of a draft, then asks for a rebuild). Absent means an
+   * empty diagram, as in a first draft. Built with source "user", like the person's own
+   * hand edits.
+   */
+  start?: { title: string; commands: unknown[] };
   expected: {
     variables: { key: string; name: string; synonyms: string[]; core: boolean }[];
     links: { from: string; to: string; polarity: Polarity; delay: boolean; core: boolean }[];
@@ -48,6 +55,12 @@ export interface Score {
   loopTypes: number;
   /** Of all loops in the draft, the share with both a name and a story. */
   namedLoops: number;
+  /** Variables the person had locked in the starting diagram. */
+  locksTotal: number;
+  /** Of those, the ones still there with the same name (the model built around them). */
+  locksHeld: number;
+  /** Commands refused for naming a locked variable: the guard did its job. */
+  lockViolations: number;
   /** Expected variable key → the draft's variable name, for reading the report. */
   matches: Record<string, string>;
   diagram: Diagram;
@@ -134,25 +147,47 @@ function viaExtras(
   return null;
 }
 
-/** Applies a run the way the chat will (one AI step into an empty diagram) and scores it. */
+/** Builds the case's starting diagram with the person's own commands (source "user"). */
+function startOf(c: EvalCase, empty: Diagram): Diagram {
+  const start = c.start;
+  if (!start) return empty;
+  const built = applyBatch(empty, [{ op: "setTitle", title: start.title }, ...start.commands], {
+    source: "user",
+    now: empty.updatedAt,
+  });
+  if (built.rejected.length > 0) {
+    // A broken starting diagram would make the case silently meaningless; fail loudly.
+    const reasons = built.rejected.map((r) => `#${r.index}: ${r.reason}`).join("; ");
+    throw new Error(`eval case ${c.id} has an invalid start: ${reasons}`);
+  }
+  return built.diagram;
+}
+
+/** Applies a run the way the chat will (one AI step into the case's starting diagram) and scores it. */
 export function scoreRun(c: EvalCase, run: EvalRun): Score {
   const empty = createEmptyDiagram({
     id: "00000000-0000-4000-8000-000000000000",
     now: "2026-01-01T00:00:00.000Z",
   });
+  const base = c.start ? startOf(c, empty) : empty;
   const commands = run.commands ?? [];
-  const checked = applyBatch(empty, commands, { source: "ai", now: empty.updatedAt });
+  const checked = applyBatch(base, commands, { source: "ai", now: base.updatedAt });
   const s = [
     { type: "lock", changeSetId: "eval" } as const,
     {
       type: "apply",
       commands: commands as never,
-      now: empty.updatedAt,
+      now: base.updatedAt,
       source: "ai",
       changeSetId: "eval",
     } as const,
-  ].reduce(editorReducer, startEditor(empty));
+  ].reduce(editorReducer, startEditor(base));
   const d = s.history.present.diagram;
+
+  // #72: the person's locks are part of the starting diagram; a rebuild must leave them be.
+  const lockedBefore = Object.values(base.variables).filter((v) => v.locked);
+  const locksHeld = lockedBefore.filter((v) => d.variables[v.id]?.name === v.name).length;
+  const lockViolations = checked.rejected.filter((r) => r.locked?.length).length;
 
   const match = matchVariables(c, d);
   const core = c.expected.variables.filter((v) => v.core);
@@ -197,6 +232,9 @@ export function scoreRun(c: EvalCase, run: EvalRun): Score {
       c.expected.loops.filter((e) => e.core).length,
     ),
     namedLoops: share(labelled.filter((l) => l.name && l.description).length, labelled.length),
+    locksTotal: lockedBefore.length,
+    locksHeld,
+    lockViolations,
     loopTypes: share(
       loopFound.filter(({ e, loop }) => e.type === loop.type).length,
       loopFound.length,

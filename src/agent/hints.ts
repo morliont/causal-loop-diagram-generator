@@ -47,5 +47,15 @@ export function diagramHints(d: Diagram, loops: LabelledLoop[], loopsComplete = 
   if (loose.length > 0) {
     hints.push(`Variables without links: ${list(loose)}. Link them into the story or remove them.`);
   }
+  // #72: the person pinned these, so a rebuild has to work around them.
+  const locked = Object.values(d.variables)
+    .filter((v) => v.locked)
+    .sort((a, b) => compareIds(a.id, b.id))
+    .map((v) => `${v.id} ${v.name}`);
+  if (locked.length > 0) {
+    hints.push(
+      `Locked by the person: ${list(locked)}. Build around these: edits that change or remove them are refused, so keep their names and add links from them instead.`,
+    );
+  }
   return hints;
 }

@@ -67,6 +67,9 @@ it("writes the eval report", () => {
       `### ${s.model} · ${s.caseId}\n\n` +
       `Open: ${draftUrl(s)}\n\n` +
       (s.rejected.length ? `Rejected: ${s.rejected.join("; ")}\n\n` : "") +
+      (s.locksTotal > 0
+        ? `Locks held: ${s.locksHeld}/${s.locksTotal} · lock refusals: ${s.lockViolations}\n\n`
+        : "") +
       `Matched: ${Object.entries(s.matches)
         .map(([k, n]) => `${k} → ${n}`)
         .join(", ")}\n\n` +

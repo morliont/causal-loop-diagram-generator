@@ -139,4 +139,23 @@ describe("diagramHints behavior mode (#68)", () => {
     expect(diagramHints(numbered, loops, false)).not.toContain(RUNAWAY_HINT);
     expect(diagramHints(numbered, loops, true)).toContain(RUNAWAY_HINT);
   });
+
+  it("tells the model which variables the person locked (#72)", () => {
+    const d = makeDiagram(
+      ["Wait time", "Open tickets"],
+      [
+        ["Wait time", "Open tickets", "+"],
+        ["Open tickets", "Wait time", "-"],
+      ],
+    );
+    const withLock = applyBatch(d, [{ op: "lockVariable", variable: "v1" }], {
+      source: "user",
+      now: T1,
+    }).diagram;
+    const hint = hintsFor(withLock).find((h) => h.includes("Locked by the person"));
+    expect(hint).toBeDefined();
+    expect(hint).toContain("v1 Wait time");
+    expect(hint).not.toContain("v2 Open tickets");
+    expect(hintsFor(d).some((h) => h.includes("Locked by the person"))).toBe(false);
+  });
 });

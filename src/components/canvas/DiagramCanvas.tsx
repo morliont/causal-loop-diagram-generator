@@ -52,7 +52,14 @@ import { newLink, newVariable } from "@/canvas/create";
 import { revealViewport } from "@/canvas/reveal";
 
 type VariableNode = Node<
-  { name: string; lines: string[]; dimmed: boolean; selected: boolean; walkFocus: boolean },
+  {
+    name: string;
+    lines: string[];
+    dimmed: boolean;
+    selected: boolean;
+    walkFocus: boolean;
+    locked: boolean;
+  },
   "variable"
 >;
 type ArcEdge = Edge<
@@ -91,6 +98,7 @@ function VariableBox({ id, data }: NodeProps<VariableNode>) {
         data-dimmed={data.dimmed || undefined}
         data-selected={data.selected || undefined}
         data-walk-focus={data.walkFocus || undefined}
+        data-locked={data.locked || undefined}
         onPointerEnter={(e) => hover.enter({ kind: "variable", id }, e)}
         onPointerLeave={hover.leave}
       >
@@ -100,6 +108,7 @@ function VariableBox({ id, data }: NodeProps<VariableNode>) {
           </span>
         ))}
         <span className="sr-only">{data.name}</span>
+        {data.locked && <span className="sr-only">, locked: the assistant will not change it</span>}
       </div>
       {/* The connector dot: drag it to another box to draw a link. */}
       <Handle
@@ -475,6 +484,7 @@ export function DiagramCanvas({
         dimmed: !!activeLoop && !activeLoop.variables.includes(v.id),
         selected: selected?.kind === "variable" && selected.id === v.id,
         walkFocus: focusStep?.id === v.id,
+        locked: v.locked,
       },
     }));
   }, [view, active, selected, focusStep]);

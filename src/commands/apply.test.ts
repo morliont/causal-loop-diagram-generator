@@ -384,3 +384,107 @@ describe("applyBatch — batch shape and limits", () => {
     expect(Object.keys(diagram.links)).toEqual(["l1"]);
   });
 });
+
+/** abc() with v1 (A) locked by the person, and its link l1. */
+function abcLocked(): Diagram {
+  const result = run(abc(), [{ op: "lockVariable", variable: "v1" }], "user");
+  expect(result.rejected).toEqual([]);
+  return result.diagram;
+}
+
+describe("applyBatch — locked variables (#72)", () => {
+  const LOCKED = "variable v1 (A) is locked — build around it";
+
+  it("refuses an AI rename of a locked variable, naming it, and keeps the rest of the batch", () => {
+    const { diagram, rejected, changed } = run(abcLocked(), [
+      { op: "updateVariable", variable: "v1", name: "Pinned" },
+      { op: "addVariable", tempId: "t9", name: "D" },
+    ]);
+    expect(rejected).toEqual([{ index: 0, reason: LOCKED, locked: ["v1"] }]);
+    expect(diagram.variables.v1?.name).toBe("A");
+    expect(diagram.variables.v4?.name).toBe("D");
+    expect(changed).toBe(true);
+  });
+
+  it("refuses an AI description change and an AI removal of a locked variable", () => {
+    const describe = run(abcLocked(), [
+      { op: "updateVariable", variable: "v1", description: "changed" },
+      { op: "removeVariable", variable: "v1" },
+    ]);
+    expect(describe.rejected).toEqual([
+      { index: 0, reason: LOCKED, locked: ["v1"] },
+      { index: 1, reason: LOCKED, locked: ["v1"] },
+    ]);
+    expect(describe.diagram.variables.v1).toMatchObject({ name: "A" });
+    expect(describe.diagram.variables.v1?.description).toBeUndefined();
+    // Its link l1 survives too, since the variable was never removed.
+    expect(describe.diagram.links.l1).toBeDefined();
+    expect(describe.changed).toBe(false);
+  });
+
+  it("lets the AI build around a locked variable: links from and into it, edits elsewhere", () => {
+    const result = run(abcLocked(), [
+      { op: "addLink", from: "v1", to: "v3", polarity: "+" },
+      { op: "addLink", from: "v3", to: "v1", polarity: "-" },
+      { op: "updateVariable", variable: "v2", name: "B renamed" },
+    ]);
+    expect(result.rejected).toEqual([]);
+    expect(result.diagram.links.l2).toMatchObject({ from: "v1", to: "v3" });
+    expect(result.diagram.links.l3).toMatchObject({ from: "v3", to: "v1" });
+    expect(result.diagram.variables.v2?.name).toBe("B renamed");
+  });
+
+  it("binds only the assistant: the person can still rename and remove a locked variable", () => {
+    const renamed = run(
+      abcLocked(),
+      [{ op: "updateVariable", variable: "v1", name: "Mine" }],
+      "user",
+    );
+    expect(renamed.rejected).toEqual([]);
+    expect(renamed.diagram.variables.v1).toMatchObject({ name: "Mine", locked: true });
+
+    const removed = run(abcLocked(), [{ op: "removeVariable", variable: "v1" }], "user");
+    expect(removed.rejected).toEqual([]);
+    expect(removed.diagram.variables.v1).toBeUndefined();
+    expect(removed.diagram.links.l1).toBeUndefined();
+  });
+
+  it("locks and unlocks through commands, and an unlocked variable can be edited again", () => {
+    const locked = run(abc(), [{ op: "lockVariable", variable: "v2" }]);
+    expect(locked.rejected).toEqual([]);
+    expect(locked.diagram.variables.v2?.locked).toBe(true);
+    expect(locked.changed).toBe(true);
+
+    const still = run(locked.diagram, [{ op: "lockVariable", variable: "v2" }]);
+    expect(still.rejected).toEqual([]);
+    expect(still.changed).toBe(false);
+
+    const unlocked = run(locked.diagram, [{ op: "unlockVariable", variable: "v2" }]);
+    expect(unlocked.diagram.variables.v2?.locked).toBeUndefined();
+    const edited = run(unlocked.diagram, [{ op: "updateVariable", variable: "v2", name: "Free" }]);
+    expect(edited.rejected).toEqual([]);
+    expect(edited.diagram.variables.v2?.name).toBe("Free");
+  });
+
+  it("rejects lock and unlock on an unknown variable", () => {
+    expect(run(abc(), [{ op: "lockVariable", variable: "v9" }]).rejected).toEqual([
+      { index: 0, reason: "unknown variable v9" },
+    ]);
+    expect(run(abc(), [{ op: "unlockVariable", variable: "v9" }]).rejected).toEqual([
+      { index: 0, reason: "unknown variable v9" },
+    ]);
+  });
+
+  it("reports a rename of a locked temp variable created in the same batch as locked", () => {
+    // A batch may lock what it just made, then must not rename it.
+    const result = run(abc(), [
+      { op: "addVariable", tempId: "t9", name: "D" },
+      { op: "lockVariable", variable: "t9" },
+      { op: "updateVariable", variable: "t9", name: "E" },
+    ]);
+    expect(result.rejected).toEqual([
+      { index: 2, reason: "variable v4 (D) is locked — build around it", locked: ["v4"] },
+    ]);
+    expect(result.diagram.variables.v4?.name).toBe("D");
+  });
+});

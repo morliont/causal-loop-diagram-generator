@@ -16,6 +16,11 @@ export type Source = "ai" | "user";
 export interface Rejection {
   index: number;
   reason: string;
+  /**
+   * Ids of the locked variables the command was refused for (#72). Machine-readable on
+   * purpose: the response can name them without the model parsing the reason text.
+   */
+  locked?: string[];
 }
 
 export interface ApplyOptions {
@@ -37,6 +42,21 @@ const AI_FORBIDDEN: ReadonlySet<Command["op"]> = new Set<Command["op"]>([
 ]);
 
 type Resolved = { id: string } | { error: string };
+
+/** Why a command was refused: a plain reason, or a reason naming locked variables. */
+type Failure = string | { reason: string; locked: string[] };
+
+/**
+ * #72: a locked variable refuses assistant edits that would change or remove it. The
+ * reason names the variable (id and name) and says what to do instead. Human edits,
+ * undo and link changes (building *around* the variable) are not blocked.
+ */
+function lockedFailure(variable: { id: string; name: string }): Failure {
+  return {
+    reason: `variable ${variable.id} (${variable.name}) is locked — build around it`,
+    locked: [variable.id],
+  };
+}
 
 /** Normalises a name and checks it against its cap (NFC can make a string longer). */
 function normalizeWithin(
@@ -103,7 +123,7 @@ export function applyBatch(
       (v) => v.id !== exceptId && nameKey(v.name) === nameKey(name),
     )?.id;
 
-  const applyOne = (cmd: Command, index: number): string | null => {
+  const applyOne = (cmd: Command, index: number): Failure | null => {
     if (options.source === "ai" && AI_FORBIDDEN.has(cmd.op)) {
       return `${cmd.op} is not available to the AI`;
     }
@@ -137,6 +157,7 @@ export function applyBatch(
         const resolved = resolveVariable(cmd.variable);
         if ("error" in resolved) return resolved.error;
         const variable = getOwn(draft.variables, resolved.id)!;
+        if (options.source === "ai" && variable.locked) return lockedFailure(variable);
         if (cmd.name !== undefined) {
           const normalized = normalizeWithin(cmd.name, "name", CAPS.nameLength);
           if ("error" in normalized) return normalized.error;
@@ -154,10 +175,22 @@ export function applyBatch(
       case "removeVariable": {
         const resolved = resolveVariable(cmd.variable);
         if ("error" in resolved) return resolved.error;
+        const variable = getOwn(draft.variables, resolved.id)!;
+        if (options.source === "ai" && variable.locked) return lockedFailure(variable);
         delete draft.variables[resolved.id];
         for (const link of Object.values(draft.links)) {
           if (link.from === resolved.id || link.to === resolved.id) delete draft.links[link.id];
         }
+        return null;
+      }
+      case "lockVariable":
+      case "unlockVariable": {
+        const resolved = resolveVariable(cmd.variable);
+        if ("error" in resolved) return resolved.error;
+        const variable = getOwn(draft.variables, resolved.id)!;
+        // Idempotent: locking a locked variable (or unlocking a free one) changes nothing.
+        if (cmd.op === "lockVariable") variable.locked = true;
+        else delete variable.locked;
         return null;
       }
       case "addLink": {
@@ -276,9 +309,9 @@ export function applyBatch(
       return;
     }
     const cmd = parsed.data;
-    const reason = applyOne(cmd, index);
-    if (reason === null) return;
-    rejected.push({ index, reason });
+    const failure = applyOne(cmd, index);
+    if (failure === null) return;
+    rejected.push(typeof failure === "string" ? { index, reason: failure } : { index, ...failure });
     if (cmd.op === "addVariable" && cmd.tempId !== undefined && !temps.has(cmd.tempId)) {
       rejectedTemps.add(cmd.tempId);
     }

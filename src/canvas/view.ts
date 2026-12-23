@@ -13,6 +13,8 @@ export interface VariableView {
   name: string;
   lines: string[];
   rect: Rect;
+  /** The person pinned it (#72); the canvas marks it, and assistant edits leave it alone. */
+  locked: boolean;
 }
 
 export interface LinkView {
@@ -74,7 +76,13 @@ export function buildView(d: Diagram, analysis: ViewAnalysis = analyseView(d)): 
     .sort((a, b) => compareIds(a.id, b.id))
     .map((v) => {
       const size = boxSize(v.name);
-      return { id: v.id, name: v.name, lines: size.lines, rect: boxRect(v.position, size) };
+      return {
+        id: v.id,
+        name: v.name,
+        lines: size.lines,
+        rect: boxRect(v.position, size),
+        locked: v.locked === true,
+      };
     });
   const rects = new Map(variables.map((v) => [v.id, v.rect]));
   const sorted = Object.values(d.links).sort((a, b) => compareIds(a.id, b.id));

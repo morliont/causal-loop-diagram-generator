@@ -111,6 +111,49 @@ describe("MCP server", () => {
     expect((res.content as { text: string }[])[0]?.text).toContain("Input validation error");
   });
 
+  it("takes lockVariable and unlockVariable over the wire (#72)", async () => {
+    const client = await connect();
+    const c = (
+      await client.callTool({ name: "create_diagram", arguments: { title: "Orders", commands } })
+    ).structuredContent as Structured;
+    const locked = await client.callTool({
+      name: "edit_diagram",
+      arguments: { diagram: c.id, commands: [{ op: "lockVariable", variable: "v1" }] },
+    });
+    expect(locked.isError).toBeFalsy();
+    const l = locked.structuredContent as Structured & {
+      variables: { id: string; name: string; locked?: boolean }[];
+    };
+    expect(l.variables.find((v) => v.id === "v1")).toEqual({
+      id: "v1",
+      name: "Orders",
+      locked: true,
+    });
+
+    const refused = await client.callTool({
+      name: "edit_diagram",
+      arguments: {
+        diagram: c.id,
+        commands: [{ op: "updateVariable", variable: "v1", name: "Order volume" }],
+      },
+    });
+    const r = refused.structuredContent as Structured & {
+      rejected: { index: number; reason: string; locked?: string[] }[];
+    };
+    expect(r.rejected).toEqual([
+      { index: 0, reason: "variable v1 (Orders) is locked — build around it", locked: ["v1"] },
+    ]);
+
+    const unlocked = await client.callTool({
+      name: "edit_diagram",
+      arguments: { diagram: c.id, commands: [{ op: "unlockVariable", variable: "v1" }] },
+    });
+    const u = unlocked.structuredContent as Structured & {
+      variables: { id: string; name: string; locked?: boolean }[];
+    };
+    expect(u.variables.find((v) => v.id === "v1")).toEqual({ id: "v1", name: "Orders" });
+  });
+
   it("turns a throwing repo into the storage failure text", async () => {
     const d = deps();
     d.repo.get = async () => {

@@ -19,11 +19,11 @@ export interface ToolResponse {
     rev: number;
     link: string;
     title: string;
-    variables: { id: string; name: string }[];
+    variables: { id: string; name: string; locked?: boolean }[];
     links: { id: string; from: string; to: string; polarity: "+" | "-"; delay: boolean }[];
     loops: { label: string; type: "R" | "B"; name?: string; variables: string[] }[];
     changeLine: string;
-    rejected: { index: number; reason: string }[];
+    rejected: { index: number; reason: string; locked?: string[] }[];
     /** Next-step hints for the model; empty when there is nothing to suggest. */
     hints: string[];
     /**
@@ -86,7 +86,7 @@ export function buildResponse(input: ResponseInput): ToolResponse {
       title: d.title,
       variables: Object.values(d.variables)
         .sort((a, b) => compareIds(a.id, b.id))
-        .map((v) => ({ id: v.id, name: v.name })),
+        .map((v) => ({ id: v.id, name: v.name, ...(v.locked ? { locked: true } : {}) })),
       links: Object.values(d.links)
         .sort((a, b) => compareIds(a.id, b.id))
         .map((l) => ({ id: l.id, from: l.from, to: l.to, polarity: l.polarity, delay: l.delay })),
@@ -97,7 +97,11 @@ export function buildResponse(input: ResponseInput): ToolResponse {
         variables: [...l.variables],
       })),
       changeLine: input.changeLine,
-      rejected: input.rejected.map(({ index, reason }) => ({ index, reason })),
+      rejected: input.rejected.map(({ index, reason, locked }) => ({
+        index,
+        reason,
+        ...(locked ? { locked: [...locked] } : {}),
+      })),
       hints,
       ...(coaching
         ? {

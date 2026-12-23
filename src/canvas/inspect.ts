@@ -73,6 +73,17 @@ export function explanationEdit(d: Diagram, id: string, raw: string): Edit {
   }));
 }
 
+/**
+ * #72: pin or unpin a variable from the inspector. A lock binds the assistant, not the
+ * person's own edits, so the toggle is one ordinary undoable command like any other.
+ */
+export function lockEdit(d: Diagram, id: string, locked: boolean): Edit {
+  const variable = getOwn(d.variables, id);
+  if (!variable) return { command: null };
+  if (!!variable.locked === locked) return { command: null };
+  return { command: { op: locked ? "lockVariable" : "unlockVariable", variable: id } };
+}
+
 export interface WalkStep {
   id: string;
   name: string;

@@ -393,6 +393,11 @@ p.cld-menu-meta {
 .cld-variable[data-dimmed] {
   opacity: 0.35;
 }
+/* Locked by the person (#72): a dashed border says "pinned" without changing the box size. */
+.cld-variable[data-locked] {
+  border-style: dashed;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
 .react-flow__node.draggable .cld-variable {
   cursor: grab;
 }

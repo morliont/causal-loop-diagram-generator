@@ -77,6 +77,8 @@ never position anything.
 | `addVariable`    | `tempId`, `name`, `description`                                                                            |
 | `updateVariable` | `variable`, `name?`, `description?`                                                                        |
 | `removeVariable` | `variable` (also removes its links)                                                                        |
+| `lockVariable`   | `variable` (pin it; only when the person asks for it in so many words)                                     |
+| `unlockVariable` | `variable`                                                                                                 |
 | `addLink`        | `from`, `to`, `polarity` (`"+"` or `"-"`), `delay?`, `explanation`                                         |
 | `updateLink`     | `link` (e.g. `l4`), `polarity?`, `delay?`, `explanation?`                                                  |
 | `removeLink`     | `link`                                                                                                     |
@@ -85,6 +87,11 @@ never position anything.
 | `setContext`     | `text`                                                                                                     |
 
 When you change a link's sign, also give a new `explanation`.
+
+A variable marked `[locked]` in `VARIABLES` was pinned by the person. Commands that rename
+or remove it are refused and come back with the locked variable named: leave it exactly as
+it is and build around it — new variables, new links from and into it. Never repeat a
+refused change in the same shape, and never say it was made.
 
 ## The diagram you receive
 

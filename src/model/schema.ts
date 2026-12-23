@@ -13,6 +13,12 @@ export const variableSchema = z.object({
   name: z.string().min(1).max(CAPS.nameLength),
   description: z.string().max(CAPS.descriptionLength).optional(),
   position: positionSchema,
+  /**
+   * The person pinned this variable (#72): assistant batches that would change or remove
+   * it are refused, so later rebuilds work *from* it. Absent means unlocked; human edits
+   * and undo are never blocked. Optional, so existing stored diagrams stay valid.
+   */
+  locked: z.boolean().optional(),
 });
 
 export const linkSchema = z.object({
