@@ -1048,10 +1048,13 @@ p.cld-menu-meta {
   font-size: 13px;
 }
 
-/* Every page: the Glama connector listing (a directory PR waits on this link). */
+/* Every page: the way back to the tool, and the Glama connector listing (a directory PR
+   waits on that link). */
 .cld-footer {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   justify-content: center;
   padding: 8px 16px;
   border-top: 1px solid var(--border);
