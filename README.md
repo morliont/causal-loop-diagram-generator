@@ -1,24 +1,26 @@
 # Loops — causal loop diagrams, drawn with you in chat
 
-[![CI](https://github.com/morliont/causal-loop-diagram-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/morliont/causal-loop-diagram-generator/actions/workflows/ci.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-
-Describe a messy, recurring problem to Claude — support tickets climbing despite hiring,
-roads congesting again after widening, exam panic crowding out learning — and Loops draws
-the feedback loops that drive it. You get a link, open the same diagram, edit it by hand,
-and Claude reads your version back and carries on from there.
-
-A causal loop diagram (CLD) is a picture of the feedback loops
-behind a problem: arrows whose **+** or **−** sign says "goes up together" or "goes down
-when the other goes up", **R** loops that amplify, **B** loops that push back, and delay
-marks where an effect arrives late. It's the standard vocabulary of system dynamics
-(Forrester, Meadows, Sterman), minus the fiddly drawing tool.
+Loops is a **causal loop diagram maker and generator** — a free **MCP server for Claude
+and other agents**. Describe a messy, recurring problem in chat — support tickets
+climbing despite hiring, roads congesting again after widening, exam panic crowding out
+learning — and Loops draws the feedback loops that drive it. You get a link, open the
+same diagram, edit it by hand, and Claude reads your version back and carries on from
+there.
 
 - **Live site:** <https://loops.thijsmorlion.com>
 - **MCP endpoint:** `https://loops.thijsmorlion.com/mcp` (streamable HTTP)
 - Listed in the official MCP Registry as `io.github.morliont/loops`
 
 No install, no account, no fee.
+
+[![CI](https://github.com/morliont/causal-loop-diagram-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/morliont/causal-loop-diagram-generator/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+
+A causal loop diagram (CLD) is a picture of the feedback loops behind a problem: arrows
+whose **+** or **−** sign says "goes up together" or "goes down when the other goes up",
+**R** loops that amplify, **B** loops that push back, and delay marks where an effect
+arrives late. It's the standard vocabulary of system dynamics (Forrester, Meadows,
+Sterman), minus the fiddly drawing tool.
 
 ## How people use it
 
