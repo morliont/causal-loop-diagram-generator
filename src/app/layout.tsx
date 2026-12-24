@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { PostHogAnalytics } from "@/components/PostHogAnalytics";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import {
+  FOOTER_CTA,
   GLAMA_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <footer className="cld-footer">
+          <a href={FOOTER_CTA.href}>{FOOTER_CTA.label}</a>
           <a href={GLAMA_URL} target="_blank" rel="noopener noreferrer">
             Loops on Glama
           </a>
