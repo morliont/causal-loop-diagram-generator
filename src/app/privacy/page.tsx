@@ -50,8 +50,9 @@ export default function Privacy() {
       <p>
         Product usage is counted with PostHog, hosted in the EU: page views and aggregate usage
         counts including anonymous client-class and a one-way session hash; no personal profiles. It
-        runs without cookies or browser storage, keeps no raw session ids and never receives a
-        diagram link id.
+        sets no cookies: the only thing kept in your browser is an anonymous random ID in local
+        storage, which lets repeat visits be counted as one returning visitor. It keeps no raw
+        session ids and never receives a diagram link id.
       </p>
       <p>
         <Link href="/connect">Connect to Claude</Link>

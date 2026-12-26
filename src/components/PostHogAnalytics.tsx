@@ -10,8 +10,10 @@ let started = false;
 
 /**
  * Cookie-less product analytics: one $pageview per route, manual events only, no session
- * recording. Persistence is memory-only, so nothing is stored in cookies or localStorage and
- * no consent banner is needed. UTM parameters still ride along on each pageview.
+ * recording. Persistence is localStorage-only, so the one thing stored is an opaque random
+ * PostHog id that makes a returning browser the same anonymous person (no cookies, no consent
+ * banner, no profile properties: person_profiles stays "never"). UTM parameters still ride
+ * along on each pageview.
  */
 export function PostHogAnalytics() {
   const pathname = usePathname();
@@ -31,7 +33,7 @@ export function PostHogAnalytics() {
         capture_performance: false,
         disable_session_recording: true,
         disable_external_dependency_loading: true,
-        persistence: "memory",
+        persistence: "localStorage",
         person_profiles: "never",
         before_send: (event) =>
           event
