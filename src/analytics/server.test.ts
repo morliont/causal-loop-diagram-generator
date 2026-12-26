@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { POSTHOG_HOST, POSTHOG_KEY } from "./config";
 import {
+  MCP_STATELESS_DISTINCT_ID,
   clientClassFromUserAgent,
   mcpCapturePayload,
+  mcpDistinctId,
   sessionHashFromId,
   usageContextFromHeaders,
 } from "./server";
 
 describe("mcpCapturePayload", () => {
-  it("matches PostHog's /capture/ body with the fixed pseudonymous id", () => {
+  it("matches PostHog's /capture/ body with the fixed pseudonymous id when stateless", () => {
     expect(mcpCapturePayload("create_diagram", "ok", 1234)).toEqual({
       api_key: POSTHOG_KEY,
       event: "mcp_tool_call",
@@ -26,7 +28,7 @@ describe("mcpCapturePayload", () => {
     ).toEqual({
       api_key: POSTHOG_KEY,
       event: "mcp_tool_call",
-      distinct_id: "loops-mcp-unknown",
+      distinct_id: "mcp-caller-93da3395",
       properties: {
         tool: "get_diagram",
         outcome: "error",
@@ -52,6 +54,33 @@ describe("mcpCapturePayload", () => {
 
   it("sends events to the EU cloud", () => {
     expect(POSTHOG_HOST).toBe("https://eu.i.posthog.com");
+  });
+});
+
+describe("mcpDistinctId", () => {
+  it("pins a session-ful call to a distinct person derived from the session hash", () => {
+    expect(mcpDistinctId({ clientClass: "mcp-inspector", sessionHash: "93da3395" })).toBe(
+      "mcp-caller-93da3395",
+    );
+  });
+
+  it("keeps the same person across two calls that share a session hash", () => {
+    const first = mcpDistinctId({ clientClass: "cursor", sessionHash: "8311f474" });
+    const later = mcpDistinctId({ clientClass: "cursor", sessionHash: "8311f474" });
+    expect(later).toBe(first);
+    expect(first).not.toBe(MCP_STATELESS_DISTINCT_ID);
+  });
+
+  it("falls back to the fixed id for stateless calls, with or without usage context", () => {
+    expect(mcpDistinctId()).toBe("loops-mcp-unknown");
+    expect(mcpDistinctId({ clientClass: "other" })).toBe("loops-mcp-unknown");
+    expect(MCP_STATELESS_DISTINCT_ID).toBe("loops-mcp-unknown");
+  });
+
+  it("never carries the raw session id, only its 8-hex hash", () => {
+    const usage = usageContextFromHeaders(new Headers({ "mcp-session-id": "session-abc123" }));
+    expect(mcpDistinctId(usage)).toBe("mcp-caller-93da3395");
+    expect(mcpDistinctId(usage)).not.toContain("session-abc123");
   });
 });
 

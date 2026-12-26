@@ -38,6 +38,19 @@ export function usageContextFromHeaders(headers: Headers): McpUsageContext {
   };
 }
 
+/** The distinct id for a request that carried no session id: nothing links those calls. */
+export const MCP_STATELESS_DISTINCT_ID = "loops-mcp-unknown";
+
+/**
+ * The person one MCP call belongs to. A request with a session hash becomes a stable
+ * per-session person, so a session-ful client returning on another day is one returning
+ * person instead of an anonymous dot; stateless calls keep the fixed fallback id.
+ */
+export function mcpDistinctId(usage?: McpUsageContext): string {
+  if (usage?.sessionHash !== undefined) return `mcp-caller-${usage.sessionHash}`;
+  return MCP_STATELESS_DISTINCT_ID;
+}
+
 /** The exact shape PostHog's /capture/ endpoint expects for one MCP tool call. */
 export function mcpCapturePayload(
   tool: string,
@@ -48,7 +61,7 @@ export function mcpCapturePayload(
   return {
     api_key: POSTHOG_KEY,
     event: "mcp_tool_call",
-    distinct_id: "loops-mcp-unknown",
+    distinct_id: mcpDistinctId(usage),
     properties: {
       tool,
       outcome,
